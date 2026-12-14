@@ -3,7 +3,7 @@
   <el-menu mode="horizontal" :ellipsis="false">
     <!-- Logo -->
     <div class="logo-container" @click="handleMoveMain">
-      <img class="logo-image" src="../../assets/element-plus-logo.svg" alt="Element logo"/>
+      <span class="logo-text">Pair Programming</span>
     </div>
 
     <!-- divider -->
@@ -434,8 +434,9 @@ const handleMoveMain = () => {
   cursor: pointer;
 }
 
-.logo-image {
-  width: 130px;
+.logo-text {
+  font-size: 18px;
+  font-weight: 700;
 }
 
 /* Divider */
