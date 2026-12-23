@@ -118,7 +118,7 @@ import axios from 'axios'
 import { ElNotification } from 'element-plus'
 import RunResult from '@/components/question/RunResult.vue'
 import { toRequestError, toRunState } from '@/utils/apiResult'
-import { chooseCode, currentMemberId, draftKey, readDraft, removeDraft, writeDraft } from '@/utils/codeDraft'
+import { chooseCode, currentMemberId, draftKey, isSaved, readDraft, removeDraft, writeDraft } from '@/utils/codeDraft'
 
 // 채점은 서버에서 10초 안에 끝난다. 답이 없을 때 Run이 계속 꺼져 있지 않게 넉넉히 기다린 뒤 멈춘다.
 const RUN_TIMEOUT = 60000
@@ -229,7 +229,7 @@ export default {  
         return doc.loadFailed ? '코드를 불러오지 못했습니다. Pull을 눌러 다시 시도해 주세요.' : '불러오는 중';
       }
       if (doc.saving) return '저장 중';
-      if (doc.code === doc.base && doc.conflict === null) return '저장됨';
+      if (isSaved(doc) && doc.conflict === null) return '저장됨';
       return doc.kept ? '저장 안 됨 (이 브라우저에 보관 중)' : '저장 안 됨';
     }
   },
@@ -248,7 +248,7 @@ export default {  
     window.removeEventListener('storage', this.handleAuthChanged);
     for (const doc of Object.values(this.codeDocs)) {
       clearTimeout(doc.timer);
-      if (doc.ready && doc.code !== doc.base) this.saveCode(doc);
+      if (doc.ready && !isSaved(doc)) this.saveCode(doc);
     }
   },
   methods: {
@@ -421,7 +421,7 @@ export default {  
       return this.enqueue(doc, async () => {
         try {
           await this.checkBeforeSend(doc);
-          if (!force && doc.code === doc.base) {
+          if (!force && isSaved(doc)) {
             this.markSaved(doc, doc.code);
             return null;
           }
@@ -470,8 +470,8 @@ export default {  
       return this.userError(response.data.message || '서버가 요청을 처리하지 못했습니다.');
     },
     markSent(doc, code) {
-      doc.sent = code;
-      if (doc.code !== doc.base) this.keepDraft(doc);
+      if (code !== doc.base) doc.sent = code;
+      if (!isSaved(doc)) this.keepDraft(doc);
     },
     markSaved(doc, code) {
       doc.base = code;
@@ -568,7 +568,7 @@ export default {  
       return this.enqueue(doc, async () => {
         try {
           const serverCode = await this.fetchServerCode(doc);
-          if (doc.code === serverCode || doc.code === doc.base) {
+          if (doc.code === serverCode || isSaved(doc)) {
             this.useServerCode(doc, serverCode);
           } else {
             doc.conflict = serverCode;
@@ -585,7 +585,10 @@ export default {  
     async handlePostProblemAnswerCompile() {
       if (this.runState.kind === 'running') return;
       const doc = this.codeDoc;
-      const code = doc.code;
+      if (doc.conflict !== null) {
+        ElNotification({ title: '실행하지 않음', message: CONFLICT_MESSAGE, type: 'warning' });
+        return;
+      }
       this.runState = { kind: 'running' };
       this.showRunResult();
 
@@ -593,6 +596,7 @@ export default {  
       const runState = await this.enqueue(doc, async () => {
         try {
           await this.checkBeforeSend(doc);
+          const code = doc.code;
           this.markSent(doc, code);
           const response = await axios.post('/api/problems/compile', {
             problemId: this.problemDetailResponse.problemId,

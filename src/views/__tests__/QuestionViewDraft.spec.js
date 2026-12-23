@@ -275,6 +275,43 @@ describe('늦게 온 응답', () => {
     expect(conflict(reloaded).exists()).toBe(false)
   })
 
+  it.each([
+    ['그대로 있을 때', async (wrapper) => wrapper],
+    ['새로고침했을 때', async () => reload()]
+  ])('저장 응답을 못 받은 뒤 원래 코드로 되돌리면 되돌린 코드를 다시 저장한다: %s', async (_, next) => {
+    const wrapper = await open()
+    axios.post.mockImplementationOnce(async (url, body) => {
+      await defaultPost(url, body)
+      throw new Error('Network Error')
+    })
+    await type(wrapper, '첫 번째')
+    await pause()
+    await type(wrapper, template('PYTHON'))
+    expect(status(wrapper)).toContain('저장 안 됨')
+
+    const current = await next(wrapper)
+    expect(code(current)).toBe(template('PYTHON'))
+    await pause()
+    expect(server['1:PYTHON']).toBe(template('PYTHON'))
+    expect(status(current)).toBe('저장됨')
+  })
+
+  it('서버 코드를 확인하지 못한 채 실행하면 확인한 뒤의 코드를 실행한다', async () => {
+    await type(await open(), '쓰던 코드')
+    axios.get.mockImplementation(async (url, config) => {
+      if (url === '/api/problems/format') throw new Error('Network Error')
+      return defaultGet(url, config)
+    })
+    const wrapper = await reload()
+    await type(wrapper, template('PYTHON'))
+    axios.get.mockImplementation(defaultGet)
+    server['1:PYTHON'] = '다른 기기 코드'
+    await click(wrapper, 'Run')
+
+    expect(code(wrapper)).toBe('다른 기기 코드')
+    expect(server['1:PYTHON']).toBe('다른 기기 코드')
+  })
+
   it('실행하는 동안 고친 코드는 실행이 끝난 뒤 저장한다', async () => {
     // 서버는 채점이 끝날 때 실행한 코드를 저장한다. 먼저 저장하면 예전 코드로 덮인다.
     const wrapper = await open()
@@ -315,6 +352,7 @@ describe('서버 코드와 다를 때', () => {
     await click(wrapper, 'Save')
     await click(wrapper, 'Run')
     expect(axios.post).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="run-result"]').text()).not.toContain('서버 오류')
     expect(server['1:PYTHON']).toBe('다른 기기 코드')
   })
 

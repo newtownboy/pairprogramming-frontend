@@ -49,6 +49,9 @@ export const removeDraft = (key: string | null, savedCode: string) => {
   if (key !== null && readDraft(key)?.code === savedCode) localStorage.removeItem(key)
 }
 
+/** 서버에 있는 코드와 같으면 true. 응답을 확인하지 못한 저장이 있으면 서버 코드를 알 수 없어 false. */
+export const isSaved = ({ code, base, sent }: CodeDraft): boolean => code === base && sent === null
+
 /**
  * 화면의 코드와 서버 코드가 다를 때 어느 쪽을 쓸지 정한다.
  * - server: 저장 안 한 코드가 없어서 서버 코드를 쓴다.
@@ -56,6 +59,6 @@ export const removeDraft = (key: string | null, savedCode: string) => {
  * - conflict: 서버 코드가 다른 곳에서 바뀌었다. 사용자가 고른다.
  */
 export const chooseCode = (draft: CodeDraft, serverCode: string): 'server' | 'local' | 'conflict' => {
-  if (draft.code === serverCode || draft.code === draft.base) return 'server'
+  if (draft.code === serverCode || isSaved(draft)) return 'server'
   return serverCode === draft.base || serverCode === draft.sent ? 'local' : 'conflict'
 }
