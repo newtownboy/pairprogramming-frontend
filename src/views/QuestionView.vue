@@ -70,73 +70,7 @@
                   />
                 </div>
                 <div class="question-editor-answer">
-                  <div v-for="data in problemTestData">
-                    <el-descriptions :column="1" border style="padding: 15px;">
-                      <el-descriptions-item>
-                        <template #label>
-                          <div class="cell-item">
-                            Test Case
-                          </div>
-                        </template>
-                        {{ data.problemTestCaseNo }}
-                      </el-descriptions-item>
-                      <el-descriptions-item>
-                        <template #label>
-                          <div class="cell-item">
-                            입력값
-                          </div>
-                        </template>
-                        {{ data.input }}
-                      </el-descriptions-item>
-
-                      <el-descriptions-item>
-                        <template #label>
-                          <div class="cell-item">
-                            기대값
-                          </div>
-                        </template>
-                        {{ data.expectedOutput }}
-                      </el-descriptions-item>
-
-                      <el-descriptions-item>
-                        <template #label>
-                          <div class="cell-item">
-                            실행결과
-                          </div>
-                        </template>
-                        {{ data.actualOutput }}
-                      </el-descriptions-item>
-
-                      <el-descriptions-item>
-                        <template #label>
-                          <div class="cell-item">
-                            성공여부
-                          </div>
-                        </template>
-                        {{ data.status }}
-                      </el-descriptions-item>
-
-                      <el-descriptions-item>
-                        <template #label>
-                          <div class="cell-item">
-                            출력
-                          </div>
-                        </template>
-                        {{ data.message }}
-                      </el-descriptions-item>
-                    </el-descriptions>
-                  </div>
-                  <div>
-                    <CodeEditor 
-                      theme="intellij-light" 
-                      width= "100%" 
-                      height="190px" 
-                      :read-only="true" 
-                      border-radius="0px" 
-                      :languages="[['bash', 'Result']]"
-                      v-model="problemAnswerData.compileAnswer"
-                    />
-                  </div>
+                  <RunResult ref="runResult" :state="runState" />
                 </div>
               </div>
             </el-scrollbar>
@@ -145,43 +79,12 @@
       </el-container>
     </div>
     <div class="question-footer">
-      <!-- temp -->
-      <el-button size="large" type="success" @click="handleChat()">Chat</el-button>
-      <!-- //temp -->
-
-      <el-button size="large" type="info" @click="handlePostProblemAnswer()">Save</el-button>
+      <el-button size="large" type="info" :loading="isSaving" @click="handlePostProblemAnswer()">Save</el-button>
       <el-button size="large" type="info" @click="handleGetProblemAnswer()">Pull</el-button>
       <el-button size="large" type="info" @click="handleClearFormat()">Clear</el-button>
-      <el-button size="large" type="primary" @click="handlePostProblemAnswerCompile()">Run</el-button>
+      <el-button size="large" type="primary" :loading="runState.kind === 'running'" @click="handlePostProblemAnswerCompile()">Run</el-button>
     </div>
 
-
-
-    <div>
-      <el-drawer v-model="table" title="I have a nested table inside!" direction="rtl" size="40%">
-        <el-container>
-            <el-main>
-              <div id="chat-messages" class="chat-messages">
-                  <!-- 채팅 메시지가 여기에 추가됩니다. -->
-                  <div v-for="(message, index) in messages" :key="index" class="message-wrapper" :class="{ 'sent-message': message.sender === 'user' }">
-                      <div class="message">{{ message.text }}</div>
-                  </div>
-              </div>
-              <div class="fixed-input" >
-                <el-row>
-                    <el-col :span="20">
-                        <el-input v-model="newMessage" placeholder="메시지 입력"></el-input>
-                    </el-col>
-                    <el-col :span="4">
-                        <el-button @click="sendMessage">전송</el-button>
-                    </el-col>
-                </el-row>
-              </div>
-            </el-main>
-        </el-container>
-      </el-drawer>
-    </div>
-        
     <el-dialog v-model="codeFormVisible" title="Code History" width="600" align-center>
       <CodeEditor 
         theme="intellij-light" 
@@ -204,10 +107,17 @@ axios.defaults.headers.common['Authorization'] = 'Bearer ' + localStorage.getIte
 import hljs from 'highlight.js'
 import CodeEditor from 'simple-code-editor'
 import axios from 'axios'
+import { ElNotification } from 'element-plus'
+import RunResult from '@/components/question/RunResult.vue'
+import { toRequestError, toRunState } from '@/utils/apiResult'
+
+// 채점은 서버에서 10초 안에 끝난다. 답이 없을 때 Run이 계속 꺼져 있지 않게 넉넉히 기다린 뒤 멈춘다.
+const RUN_TIMEOUT = 60000
 
 export default {  
   components: {
-    CodeEditor
+    CodeEditor,
+    RunResult
   },
   data() {
     return {
@@ -269,14 +179,16 @@ export default {  
       problemAnswerData: {
         languageType: '',
         standardFormat: '',
-        savedFormat: '',
-        compileAnswer: ''
+        savedFormat: ''
       },
-      problemTestData: [],
+      /**
+       * 실행 결과 화면 상태
+       */
+      runState: { kind: 'idle' },
+      isSaving: false,
       problemAnswerHistoryData: [],
       codeFormVisible: false,
-      copyCode: '',
-      table: false
+      copyCode: ''
     }
   },
   /**
@@ -401,6 +313,8 @@ export default {  
      * 문제 답변 저장(컴파일은 미수행)
      */
     async handlePostProblemAnswer() {
+      if (this.isSaving) return;
+      this.isSaving = true;
       try {
         const response = await axios.post('/api/problems/answer', {
           code: this.problemAnswerResponse.code,
@@ -412,10 +326,19 @@ export default {  
           }
         });
 
-        console.log(response);
+        if (response.data.status === 'SUCCESS') {
+          ElNotification({ title: '저장 완료', message: '코드를 저장했습니다.', type: 'success' });
+        } else {
+          this.notifySaveFailure(response.data.message);
+        }
       } catch (error) {
-        console.error("문제 기본 포멧 정보를 가져오는 중 오류 발생:", error);
+        this.notifySaveFailure(toRequestError(error).message);
+      } finally {
+        this.isSaving = false;
       }
+    },
+    notifySaveFailure(message) {
+      ElNotification({ title: '저장 실패', message: message || '코드를 저장하지 못했습니다.', type: 'error' });
     },
     /**
      * 저장된 문제 답변 조회
@@ -427,21 +350,35 @@ export default {  
      * 문제 컴파일 수행
      */
     async handlePostProblemAnswerCompile() {
+      if (this.runState.kind === 'running') return;
+      this.runState = { kind: 'running' };
+      this.showRunResult();
+
+      const language = this.problemAnswerResponse.language;
       try {
         const response = await axios.post('/api/problems/compile', {
             problemId: this.problemDetailResponse.problemId,
             code: this.problemAnswerResponse.code,
-            language: this.problemAnswerResponse.language
+            language
         }, {
           headers: {
             'Authorization': 'Bearer ' + localStorage.getItem('accessToken')
-          }
+          },
+          timeout: RUN_TIMEOUT
         });
 
-        console.log(response);
+        this.runState = toRunState(response.data, language);
       } catch (error) {
-        console.error("문제 컴파일 중 오류 발생:", error);
+        this.runState = toRequestError(error);
       }
+      this.showRunResult();
+    },
+    /**
+     * 에디터 아래에 있는 결과가 보이게 스크롤
+     */
+    async showRunResult() {
+      await this.$nextTick();
+      this.$refs.runResult?.$el.scrollIntoView?.({ block: 'nearest' });
     },
     /**
      * 문제 제출 내역 조회
