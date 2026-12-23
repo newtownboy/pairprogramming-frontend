@@ -132,17 +132,21 @@ describe('실행 결과', () => {
     expect(result(wrapper).text()).not.toContain('통과')
   })
 
-  it.each([
-    ['Java', error("src/Solution.java:3: error: ';' expected\n1 error")],
-    ['Python', error("'(' was never closed (solution.py, line 2)")],
-    ['judge가 있는 응답', error('컴파일 실패', { judge: { status: 'COMPILE_ERROR' } })]
-  ])('컴파일 오류를 보여 준다: %s', async (_, response) => {
-    axios.post.mockResolvedValue(response)
+  it('컴파일 오류를 보여 준다', async () => {
+    axios.post.mockResolvedValue(error("Solution.java:3: error: ';' expected", { judge: { status: 'COMPILE_ERROR' } }))
     const wrapper = await mountView()
     await run(wrapper)
 
     expect(result(wrapper).text()).toContain('컴파일 오류')
-    expect(result(wrapper).text()).toContain(response.data.message)
+    expect(result(wrapper).text()).toContain("Solution.java:3: error: ';' expected")
+  })
+
+  it('컴파일 오류인지는 메시지 내용이 아니라 judge로 판단한다', async () => {
+    axios.post.mockResolvedValue(error('Solution.java:3: error: 메시지만 비슷한 서버 오류'))
+    const wrapper = await mountView()
+    await run(wrapper)
+
+    expect(result(wrapper).text()).toContain('서버 오류')
   })
 
   it('본문의 status가 ERROR면 서버가 보낸 이유를 보여 준다', async () => {

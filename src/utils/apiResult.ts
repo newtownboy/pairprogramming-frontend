@@ -26,20 +26,13 @@ interface ApiBody {
 
 const DEFAULT_SERVER_MESSAGE = '서버가 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
-// 백엔드는 컴파일 오류와 서버 오류를 같은 모양(HTTP 200, status ERROR)으로 준다.
-// judge가 없으면 javac와 파이썬 SyntaxError 메시지에 들어 있는 파일 이름과 줄 번호로 구분한다.
-const COMPILE_MESSAGE = /\.java:\d+: error:|\(solution\.py, line \d+\)/
-
-const isCompileError = (body: ApiBody) =>
-  body.judge?.status === 'COMPILE_ERROR' || COMPILE_MESSAGE.test(body.message ?? '')
-
 /** 채점 응답 본문을 화면에 보여 줄 상태로 바꾼다. */
 export const toRunState = (body: ApiBody, language: string): RunState => {
   if (body?.status === 'SUCCESS' && Array.isArray(body.data)) {
     return { kind: 'graded', language, cases: body.data }
   }
   return {
-    kind: isCompileError(body ?? {}) ? 'compile-error' : 'server-error',
+    kind: body?.judge?.status === 'COMPILE_ERROR' ? 'compile-error' : 'server-error',
     message: body?.message || DEFAULT_SERVER_MESSAGE
   }
 }
