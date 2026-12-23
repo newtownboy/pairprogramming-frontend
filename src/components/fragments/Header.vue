@@ -180,6 +180,7 @@ const handleLogin = async () => {
       loginedMember.name = data.data.name
       loginedMember.isLogined = true
       localStorage.setItem('accessToken', data.data.accessToken)
+      window.dispatchEvent(new Event('auth-changed'))
       return
     }else {
       errorNotification(data.message)
@@ -199,6 +200,7 @@ const handleLogout = async () => {
   loginedMember.name = ''
   loginedMember.isLogined = false
   localStorage.removeItem('accessToken')
+  window.dispatchEvent(new Event('auth-changed'))
 }
 
 /**
