@@ -34,11 +34,11 @@
             <dt>오류 내용</dt>
             <dd><pre class="is-fail">{{ selectedCase.message }}</pre></dd>
           </template>
-          <dt>입력</dt>
+          <dt>입력 <span v-if="selectedCase.inputTruncated" class="run-result-truncated">길어서 앞부분만 표시</span></dt>
           <dd><pre>{{ display(selectedCase.input) }}</pre></dd>
-          <dt>기대한 출력</dt>
+          <dt>기대한 출력 <span v-if="selectedCase.expectedOutputTruncated" class="run-result-truncated">길어서 앞부분만 표시</span></dt>
           <dd><pre>{{ display(selectedCase.expectedOutput) }}</pre></dd>
-          <dt>내 출력</dt>
+          <dt>내 출력 <span v-if="selectedCase.actualOutputTruncated" class="run-result-truncated">길어서 앞부분만 표시</span></dt>
           <dd><pre>{{ display(selectedCase.actualOutput) }}</pre></dd>
         </dl>
       </template>
@@ -143,6 +143,10 @@ watch(cases, (value) => {
   margin-bottom: 4px;
   color: #606266;
   font-size: 14px;
+}
+.run-result-truncated {
+  margin-left: 4px;
+  color: #8a5a00;
 }
 .run-result-detail dd {
   margin: 0 0 10px;

@@ -5,6 +5,10 @@ export interface TestCaseResult {
   actualOutput: string | null
   message: string | null
   status: 'SUCCESS' | 'FAIL'
+  // 서버가 긴 값의 앞부분만 보냈으면 true. 없으면 전체 값이다.
+  inputTruncated?: boolean
+  expectedOutputTruncated?: boolean
+  actualOutputTruncated?: boolean
 }
 
 export type RunState =

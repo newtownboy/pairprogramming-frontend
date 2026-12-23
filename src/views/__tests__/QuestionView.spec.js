@@ -102,6 +102,27 @@ describe('실행 결과', () => {
     expect(wrapper.get('[data-test="case-detail"]').text()).toContain('실행 시간 제한(10초)을 넘었습니다.')
   })
 
+  it('서버가 앞부분만 보낸 값에는 표시를 붙인다', async () => {
+    axios.post.mockResolvedValue(success([
+      testCase(1, 'FAIL', { inputTruncated: false, expectedOutputTruncated: true, actualOutputTruncated: true })
+    ]))
+    const wrapper = await mountView()
+    await run(wrapper)
+
+    const labels = wrapper.findAll('[data-test="case-detail"] dt').map((dt) => dt.text())
+    expect(labels[0]).toBe('입력')
+    expect(labels[1]).toMatch(/^기대한 출력.*앞부분만 표시/)
+    expect(labels[2]).toMatch(/^내 출력.*앞부분만 표시/)
+  })
+
+  it('잘림 필드가 없는 응답에는 표시를 붙이지 않는다', async () => {
+    axios.post.mockResolvedValue(success([testCase(1, 'FAIL')]))
+    const wrapper = await mountView()
+    await run(wrapper)
+
+    expect(wrapper.get('[data-test="case-detail"]').text()).not.toContain('앞부분만 표시')
+  })
+
   it('테스트 케이스가 없으면 통과로 표시하지 않는다', async () => {
     axios.post.mockResolvedValue(success([]))
     const wrapper = await mountView()
