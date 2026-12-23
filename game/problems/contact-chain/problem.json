@@ -1,0 +1,26 @@
+{
+  "id": "contact-chain",
+  "version": 1,
+  "title": "소식 전하기",
+  "function": "solution",
+  "params": [
+    {"name": "n", "type": "int"},
+    {"name": "links", "type": "int[][]"},
+    {"name": "starts", "type": "int[]"},
+    {"name": "k", "type": "int"}
+  ],
+  "returns": "int",
+  "solve_minutes": 25,
+  "examples": [
+    {
+      "args": [6, [[1, 2], [3, 2], [3, 4], [5, 6]], [1], 2],
+      "expected": 3,
+      "explain": "1일째에 2번, 2일째에 3번이 알게 됩니다. 4번은 3일째에 알게 됩니다."
+    },
+    {
+      "args": [5, [[1, 2], [2, 3], [4, 3]], [1, 4], 1],
+      "expected": 4,
+      "explain": "1일째에 1번은 2번에게, 4번은 3번에게 전합니다. 5번은 연락처를 아는 사람이 없습니다."
+    }
+  ]
+}

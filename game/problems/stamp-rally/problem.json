@@ -1,0 +1,24 @@
+{
+  "id": "stamp-rally",
+  "version": 1,
+  "title": "체험관 기념품",
+  "function": "solution",
+  "params": [
+    {"name": "visits", "type": "string[][]"},
+    {"name": "k", "type": "int"}
+  ],
+  "returns": "string[]",
+  "solve_minutes": 20,
+  "examples": [
+    {
+      "args": [[["mina", "art"], ["joon", "space"], ["joon", "art"], ["mina", "art"], ["mina", "music"]], 2],
+      "expected": ["joon", "mina"],
+      "explain": "joon은 세 번째 기록에서 두 곳을 채웁니다. mina는 네 번째 기록에서 art를 다시 방문했으므로 다섯 번째 기록에서 두 곳을 채웁니다."
+    },
+    {
+      "args": [[["sol", "art"], ["sol", "art"]], 2],
+      "expected": [],
+      "explain": "sol이 방문한 서로 다른 체험관은 한 곳입니다."
+    }
+  ]
+}

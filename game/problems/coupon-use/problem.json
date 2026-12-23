@@ -1,0 +1,25 @@
+{
+  "id": "coupon-use",
+  "version": 1,
+  "title": "할인 쿠폰 정산",
+  "function": "solution",
+  "params": [
+    {"name": "codes", "type": "string[]"},
+    {"name": "amounts", "type": "int[]"},
+    {"name": "inputs", "type": "string[]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 15,
+  "examples": [
+    {
+      "args": [["A1", "B7", "C3"], [500, 1000, 300], ["B7", "Z9", "B7", "C3"]],
+      "expected": 1300,
+      "explain": "B7로 1000, C3으로 300을 할인합니다. Z9는 나누어 준 적이 없고, 두 번째 B7은 이미 쓴 쿠폰입니다."
+    },
+    {
+      "args": [["K"], [100], []],
+      "expected": 0,
+      "explain": "입력한 쿠폰이 없습니다."
+    }
+  ]
+}

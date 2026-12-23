@@ -1,0 +1,24 @@
+{
+  "id": "sign-board",
+  "version": 1,
+  "title": "전구 간판",
+  "function": "solution",
+  "params": [
+    {"name": "board", "type": "int[][]"},
+    {"name": "presses", "type": "int[][]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 20,
+  "examples": [
+    {
+      "args": [[[1, 0, 0], [0, 0, 1]], [[0, 0], [1, 2]]],
+      "expected": 1,
+      "explain": "0번 가로줄을 누르면 [[0, 1, 1], [0, 0, 1]]이 되고, 2번 세로줄을 누르면 [[0, 1, 0], [0, 0, 0]]이 됩니다."
+    },
+    {
+      "args": [[[1, 0]], [[0, 0], [0, 0], [0, 0]]],
+      "expected": 1,
+      "explain": "같은 가로줄을 세 번 눌러 [[0, 1]]이 됩니다."
+    }
+  ]
+}
