@@ -37,3 +37,22 @@ py -I test_check.py          # 검사 도구 테스트
 2. `solution.py`를 먼저 돌려 정답과 걸린 시간을 구합니다.
 3. 케이스마다 제한은 `time_limit(좋은 풀이 시간)`입니다. 1초와 좋은 풀이의 10배 중 큰 값입니다.
 4. 답은 `same_answer`로 비교합니다. 자료형까지 같아야 합니다.
+
+## 문제 목록과 측정값
+
+2026-12-24에 PC 한 대에서 큰 입력 하나를 돌린 시간입니다. 브라우저용 파이썬은 같은 PC의 Node에서 Pyodide 314.0.8로 쟀습니다. 배수는 돌릴 때마다 조금씩 달라집니다.
+
+| 문제 | 유형 | 용도 | 느린/좋은 풀이 | 브라우저용 파이썬 |
+| --- | --- | --- | --- | --- |
+| `office-seats` | grid | 연습 | 110배 | 112배 |
+| `sign-board` | grid | 연습 | 77배 | 75배 |
+| `room-heat` | grid | 첫날 측정 | 185배 | 196배 |
+| `shop-sales` | grid | 7일 뒤 측정 | 209배 | 209배 |
+| `coupon-use` | hash | 연습 | 698배 | 407배 |
+| `stamp-rally` | hash | 연습 | 951배 | 1140배 |
+| `repeat-call` | hash | 첫날 측정 | 1302배 | 1463배 |
+| `sensor-jump` | hash | 7일 뒤 측정 | 1348배 | 1562배 |
+| `slope-walk` | bfs | 연습 | 218배 | 469배 |
+| `contact-chain` | bfs | 연습 | 809배 | 354배 |
+| `exit-guide` | bfs | 첫날 측정 | 157배 | 196배 |
+| `store-distance` | bfs | 7일 뒤 측정 | 169배 | 193배 |

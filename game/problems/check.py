@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noqa: E402
 
-TYPES = ("grid",)
+TYPES = ("grid", "hash", "bfs")
 PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
 CODE_FILES = ("solution.py", "slow.py") + WRONG_FILES
@@ -195,7 +195,7 @@ def check_in_child(folder):
 
 def main(names):
     start = time.perf_counter()
-    folders = [ROOT / n for n in names] or sorted(p for p in ROOT.iterdir() if p.is_dir())
+    folders = [ROOT / n for n in names] or sorted(p for p in ROOT.iterdir() if p.is_dir() and p.name != "__pycache__")
     with ThreadPoolExecutor(JOBS) as pool:
         reports = list(pool.map(check_in_child, folders))
     for report in reports:

@@ -1,0 +1,25 @@
+{
+  "id": "repeat-call",
+  "version": 1,
+  "title": "다시 걸려 온 전화",
+  "function": "solution",
+  "params": [
+    {"name": "times", "type": "int[]"},
+    {"name": "callers", "type": "int[]"},
+    {"name": "t", "type": "int"}
+  ],
+  "returns": "int",
+  "solve_minutes": 20,
+  "examples": [
+    {
+      "args": [[0, 3, 10, 14, 30], [7, 5, 7, 5, 7], 10],
+      "expected": 1,
+      "explain": "7번 고객은 0분, 10분, 30분에 걸었습니다. 10분 전화는 정확히 10분 만이라 재문의이고, 30분 전화는 20분 만이라 아닙니다. 5번 고객의 14분 전화는 11분 만이라 아닙니다."
+    },
+    {
+      "args": [[1, 5, 9], [2, 2, 2], 4],
+      "expected": 2,
+      "explain": "5분과 9분 전화가 모두 바로 전 전화로부터 4분 만입니다."
+    }
+  ]
+}
