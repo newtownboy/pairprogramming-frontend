@@ -1,0 +1,23 @@
+{
+  "id": "room-heat",
+  "version": 1,
+  "title": "실내 온도 점검",
+  "function": "solution",
+  "params": [
+    {"name": "temps", "type": "int[][]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 20,
+  "examples": [
+    {
+      "args": [[[20, 24, 19], [28, 22, 30]]],
+      "expected": 0,
+      "explain": "층 평균은 21과 약 26.7, 호실 평균은 24, 23, 24.5입니다."
+    },
+    {
+      "args": [[[10, 14], [20, 30], [12, 10]]],
+      "expected": 2,
+      "explain": "층 평균은 12, 25, 11이고 호실 평균은 14, 18입니다. 14는 12보다 높고 18보다 낮습니다. 12는 11보다 높고 14보다 낮습니다."
+    }
+  ]
+}

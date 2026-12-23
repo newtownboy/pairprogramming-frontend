@@ -1,0 +1,24 @@
+{
+  "id": "office-seats",
+  "version": 1,
+  "title": "함께 쓰는 자리 찾기",
+  "function": "solution",
+  "params": [
+    {"name": "seats", "type": "int[][]"},
+    {"name": "k", "type": "int"}
+  ],
+  "returns": "int",
+  "solve_minutes": 15,
+  "examples": [
+    {
+      "args": [[[1, 0, 1], [0, 0, 1]], 2],
+      "expected": 2,
+      "explain": "0번 줄 1번 칸은 같은 가로줄에 2명, 세로줄에 0명이라 2입니다. 1번 줄 0번 칸은 1명과 1명으로 2, 1번 줄 1번 칸은 1명과 0명으로 1입니다."
+    },
+    {
+      "args": [[[1, 1], [1, 1]], 0],
+      "expected": 0,
+      "explain": "빈자리가 없습니다."
+    }
+  ]
+}
