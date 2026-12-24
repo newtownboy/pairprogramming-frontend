@@ -15,9 +15,12 @@ export interface IslandViewPlus extends IslandView {
   celebrate(): void
   /** 코인이 날아갈 화면 좌표(px). 없으면 금액이 떠오르기만 합니다. */
   setPurse(find: () => Point | null): void
+  /** 날아가는 돈의 그림(SVG). null이면 코인 */
+  setCoin(drawing: string | null): void
   /** 코인이 닿은 순간의 금액. 수확 amount의 합과 이 합은 언제나 같습니다. */
   onLand(callback: (amount: number) => void): void
   /** 손님 배. 작물 이름을 주면 그 작물을 싣고 부두 끝으로 들어오고, null이면 떠납니다. 급한 주문 배와는 따로입니다. */
+  visit(state: IslandState): void
   setGuest(kind: string | null): void
   /** 등대가 켜지는 장면. 등대 level이 0에서 오르면 저절로 나옵니다. */
   lightUp(): void
@@ -304,7 +307,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     return g
   })
 
-  type Built = { group: THREE.Group; body: THREE.Mesh; spin?: THREE.Mesh; speed: number; axis: 'x' | 'y' | 'z'; born: number; key: string; at: { x: number; y: number; z: number } }
+  type Built = { group: THREE.Group; body: THREE.Mesh; spin?: THREE.Mesh; speed: number; axis: 'x' | 'y' | 'z'; born: number; key: string; sign?: THREE.Sprite; at: { x: number; y: number; z: number } }
   const houses = new Map<string, Built>()
   const robots = new Map<number, Tori>()
   const flying: { mesh: THREE.Mesh; from: THREE.Vector3; t: number }[] = []
@@ -360,11 +363,14 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     const cos = Math.cos(look.yaw), sin = Math.sin(look.yaw), rise = Math.sin(TILT), flat = Math.cos(TILT)
     const seen: number[][] = []
     const add = (x: number, y: number, z: number) => seen.push([x * cos - z * sin, y * flat - (x * sin + z * cos) * rise, y * rise + (x * sin + z * cos) * flat])
-    for (let i = 0; i < 32; i++) {
+    // 길을 보며 노는 마을에서는 바닷가 말고 길이 화면에 차게 합니다.
+    const town = [...houses.values()].some((each) => each.sign)
+    if (town) for (const x of [-0.8, goal.w - 0.2]) for (const z of [-0.8, goal.h - 0.2]) add(x - b.x, -1, z - b.z)
+    else for (let i = 0; i < 32; i++) {
       const c = Math.cos((i / 16) * Math.PI), s = Math.sin((i / 16) * Math.PI)
       add(Math.sign(c) * Math.abs(c) ** 0.7 * b.hx, -1.6, Math.sign(s) * Math.abs(s) ** 0.7 * b.hz)
     }
-    for (const house of houses.values()) add(house.at.x - b.x, house.at.y + (house.key.startsWith('lighthouse') ? 3.4 : 2) - 1, house.at.z - b.z)
+    for (const house of houses.values()) add(house.at.x - b.x, house.at.y + (house.key.startsWith('lighthouse') ? 3.4 : town ? 2.4 : 2) - 1, house.at.z - b.z)
     let dist = 40, midX = 0, midY = 0
     for (let i = 0; i < 5; i++) {
       const xs = seen.map(([x, , near]) => x / (dist - near)), ys = seen.map(([, y, near]) => y / (dist - near))
@@ -373,6 +379,8 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
       midX = ((x0 + x1) / 2) * dist
       midY = ((y0 + y1) / 2) * dist
     }
+    // 비스듬한 네모 마을은 모서리가 비어서, 둥근 섬에 맞춘 자리보다 조금 크게 놓아도 부품에 닿지 않습니다.
+    if (town && insets.left > 0) dist /= 1.12
     home.dist = dist
     home.x = b.x + midX * cos - (midY / rise) * sin
     home.z = b.z - midX * sin - (midY / rise) * cos
@@ -476,33 +484,67 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
   }
 
   function setTiles(now: number, old: Span | null) {
-    const lists: Record<string, Item[]> = { soil: [], grass: [], rock: [], water: [] }
+    const lists: Record<string, Item[]> = { soil: [], grass: [], rock: [], water: [], path: [] }
     for (const t of state!.tiles) {
       const fresh = old && (t.x >= old.w || t.y >= old.h)
       const delay = fresh ? now + 420 + (Math.max(t.x - old.w, 0) + Math.max(t.y - old.h, 0)) * 90 + (t.x + t.y) * 22 : 0
-      lists[t.ground].push({ x: t.x, y: 0.02, z: t.y, turn: t.ground === 'rock' ? Math.floor(hash(t.x, t.y) * 4) * (Math.PI / 2) : 0, size: 1, born: calm ? 0 : delay })
+      const rock = t.ground === 'rock', item = { x: t.x, y: 0.02, z: t.y, turn: 0, size: 1, born: calm ? 0 : delay }
+      // 바위 칸은 짙은 풀 위에 큰 바위를 얹어 밝은 길과 한눈에 갈립니다.
+      if (rock) lists.grass.push({ ...item, shade: 0.62 })
+      lists[t.ground].push(rock ? { ...item, y: 0.1, turn: Math.floor(hash(t.x, t.y) * 4) * (Math.PI / 2), tall: 1 + hash(t.x, t.y, 5) * 0.35, shade: 0.72 + hash(t.x, t.y, 6) * 0.12 } : item)
     }
     for (const k of Object.keys(tiles)) tiles[k].set(lists[k])
+  }
+
+  /** 집 위에 뜨는 문패 */
+  function plate(text: string) {
+    const c = document.createElement('canvas'), wide = text.length > 1 ? 160 : 96
+    c.width = wide; c.height = 96
+    const g = c.getContext('2d')!
+    g.fillStyle = '#F3F6E9'; g.beginPath(); g.roundRect(4, 4, wide - 8, 88, 22); g.fill()
+    g.fillStyle = '#0E2F38'; g.font = '700 60px "IBM Plex Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, wide / 2, 52)
+    const map = new THREE.CanvasTexture(c)
+    map.colorSpace = THREE.SRGBColorSpace
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, toneMapped: false }))
+    sprite.scale.set((0.8 * wide) / 96, 0.8, 1)
+    sprite.position.set(-0.22, 1.5, -0.3)
+    sprite.renderOrder = 5
+    return sprite
+  }
+  /** 오래 생각하는 친구 머리 위에 잠깐 띄웁니다. */
+  function think(r: Tori, ms: number) {
+    const cloud = plate('···')
+    cloud.position.set(0.3, 2.1, 0)
+    r.root.add(cloud)
+    setTimeout(() => { cloud.removeFromParent(); cloud.material.map?.dispose(); cloud.material.dispose() }, Math.max(ms, 400))
   }
 
   function setHouses(now: number, first: boolean) {
     const seen = new Set<string>()
     let changed = false
     for (const b of state!.buildings) {
-      if (b.kind === 'dock') continue // 부두는 물가를 찾아 늘 그려 둡니다.
-      const id = `${b.x},${b.y}`, key = `${P.buildingShape(b.kind)}${b.level}`
+      // 부두는 물가를 찾아 늘 그려 둡니다. 칸 위에 있는 부두에는 소포를 받는 집을 하나 세웁니다.
+      const inside = b.x >= 0 && b.y >= 0 && b.x < goal.w && b.y < goal.h, sign = b.name ?? (b.kind === 'dock' ? '부두' : '')
+      if (b.kind === 'dock' && !inside) continue
+      const id = `${b.x},${b.y}`, key = sign ? `sign${sign}` : `${P.buildingShape(b.kind)}${b.level}`
       seen.add(id)
       const old = houses.get(id)
       if (old?.key === key) continue
       old?.group.removeFromParent()
       if (!first && old?.key === 'lighthouse0' && b.level > 0) lightUp()
-      const h = P.buildHouse(P.buildingShape(b.kind), b.level)
+      const h = P.buildHouse(b.kind === 'dock' ? 'post' : P.buildingShape(b.kind), b.level)
       const group = new THREE.Group(), body = new THREE.Mesh(h.body, solid)
       body.castShadow = body.receiveShadow = true
       group.add(body)
       if (h.glow) group.add(new THREE.Mesh(h.glow, glowMaterial))
       const y = Math.max(heightAt(b.x, b.y, goal), heightAt(b.x + 0.6, b.y + 0.6, goal)) - 0.02
       group.position.set(b.x, y, b.y)
+      let name: THREE.Sprite | undefined
+      if (sign) {
+        // 길 위의 집은 토리가 가려지지 않게 작게 짓고 칸의 뒤쪽에 둡니다.
+        for (const part of group.children) { part.scale.setScalar(0.42); part.position.set(-0.22, 0, -0.3) }
+        group.add(name = plate(sign))
+      }
       group.rotation.y = b.x < goal.w && b.x >= 0 ? 0.12 : 0.5
       let spin: THREE.Mesh | undefined
       if (h.spin) {
@@ -512,7 +554,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
         group.add(spin)
       }
       world.add(group)
-      houses.set(id, { group, body, spin, speed: h.spin?.speed ?? 0, axis: h.spin?.axis ?? 'z', born: first || calm ? 0 : now + 80, key, at: { x: b.x, y, z: b.y } })
+      houses.set(id, { group, body, spin, speed: h.spin?.speed ?? 0, axis: h.spin?.axis ?? 'z', born: first || calm ? 0 : now + 80, key, sign: name, at: { x: b.x, y, z: b.y } })
       if (!first) stepBack(3000, { x: b.x, y, z: b.y })
       if (!first && !calm) { look.kick = 1; bits.burst(26, V.set(b.x, y + 0.1, b.y).clone(), { colors: ['#E9D9B4', '#CDB79A', '#F3F6E9'], speed: 3.4, up: 1.6, size: 0.14, life: 0.9, g: 3, spread: 0.9 }) }
       changed = true
@@ -567,12 +609,30 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
         world.add(t.root)
       }
       t.place(r.x, r.y, r.dir, fresh)
+      t.load = r.load ?? 0
       if (fresh && !first) stepBack(3500, t.root.position)
       if (fresh && !first && !calm) t.do('cheer', now, 1200)
     }
     if (!first) return prepare(robots.size)
     // 셰이더가 다 되기를 기다리는 동안에도 시작 단추는 바로 눌립니다. 오래 걸리면 그냥 그립니다.
     void Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, 5000))]).catch(() => {}).then(() => { ready = true })
+  }
+
+  /** 다른 섬으로 간다. 자라거나 짓는 움직임 없이 그 섬의 모습으로 바로 바꾼다. */
+  function visit(next: IslandState) {
+    for (const h of houses.values()) h.group.removeFromParent()
+    houses.clear()
+    for (const f of flying.splice(0)) f.mesh.removeFromParent()
+    grow.start = boat.start = guest.start = show.start = -1
+    boat.leave = guest.leave = Infinity
+    boatMesh.visible = guest.group.visible = beam.visible = false
+    Object.assign(look, { zoom: 1, panX: 0, panZ: 0, kick: 0 })
+    home.until = 0
+    state = null
+    local = []
+    cropsDirty = true
+    setState(next)
+    Object.assign(look, { x: look.tx, z: look.tz, dist: look.tdist })
   }
 
   /** 다음에 올 친구를 미리 만들어 둡니다. 그림과 셰이더가 준비되어 있어야 올 때 화면이 멈칫하지 않습니다. */
@@ -599,7 +659,16 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     const now = performance.now()
     for (const e of events) {
       const { x, y, r } = at(e), ms = e.ms ?? 300, i = y * goal.w + x, rich = !calm && ms >= 90
-      if (e.type === 'move') {
+      if (e.type === 'move' && e.ms === 0) r?.place(x, y, 's', true)
+      else if (e.type === 'think') { if (r) think(r, ms) }
+      else if (e.type === 'pick') { if (r) { r.do('plant', now, ms); r.load = e.load ?? 1 } }
+      else if (e.type === 'give') {
+        if (r) { r.do('harvest', now, ms); r.load = e.load ?? 0 }
+        if (e.amount) reward.add(e.amount, () => {
+          const p = new THREE.Vector3(x, 1.5, y).project(camera), box = host.getBoundingClientRect()
+          return { x: box.left + ((p.x + 1) / 2) * box.width, y: box.top + ((1 - p.y) / 2) * box.height }
+        }, clamp(Math.log10(e.amount) - 1, 0, 2.5), false)
+      } else if (e.type === 'move') {
         r?.do('move', now, ms, x, y)
         if (rich && ms > 160) bits.burst(3, new THREE.Vector3(r?.root.position.x ?? x, 0.14, r?.root.position.z ?? y), { colors: ['#D9BE94'], speed: 0.7, up: 0.7, size: 0.05, life: 0.4, g: 2 })
       } else if (e.type === 'plant') {
@@ -747,6 +816,12 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     for (const h of houses.values()) {
       const t = (now - h.born) / 620, k = h.born && t < 1 ? Math.max(0.001, pop(t)) : 1
       h.group.scale.set(k < 1 ? k : 2 - k, k, k < 1 ? k : 2 - k)
+      if (h.sign) {
+        // 친구가 와 있으면 얼굴을 가리지 않게 문패를 머리 위로 올립니다.
+        let top = 1.5
+        for (const r of robots.values()) if (Math.hypot(r.root.position.x - h.at.x, r.root.position.z - h.at.z) < 1.1) top = Math.max(top, r.load ? 3.4 : 2.6)
+        h.sign.position.y += (top - h.sign.position.y) * (calm ? 1 : 1 - Math.exp(-dt * 9))
+      }
       if (h.spin && !calm) h.spin.rotation[h.axis] = -(now / 1000) * h.speed
     }
     // 화면에서 키가 50px보다 작으면 가벼운 모델로 그립니다.
@@ -896,7 +971,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
   visible()
 
   return {
-    setState, play, resize, setQuality, lightUp, setGuest, setPurse: reward.setPurse, onLand: reward.onLand,
+    setState, visit, play, resize, setQuality, lightUp, setGuest, setPurse: reward.setPurse, setCoin: reward.setCoin, onLand: reward.onLand,
     focus(x, y) { const b = bounds(goal); look.panX = x - b.x; look.panZ = y - b.z; look.zoom = Math.max(look.zoom, 1.7); frameCamera() },
     onPick(cb) { pick = cb },
     setInsets(i) { insets = { ...insets, ...i }; frameCamera() },

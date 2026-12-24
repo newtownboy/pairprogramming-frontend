@@ -1,15 +1,16 @@
 import type { Building, IslandEvent, IslandState, Robot } from '../src/shared/island.ts'
+import { Refused, Tuples, type Bot, type Command, type Island, type IslandKind, type ShopItem, type Upgrade } from './island.ts'
+import { GOALS } from './goals.ts'
 import { josa } from './josa.ts'
 import {
   AWAY, COURIER, CROPS, DAY, DECOR_BONUS, FASTER, FEAST, FIELDS, FRESH, GROW_SPREAD, LOWEST_PRICE, LUCKY, MS, ORDER, RATE_WINDOW, RECOVER, ROBOTS,
-  SEED, UPGRADES, type Kind, type Upgrade
+  SEED, UPGRADES, type Kind
 } from './numbers.ts'
 
 type Plot = { kind: Kind; from: number; ripeAt: number; wild: boolean }
-type Bot = Robot & { busyUntil: number }
 
-/** 저장하는 모양. 바꾸면 VERSION을 올린다. */
-export type Saved = {
+/** 첫 섬을 저장하는 모양. 바꾸면 VERSION을 올린다. */
+export type FarmSaved = {
   version: number
   time: number
   random: number
@@ -29,11 +30,17 @@ export type Saved = {
 }
 export const VERSION = 2
 
-/** 명령은 걸리는 시간을 yield 하고, 끝나면 값을 return 한다. */
-export type Command = Generator<number, unknown, void>
+/** 첫 섬에만 있는 형편 */
+export type FarmStatus = {
+  prices: Record<string, number>
+  fullPrices: Record<string, number>
+  /** 와 있는 손님 배가 찾는 작물과 떠날 때까지 남은 시간(ms) */
+  feast: { kind: string; left: number } | null
+  order: FarmSaved['order']
+  orderReward: number
+}
 
-/** 플레이어에게 보여 줄 오류. 이 오류가 나면 코드가 멈춘다. */
-export class Refused extends Error {}
+export const COMMANDS = ['harvest', 'wait', ...UPGRADES.flatMap((each) => each.commands ?? [])]
 
 /** 번호마다 정해진 0~1 */
 function dice(n: number) {
@@ -41,7 +48,10 @@ function dice(n: number) {
   return x - Math.floor(x)
 }
 
-export class World {
+/** 첫 섬. 밭을 돌보고 작물을 판다. */
+export class World implements Island {
+  readonly commands = COMMANDS
+  readonly thinkMs = 0
   time = 0
   coins = 0
   earned = 0
@@ -52,14 +62,14 @@ export class World {
   owned = new Set<string>()
   counts: Record<string, number> = {}
   goal = 0
-  order: Saved['order'] = 'none'
+  order: FarmSaved['order'] = 'none'
   /** 이번 코드로 거둔 칸. 목표를 확인할 때 쓴다. */
   visited: Set<string>[] = []
   recentKinds: [number, Kind][] = []
   events: IslandEvent[] = []
   seedTimes: Partial<Record<Kind, number>> = {}
   private plots: Plot[] = []
-  private demand: Saved['demand'] = {}
+  private demand: FarmSaved['demand'] = {}
   private income: [number, number][] = []
   private random: number
 
@@ -70,7 +80,7 @@ export class World {
     this.addRobot()
   }
 
-  static load(saved: Saved) {
+  static load(saved: FarmSaved) {
     if (saved?.version !== VERSION) throw new Error('다른 버전의 저장이다')
     const world = new World()
     world.resize(saved.field)
@@ -84,7 +94,7 @@ export class World {
     return world
   }
 
-  save(): Saved {
+  save(): FarmSaved {
     const { time, coins, earned, random, field, plots, robots, demand, income, counts, goal, order, seedTimes } = this
     return structuredClone({
       version: VERSION, time, coins, earned, random, field, plots, robots, demand, income, counts, goal, order, seedTimes,
@@ -93,6 +103,10 @@ export class World {
   }
 
   // --- 명령 -------------------------------------------------------------
+
+  values() { return { width: this.width, height: this.height, seeds: this.seeds() } }
+
+  begin(robot: number) { this.visited[robot] = new Set() }
 
   command(id: number, name: string, args: unknown[]): Command {
     const locked = UPGRADES.find((each) => each.commands?.includes(name) && !this.owned.has(each.id))
@@ -104,7 +118,7 @@ export class World {
       case 'plant': return this.plant(robot, args[0])
       case 'wait': return this.wait(robot, args[0])
       case 'ripe': return this.look(robot, MS.ripe, () => this.isRipe(this.plotAt(robot.x, robot.y)))
-      case 'ripe_list': return this.look(robot, MS.ripeList, () => this.ripeTiles())
+      case 'ripe_list': return this.look(robot, MS.ripeList, () => new Tuples(this.ripeTiles()))
       case 'prices':
         this.count('used-prices')
         return this.look(robot, MS.prices, () => this.prices())
@@ -308,7 +322,7 @@ export class World {
   // --- 플레이어의 선택 ----------------------------------------------------
 
   /** 지금 가게에 보이는 것. 순서는 값이 싼 것부터다. */
-  shop(): (Upgrade & { affordable: boolean })[] {
+  shop(): ShopItem[] {
     return UPGRADES
       .filter((each) => !this.owned.has(each.id) && (each.needs ?? []).every((need) => this.owned.has(need)))
       .map((each) => ({ ...each, affordable: this.coins >= each.cost }))
@@ -327,7 +341,7 @@ export class World {
       this.events.push({ at: this.time, type: 'build', kind: id })
     }
     if (id in CROPS) this.seedTimes[id as Kind] = this.time
-    if (id.startsWith('robot')) this.addRobot()
+    if (found.friend) this.addRobot()
     if (id === ORDER.after && this.order === 'none') {
       this.order = 'here'
       this.events.push({ at: this.time, type: 'order' })
@@ -376,11 +390,24 @@ export class World {
     }
   }
 
-  robotName(id: number) { return ROBOTS[id] }
+  details(): { farm: FarmStatus } {
+    const feast = this.feast()
+    return {
+      farm: {
+        prices: this.prices(), fullPrices: this.fullPrices(), feast: feast && { kind: feast.kind, left: feast.until - this.time },
+        order: this.order, orderReward: this.orderReward()
+      }
+    }
+  }
 
   takeEvents() {
     const events = this.events
     this.events = []
     return events
   }
+}
+
+export const farm: IslandKind<World> = {
+  id: 'farm', name: '첫 섬', money: '코인', friends: ROBOTS, firstCode: 'harvest()\n', upgrades: UPGRADES, goals: GOALS,
+  create: () => new World(), load: (saved) => World.load(saved as FarmSaved)
 }

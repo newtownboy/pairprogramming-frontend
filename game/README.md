@@ -16,7 +16,9 @@ http://127.0.0.1:5288 을 엽니다. 최신 크롬이나 엣지를 권합니다(
 ## 구조
 
 - `engine/numbers.ts`: 놀이의 숫자. 값, 시간, 업그레이드가 모두 여기 있습니다.
-- `engine/world.ts`: 섬의 규칙. 화면도 플레이어 언어도 모릅니다.
+- `engine/island.ts`: 섬이 갖춰야 할 모양. 시계와 화면은 이것만 압니다. 섬의 목록은 `engine/islands.ts`에 있습니다.
+- `engine/world.ts`: 첫 섬의 규칙. 화면도 플레이어 언어도 모릅니다.
+- `engine/town.ts`, `town-map.ts`, `town-numbers.ts`, `town-goals.ts`: 갈림길 섬의 규칙, 지도, 숫자, 목표. 글은 `src/content/town.ts`에 있습니다.
 - `engine/session.ts`: 섬의 시계를 돌리며 친구들을 차례로 깨웁니다. 언어는 `Player` 모양만 맞추면 더할 수 있습니다.
 - `engine/python/`, `engine/python-player.ts`: 파이썬 실행기
 - `engine/goals.ts`: 다음 목표를 끝냈는지 보는 규칙
@@ -28,6 +30,7 @@ http://127.0.0.1:5288 을 엽니다. 최신 크롬이나 엣지를 권합니다(
 - `src/ui/`, `src/sound/`: 화면 부품과 소리. 부품만 모아 보는 화면은 `/ui.html`
 - `src/start.ts`: 게임을 읽는 동안 기다리는 글, 못 읽으면 다시 하기
 - `src/main.ts`: 섬, 화면, 소리, 저장을 잇는 곳
+- 섬 건너가기: 첫 섬에서 등대를 켜고 `engine/islands.ts`에 다른 섬이 있으면 공방 옆에 단추가 나옵니다. 보고 있지 않은 섬은 멈춰 있고, 돌아올 때 자리를 비운 것과 같은 규칙(절반 빠르기, 10분까지)으로 번 것을 더합니다.
 - `src/shared/island.ts`: 규칙과 그림이 함께 쓰는 타입
 
 ## 멈췄다 이어지는 코드

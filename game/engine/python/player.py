@@ -38,6 +38,8 @@ class Run:
         self.robot, self.host, self.line_limit = robot, host, line_limit
         self.file = f"<robot {robot}>"
         self.lines = 0
+        # 지난 명령 뒤로 지나온 줄. lines는 한 줄 안에서 되풀이한 것도 센다.
+        self.passed = 0
         self.stopped = False
         self.space = {}
         self.given = {}
@@ -46,7 +48,14 @@ class Run:
 _runs = {}
 
 
-def _on_line(code, *_):
+def _on_line(code, _):
+    run = _runs.get(code.co_filename)
+    if run:
+        run.passed += 1
+    _on_jump(code)
+
+
+def _on_jump(code, *_):
     run = _runs.get(code.co_filename)
     if not run:
         return
@@ -60,7 +69,7 @@ def _on_line(code, *_):
 
 sys.monitoring.use_tool_id(_TOOL, "island")
 sys.monitoring.register_callback(_TOOL, _events.LINE, _on_line)
-sys.monitoring.register_callback(_TOOL, _events.JUMP, _on_line)
+sys.monitoring.register_callback(_TOOL, _events.JUMP, _on_jump)
 
 
 def _watch(code):
@@ -106,15 +115,16 @@ def _command(run, name):
     def call(*args):
         if run.stopped:
             raise Stop
-        answer = json.loads(run_sync(run.host.command(run.robot, name, json.dumps([_plain(value) for value in args]), _line(run))))
-        run.lines = 0
+        answer = json.loads(run_sync(run.host.command(run.robot, name, json.dumps([_plain(value) for value in args]), _line(run), run.passed)))
+        run.lines = run.passed = 0
         if "stop" in answer:
             run.stopped = True
             raise Stop
         if "refused" in answer:
             raise Refused(answer["refused"])
-        value = answer.get("value")
-        return [tuple(each) for each in value] if name == "ripe_list" else value
+        if "tuples" in answer:
+            return [tuple(each) for each in answer["tuples"]]
+        return answer.get("value")
 
     call.__name__ = name
     return call

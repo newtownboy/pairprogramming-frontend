@@ -1,5 +1,7 @@
-import { LINES_WITHOUT_COMMAND, MS, UPGRADES } from './numbers.ts'
-import { Refused, World, type Command } from './world.ts'
+import { Refused, Tuples, type Command, type Island } from './island.ts'
+import { LINES_WITHOUT_COMMAND, MS } from './numbers.ts'
+
+export { COMMANDS } from './world.ts'
 
 /** 플레이어 코드를 돌리는 쪽. 지금은 파이썬 하나지만 다른 언어도 이 모양만 맞추면 된다. */
 export type Player = {
@@ -9,7 +11,8 @@ export type Player = {
   update(robot: number, values: Record<string, unknown>): void
 }
 export type Host = {
-  command(robot: number, name: string, args: string, line?: number | null): Promise<string>
+  /** lines는 지난 명령 뒤로 지나온 줄 수 */
+  command(robot: number, name: string, args: string, line?: number | null, lines?: number): Promise<string>
   say(robot: number, text: string): void
   values(): Record<string, unknown>
   commands: string[]
@@ -41,19 +44,26 @@ function* refuse(message: string): Command {
   return new Refused(message)
 }
 
-export const COMMANDS = ['harvest', 'wait', ...UPGRADES.flatMap((each) => each.commands ?? [])]
+/** 이보다 짧은 생각은 그림에 알리지 않는다(ms). */
+const LONG_THOUGHT = 300
+
+function answerText(value: unknown) {
+  if (value instanceof Refused) return JSON.stringify({ refused: value.message })
+  if (value instanceof Tuples) return JSON.stringify({ tuples: value.list })
+  return JSON.stringify({ value: value ?? null })
+}
 
 /**
  * 섬의 시계를 돌리며 로봇들을 차례로 깨운다. 한 번에 한 로봇만 돌고 시각이 같으면 번호 순서라서,
  * 같은 때에 같은 코드를 넣으면 결과도 늘 같다.
  */
-export class Session {
+export class Session<I extends Island = Island> {
   runners: Runner[] = []
-  world: World
+  world: I
   private player: Player
   private queue: Promise<unknown> = Promise.resolve()
 
-  constructor(world: World, player: Player) {
+  constructor(world: I, player: Player) {
     this.world = world
     this.player = player
     this.fill()
@@ -76,7 +86,7 @@ export class Session {
       const bought = this.world.buy(id)
       if (bought) {
         this.fill()
-        this.runners.forEach((_, robot) => this.player.update(robot, this.values()))
+        this.runners.forEach((_, robot) => this.player.update(robot, this.world.values()))
       }
       return bought
     })
@@ -91,8 +101,13 @@ export class Session {
     }
   }
 
-  private values() {
-    return { width: this.world.width, height: this.world.height, seeds: this.world.seeds() }
+  /** 지나온 줄 수만큼 생각한 뒤에 명령을 시작한다. */
+  private *think(robot: number, ms: number, command: Command): Command {
+    const { world } = this, { x, y } = world.robots[robot]
+    world.robots[robot].doing = 'think'
+    if (ms >= LONG_THOUGHT) world.events.push({ at: world.time, type: 'think', robot, x, y, ms })
+    yield ms
+    return yield* command
   }
 
   private async begin(robot: number, code: string) {
@@ -106,14 +121,14 @@ export class Session {
     await this.end(robot)
     const turn = ++runner.turn
     Object.assign(runner, { code, working: 'running', problem: null, line: null, output: [], startedAt: this.world.time })
-    this.world.visited[robot] = new Set()
+    this.world.begin(robot)
     const settled = new Promise<void>((done) => (runner.settle = done))
     const host: Host = {
-      commands: COMMANDS,
+      commands: this.world.commands,
       lineLimit: LINES_WITHOUT_COMMAND,
-      values: () => this.values(),
+      values: () => this.world.values(),
       say: (_, text) => { runner.output = [...runner.output.slice(-49), text] },
-      command: (_, name, args, line) => new Promise((answer) => {
+      command: (_, name, args, line, lines = 0) => new Promise((answer) => {
         if (turn !== runner.turn) return answer('{"stop":1}')
         runner.line = line ?? null
         try {
@@ -122,6 +137,8 @@ export class Session {
           if (!(error instanceof Refused)) throw error
           runner.command = refuse(error.message)
         }
+        const thought = Math.round((lines * this.world.thinkMs) / 1000)
+        if (thought) runner.command = this.think(robot, thought, runner.command)
         runner.answer = answer
         runner.settle()
       })
@@ -178,7 +195,7 @@ export class Session {
       const settled = new Promise<void>((done) => (runner.settle = done))
       const { answer } = runner
       runner.command = runner.answer = null
-      answer!(JSON.stringify(step.value instanceof Refused ? { refused: step.value.message } : { value: step.value ?? null }))
+      answer!(answerText(step.value))
       await settled
     }
     world.time = until

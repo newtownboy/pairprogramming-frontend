@@ -6,6 +6,10 @@ export type HudValue = {
   resources: { icon: IconName; name: string; amount: number }[]
   /** 분당 수확량. 아직 잴 수 없으면 null */
   perMinute: number | null
+  /** 분당 숫자와 시세의 이름. 없으면 "분당 수확"과 "시세" */
+  names?: { rate: string; prices: string }
+  /** 시세 아래 한 줄 소식 */
+  news?: { icon: IconName; text: string } | null
   /** 지금 일하는 로봇이 없으면 true. 숫자 대신 "쉬는 중"을 보입니다. */
   resting?: boolean
   /** 지난 분당 수확량. applied는 그때 새 코드를 적용했다는 뜻이고 깃발로 그립니다. */
@@ -13,12 +17,14 @@ export type HudValue = {
   /** 적용 전후 비교. after가 null이면 재는 중 */
   compare?: { before: number; after: number | null } | null
   /** 지금 시세. low면 떨어졌다는 표시, high면 오른 값과 남은 초를 붙입니다. */
-  prices?: { icon: IconName; name: string; price: number; low?: boolean; high?: { left: number }; hint?: string }[]
+  prices?: { icon: IconName; name: string; /** 살 수도 팔 수도 없으면 null */ price: number | null; low?: boolean; high?: { left: number }; hint?: string }[]
 }
 
 export function createHud(on: { revert?: () => void } = {}) {
   const resources = h('ul', { class: 'resources', 'aria-label': '가진 것' })
   const rate = h('strong', { class: 'rate-number' }, '–')
+  const rateName = h('span', { class: 'label' }, '분당 수확')
+  const news = h('p', { class: 'news', hidden: true })
   const chart = h('div', { class: 'trend' })
   const compare = h('div', { class: 'compare', role: 'status', hidden: true })
   const prices = h('ul', { class: 'prices', 'aria-label': '시세', hidden: true })
@@ -27,14 +33,16 @@ export function createHud(on: { revert?: () => void } = {}) {
   const el = h(
     'section',
     { class: 'hud panel', 'aria-label': '섬 현황' },
-    h('div', { class: 'hud-main' }, resources, h('div', { class: 'rate' }, h('span', { class: 'label' }, '분당 수확'), rate), chart, market),
+    h('div', { class: 'hud-main' }, resources, h('div', { class: 'rate' }, rateName, rate), chart, market),
     prices,
+    news,
     compare
   )
   const slots: { name: string; number: HTMLElement; amount: number; gained: number; popped: number }[] = []
   let compared = ''
   let drawn = ''
   let priced = ''
+  let told = ''
 
   /** 들어온 만큼 "+30"이 튀어 오릅니다. 잦으면 모아서 0.7초에 한 번만 보여 줍니다. */
   function pop(i: number, change: number) {
@@ -86,10 +94,19 @@ export function createHud(on: { revert?: () => void } = {}) {
       const resting = Boolean(value.resting) && value.perMinute !== null
       say(rate, value.perMinute === null ? '–' : resting ? '쉬는 중' : count(value.perMinute))
       rate.classList.toggle('is-resting', resting)
-      const now = JSON.stringify(value.prices ?? [])
+      const { rate: rateText = '분당 수확', prices: pricesText = '시세' } = value.names ?? {}
+      say(rateName, rateText)
+      prices.setAttribute('aria-label', pricesText)
+      const heard = JSON.stringify(value.news ?? null)
+      if (heard !== told) {
+        told = heard
+        news.replaceChildren(...(value.news ? [icon(value.news.icon, 18), h('span', {}, value.news.text)] : []))
+      }
+      news.hidden = !value.news
+      const now = JSON.stringify([pricesText, value.prices ?? []])
       if (now !== priced) {
         priced = now
-        market.replaceChildren(...summary(value.prices ?? []))
+        market.replaceChildren(...summary(value.prices ?? [], pricesText))
         market.classList.toggle('is-high', Boolean(value.prices?.some((p) => p.high)))
         prices.replaceChildren(
           ...(value.prices ?? []).map((p) => price(p))
@@ -133,17 +150,17 @@ function price(p: NonNullable<HudValue['prices']>[number]) {
   const mark = p.high ? 'up' : p.low ? 'down' : null
   return h(
     'li', { class: p.high ? 'is-high' : p.low ? 'is-low' : '', title: p.hint ?? null },
-    icon(p.icon, 18), p.name, h('b', {}, count(p.price)), mark && icon(mark, 12), mark && h('span', { class: 'sr' }, p.high ? '오름' : '떨어짐'),
+    icon(p.icon, 18), p.name, h('b', {}, p.price === null ? '–' : count(p.price)), mark && icon(mark, 12), mark && h('span', { class: 'sr' }, p.high ? '오름' : '떨어짐'),
     p.high && h('span', { class: 'time-left' }, `${Math.max(0, Math.ceil(p.high.left))}초`)
   )
 }
 
 /** 접은 시세: 오른 것이 있으면 그것, 없으면 떨어진 개수 */
-function summary(all: NonNullable<HudValue['prices']>) {
+function summary(all: NonNullable<HudValue['prices']>, name: string) {
   const high = all.find((p) => p.high), low = all.filter((p) => p.low).length
   const body = high
-    ? [icon(high.icon, 18), h('span', { class: 'sr' }, `시세, ${high.name} 오름`), h('b', {}, count(high.price)), icon('up', 12), h('span', { class: 'time-left' }, `${Math.max(0, Math.ceil(high.high!.left))}초`)]
-    : ['시세', low ? h('span', { class: 'fell' }, icon('down', 12), h('span', { class: 'sr' }, '떨어진 것'), String(low)) : '']
+    ? [icon(high.icon, 18), h('span', { class: 'sr' }, `${name}, ${high.name} 오름`), h('b', {}, count(high.price ?? 0)), icon('up', 12), h('span', { class: 'time-left' }, `${Math.max(0, Math.ceil(high.high!.left))}초`)]
+    : [name, low ? h('span', { class: 'fell' }, icon('down', 12), h('span', { class: 'sr' }, '떨어진 것'), String(low)) : '']
   return [...body, h('i', { class: 'chevron', 'aria-hidden': 'true' })]
 }
 

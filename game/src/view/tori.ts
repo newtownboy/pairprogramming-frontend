@@ -14,8 +14,10 @@ const loader = new GLTFLoader()
 const pictures = {
   load(url: string, done: (t: THREE.Texture) => void, _: unknown, fail: (e: unknown) => void) {
     const img = new Image()
+    // 창이 가려져 있으면 크롬은 decode()를 보일 때까지 끝내지 않습니다. 그림을 다 읽었으면 조금만 기다리고 넘어갑니다.
+    const read = new Promise((yes, no) => { img.onload = yes; img.onerror = no })
     img.src = url
-    img.decode().then(() => createImageBitmap(img, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((bitmap) => {
+    read.then(() => Promise.race([img.decode(), new Promise((done) => setTimeout(done, 300))])).then(() => createImageBitmap(img, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((bitmap) => {
       const t = new THREE.Texture(bitmap)
       t.flipY = false
       t.needsUpdate = true
@@ -71,6 +73,8 @@ const BELLY: Arm = [0.98, 1.1, 0.4, 0.7, 0.86, 0.84, 0.42, 0.78, 1.0]
 const blend = (a: Arm, b: Arm, t: number) => a.map((v, i) => mix(v, b[i], t))
 
 const SIZE = 0.55
+/** 머리에 인 소포의 높이(모델 기준) */
+const BOX = 3.75
 const Y = new THREE.Vector3(0, 1, 0)
 interface Joint { bone: THREE.Bone; at: THREE.Vector3; turn: THREE.Quaternion; local: THREE.Vector3; up: THREE.Quaternion }
 
@@ -103,6 +107,10 @@ export class Tori {
   private lie = 0
   private wag = 0
   private readonly nth: number
+  private readonly box: THREE.Mesh
+  /** 들고 있는 소포의 수 */
+  load = 0
+  private held = 0
 
   constructor(solid: THREE.MeshLambertMaterial, glow: THREE.Material, nth = 0) {
     this.nth = nth
@@ -166,10 +174,16 @@ export class Tori {
     this.paper.castShadow = true
     this.paper.visible = false
     body.add(this.paper)
+    // 머리에 이는 소포. 어느 쪽으로 걸어도 보입니다.
+    this.box = new THREE.Mesh(new Kit().add(new THREE.BoxGeometry(1.15, 0.8, 0.95), '#B9783F', { top: '#E2A765' })
+      .add(new THREE.BoxGeometry(0.24, 0.83, 0.98), '#EE5B3B', { top: '#FF8262' }).add(new THREE.BoxGeometry(1.18, 0.83, 0.2), '#EE5B3B', { top: '#FF8262' }).done(), solid)
+    this.box.castShadow = true
+    this.box.visible = false
+    body.add(this.box)
     this.mark = new THREE.Mesh(markShape(), glow)
     this.snore = new THREE.Mesh(snoreShape(), glow)
     for (const m of [this.mark, this.snore]) { m.visible = false; m.scale.setScalar(1.65) }
-    this.own.push(this.paper.geometry, this.mark.geometry, this.snore.geometry, this.ring.geometry, this.ring.material as THREE.Material)
+    this.own.push(this.paper.geometry, this.box.geometry, this.mark.geometry, this.snore.geometry, this.ring.geometry, this.ring.material as THREE.Material)
     this.ring.scale.setScalar(1.65)
     this.lean.add(body)
     this.root.add(this.lean, this.mark, this.snore, this.ring)
@@ -235,7 +249,7 @@ export class Tori {
     const asleep = idle && !calm && quiet > 24
     this.lie += ((asleep ? 1 : 0) - this.lie) * ease(asleep ? 3 : 12)
     if (this.lie < 0.002) this.lie = 0
-    const busy = this.act === 'plant' || this.act === 'harvest' || this.act === 'fail' || joy || (this.act === 'move' && quiet < 1)
+    const busy = this.act === 'plant' || this.act === 'harvest' || this.act === 'fail' || joy || (this.act === 'move' && quiet < 1) || this.load > 0
     // 일할 때는 병을 등에 메고, 한숨 돌리면 다시 품에 안습니다.
     if (busy || quiet > 1.4 || this.act === 'read') this.carry += ((busy ? 1 : 0) - this.carry) * ease(busy ? 22 : 7)
     // 얼굴이 보이도록 몸을 화면 쪽으로 조금 틉니다. 잘 때는 발이 화면 쪽으로 옵니다.
@@ -319,6 +333,9 @@ export class Tori {
         if (pick > 0.44 && pick < 0.56) tip = Math.sin(Math.PI * clamp((s % 2.6) / 1.6)) * 0.16
       }
     }
+    this.held += ((this.load ? 1 : 0) - this.held) * ease(this.load ? 11 : 16)
+    if (this.held < 0.02) this.held = 0
+    if (this.act !== 'plant' && this.act !== 'fail') { left = blend(left, UP, this.held); right = blend(right, UP, this.held) }
     if (joy && !calm) {
       // 두 손을 들고 뛰다가 볼을 비빕니다.
       const j = (now - this.joy.from) / 1000, turnTo = (j + 0.05) % 2.1, jump = turnTo < 1.05, b = jump ? Math.abs(Math.sin((turnTo / 1.05) * Math.PI * 2)) : 0
@@ -353,6 +370,11 @@ export class Tori {
     B.set(mix(0, 0.42, c), mix(1, 0.08, L), mix(0, 1, L)).normalize().add(A)
     this.point('bottle', A, B)
     this.bend('cork', 0, 0, -cork * 0.5, [cork * 0.34, cork * 0.16, 0])
+    this.box.visible = this.held > 0
+    if (this.box.visible) {
+      this.box.position.set(0, BOX + (this.act === 'move' && !calm ? Math.sin(Math.PI * k) * 0.12 : 0), 0.05)
+      this.box.scale.setScalar(this.held)
+    }
     this.paper.visible = note > 0.02
     if (this.paper.visible) {
       this.paper.position.set(0, mix(1.05, 1.32, clamp(note)), 1.86)
@@ -375,7 +397,7 @@ export class Tori {
       this.snore.rotation.y = 0.61 - this.yaw
       this.snore.scale.setScalar(1 + rise * 1.8)
     }
-    if (this.mark.visible) { this.mark.position.set(0, 2.2, 0); this.mark.rotation.y = 0.6 - this.yaw }
+    if (this.mark.visible) { this.mark.position.set(0, 2.2 + this.held * 0.75, 0); this.mark.rotation.y = 0.6 - this.yaw }
     for (const m of this.near) m.visible = !small
     for (const m of this.far) m.visible = small
     if (t >= 1 && this.act !== 'idle' && (this.act !== 'move' || now - this.start > this.length + 90)) this.act = 'idle'

@@ -1,4 +1,4 @@
-import type { Saved } from '../engine/world.ts'
+import type { Saved } from '../engine/island.ts'
 import type { FromWorker, ToWorker } from './messages.ts'
 
 type WorkerLike = {
@@ -32,6 +32,8 @@ export class Engine {
   private worker: WorkerLike | null = null
   private awayMs = 0
   private closed = false
+  /** 섬을 떠나는 중. 마지막 저장(left)을 기다린다. */
+  private leaving = false
   private failures = 0
   /** 파이썬까지 켜졌는가. 그 뒤에 깨진 것은 연결 탓이 아니다. */
   private opened = false
@@ -50,6 +52,22 @@ export class Engine {
     Object.assign(this, { saved, codes, awayMs })
     this.spawn()
     setInterval(() => this.watch(), 500)
+  }
+
+  /** 다른 섬으로 가려고 멈춘다. 마지막 저장이 left로 오면 open을 부른다. */
+  leave() {
+    if (this.state !== 'ready') return false
+    this.tell({ type: 'leave' })
+    this.leaving = true
+    this.lastBeat = performance.now()
+    this.change('loading')
+    return true
+  }
+
+  /** 떠난 뒤 다른 섬을 연다. 파이썬은 그대로 쓴다. */
+  open(saved: Saved, codes: (string | null)[], awayMs: number) {
+    Object.assign(this, { saved, codes, awayMs, crashes: 0, lastApplied: 0 })
+    if (this.opened) this.ask()
   }
 
   /** 섬을 끄고 다시 켜지 않는다. */
@@ -87,18 +105,25 @@ export class Engine {
     const worker = (this.worker = this.createWorker())
     worker.onmessage = ({ data }) => worker === this.worker && this.receive(data)
     worker.onerror = (event) => { event?.preventDefault?.(); if (worker === this.worker) this.broke() }
-    this.opened = false
+    this.opened = this.leaving = false
     this.change(this.crashes ? 'restarting' : this.failures ? 'retrying' : 'loading')
+  }
+
+  private ask() {
+    this.worker!.postMessage({ type: 'open', saved: this.saved, codes: this.codes, awayMs: this.awayMs })
+    this.awayMs = 0
+    this.lastBeat = performance.now() + 5000
   }
 
   private receive(message: FromWorker) {
     if (message.type === 'broken') return this.broke(message.message)
     if (message.type === 'ready' && message.awayCoins < 0) {
       this.opened = true
-      this.worker!.postMessage({ type: 'open', saved: this.saved, codes: this.codes, awayMs: this.awayMs })
-      this.awayMs = 0
-      this.lastBeat = performance.now() + 5000
-      return
+      return this.ask()
+    }
+    if (message.type === 'left') {
+      this.leaving = false
+      this.saved = message.saved
     }
     if (message.type === 'ready') {
       this.failures = 0
@@ -112,7 +137,7 @@ export class Engine {
   }
 
   private watch() {
-    if (this.state !== 'ready' || performance.now() - this.lastBeat < this.silentMs || globalThis.document?.hidden) return
+    if ((this.state !== 'ready' && !this.leaving) || performance.now() - this.lastBeat < this.silentMs || globalThis.document?.hidden) return
     this.onStuck(this.drop())
     this.spawn()
   }

@@ -118,6 +118,8 @@
 .trend .pole { stroke: var(--ink); stroke-width: 1.5; }
 .trend .cloth { fill: var(--coral); }
 .prices { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 4px 28px 6px 12px !important; border-top: 1px solid var(--line); font-size: 13px; }
+.hud .news { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 0; min-width: 100%; margin: 0; padding: 4px 12px 6px; border-top: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
+.hud .news[hidden] { display: none; }
 .prices li { display: flex; align-items: center; gap: 4px; }
 .prices b { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 1.6em; }
 .prices .is-low { color: var(--bad); }
@@ -450,6 +452,7 @@
   .market .time-left { padding-left: 6px; border-left: 1px solid #ffffff80; font-variant-numeric: tabular-nums; }
   .fell { display: flex; align-items: center; color: var(--bad); }
   .hud:not(.is-market-open) .prices { display: none; }
+  .hud:not(.is-market-open) .news { display: none; }
   .hud-main { padding: 5px 14px 5px 10px; gap: 12px; }
   .rate { padding-left: 12px; }
   .trend { display: none; }

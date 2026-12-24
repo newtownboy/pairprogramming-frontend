@@ -7,7 +7,6 @@ import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/s
 import { Decoration, EditorView, highlightActiveLine, keymap, lineNumbers, type DecorationSet } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { GUIDE, PYTHON_WORDS } from './content/index.ts'
-import { CROPS } from '../engine/numbers.ts'
 import { opened, plain } from './guide.ts'
 
 const setLine = StateEffect.define<number | null>()
@@ -37,6 +36,9 @@ export class Editor {
   onChange: (code: string) => void = () => {}
   onApply: () => void = () => {}
   owned: string[] = []
+  /** 자동완성에 띄울 도감과, 따옴표 안에서 띄울 이름 */
+  guide = GUIDE
+  names: { label: string; detail: string }[] = []
   private view: EditorView
   private help = new Compartment()
   private shownLine: number | null = null
@@ -91,18 +93,18 @@ export class Editor {
   private suggest(context: CompletionContext) {
     const word = context.matchBefore(/[A-Za-z_]\w*/)
     if (!word && !context.explicit) return null
-    // 따옴표나 주석 안에서는 띄우지 않는다. 씨앗 이름만 예외다.
+    // 따옴표나 주석 안에서는 띄우지 않는다. 씨앗이나 집 이름만 예외다.
     const before = context.state.doc.lineAt(context.pos).text.slice(0, context.pos - context.state.doc.lineAt(context.pos).from)
     const quoted = (before.match(/["']/g)?.length ?? 0) % 2 === 1
     const from = word?.from ?? context.pos
     if (quoted) {
-      return { from, options: Object.keys(CROPS).filter((kind) => kind === 'berry' || this.owned.includes(kind)).map((label) => ({ label, detail: '씨앗' })) }
+      return { from, options: this.names }
     }
     if (before.includes('#') || /\.\w*$/.test(before)) return null
-    const commands = GUIDE.filter((each) => opened(each, this.owned)).map(({ name, text, kind }) => ({
+    const commands = this.guide.filter((each) => opened(each, this.owned)).map(({ name, call, text, kind }) => ({
       label: name, detail: plain(text), boost: 20, type: kind,
       apply: kind === 'variable' ? name : (view: EditorView, _: unknown, start: number, end: number) => {
-        const takes = ['goto', 'plant', 'wait'].includes(name)
+        const takes = !call.endsWith('()')
         view.dispatch({ changes: { from: start, to: end, insert: `${name}()` }, selection: { anchor: start + name.length + (takes ? 1 : 2) } })
       }
     }))

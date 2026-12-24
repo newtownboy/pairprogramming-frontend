@@ -1,7 +1,8 @@
 // 정해 둔 풀이를 사람이 할 만한 간격으로 넣어 20분 놀이의 시간표를 잰다. 사람의 재미는 재지 못한다.
 // node scripts/play.ts        좋은 풀이로 계속 고치는 사람
 // node scripts/play.ts stay   밀까지 배운 뒤 코드를 고치지 않는 사람
-import { passGoals } from '../engine/goals.ts'
+import { GOALS } from '../engine/goals.ts'
+import { passGoals } from '../engine/island.ts'
 import { open } from './node-engine.ts'
 
 const FIRST = 'harvest()'
@@ -76,7 +77,7 @@ for (let second = 0; second <= 1500; second++) {
   if (!first && world.counts.harvests) { first = true; console.log(clock(), '첫 수확') }
   const guest = world.feast()?.kind ?? ''
   if (guest !== feast) { feast = guest; if (guest) console.log(clock(), `손님 배: ${guest}`) }
-  for (const id of passGoals(world)) console.log(clock(), `목표: ${id}`)
+  for (const id of passGoals(world, GOALS)) console.log(clock(), `목표: ${id}`)
   // 사람은 5초에 하나쯤 산다.
   if (second % 5 === 0) {
     const next = order.find((id) => world.shop().some((each) => each.id === id))

@@ -1,7 +1,10 @@
+import type { FarmStatus } from '../engine/world.ts'
 import type { Status } from './messages.ts'
 import type { IslandEvent } from './shared/island.ts'
 
 const MINUTE = 60000
+/** 첫 섬의 형편 */
+type Farm = Pick<Status, 'time' | 'owned' | 'robots'> & Pick<FarmStatus, 'prices' | 'fullPrices'>
 /** 새 코드가 제 할 일을 보여 줄 때까지 기다리는 시간 */
 const SETTLE = 40000
 /** 한 도움말을 치운 뒤 다음 도움말까지 */
@@ -54,7 +57,7 @@ export class Coach {
     this.told.set(id, time)
   }
 
-  hear(events: IslandEvent[], status: Status, width: number, height: number) {
+  hear(events: IslandEvent[], status: Farm, width: number, height: number) {
     const { time, robots } = status
     if (width > this.size.x || height > this.size.y) {
       if (this.size.x) this.grown = { at: time, ...this.size }
@@ -81,7 +84,7 @@ export class Coach {
     if (found) this.tell(found, time)
   }
 
-  private look({ time, owned, prices, fullPrices, robots }: Status) {
+  private look({ time, owned, prices, fullPrices, robots }: Farm) {
     const has = (id: string) => owned.includes(id)
     const harvests = this.events.filter((each) => each.type === 'harvest')
     const fails = (kind: string) => this.events.filter((each) => each.type === 'fail' && each.kind === kind).length
