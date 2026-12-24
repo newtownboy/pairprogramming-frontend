@@ -1,5 +1,7 @@
 // 놀이의 숫자는 모두 여기에 있다. 바꾼 뒤에는 `npm run play`로 시간표를 다시 잰다.
 
+import type { Upgrade } from './island.ts'
+
 export type Kind = 'berry' | 'wheat' | 'carrot' | 'pumpkin' | 'grape' | 'sunflower'
 
 export const SEED = 20
@@ -57,18 +59,6 @@ export const DECOR_BONUS = 0.35
 export const FRESH = 0.7
 export const COURIER = 0.8
 
-export type Upgrade = {
-  id: string
-  name: string
-  /** 사면 무엇이 달라지는지 한 문장 */
-  text: string
-  cost: number
-  group: 'command' | 'field' | 'robot' | 'crop' | 'decor' | 'dream'
-  needs?: string[]
-  /** 이 업그레이드로 쓸 수 있게 되는 명령 */
-  commands?: string[]
-}
-
 export const FIELDS: Record<string, [number, number]> = { start: [3, 1], field2: [3, 3], field3: [5, 5], field4: [7, 7] }
 
 export const UPGRADES: Upgrade[] = [
@@ -87,13 +77,13 @@ export const UPGRADES: Upgrade[] = [
   { id: 'hands2', name: '더 빠른 손', text: '거두고 심는 시간이 또 28% 줄고, 싱싱해서 값이 덜 떨어져요.', cost: 1600, group: 'robot', needs: ['hands1', 'wheat'] },
   { id: 'legs2', name: '더 빠른 발', text: '걷는 시간이 또 28% 줄고, 배달이 빨라 떨어진 값이 더 빨리 돌아와요.', cost: 1600, group: 'robot', needs: ['legs1', 'wheat'] },
   { id: 'market', name: '시세판', text: '`prices()`로 지금 무엇이 비싼지 알 수 있어요.', cost: 1500, group: 'command', needs: ['pumpkin'], commands: ['prices'] },
-  { id: 'robot2', name: '친구 보리', text: '함께 일할 친구가 와요. 코드도 따로 짤 수 있어요.', cost: 1500, group: 'robot', needs: ['field3'] },
+  { id: 'robot2', name: '친구 보리', text: '함께 일할 친구가 와요. 코드도 따로 짤 수 있어요.', cost: 1500, group: 'robot', needs: ['field3'], friend: 1 },
   { id: 'lamps', name: '밤 등불', text: '밤에도 손님이 와요. 떨어진 값이 더 빨리 돌아와요.', cost: 2200, group: 'decor', needs: ['field3'] },
   { id: 'grape', name: '포도 묘목', text: '가장 비싼 작물이에요. 가장 오래 자라요.', cost: 2200, group: 'crop', needs: ['pumpkin'] },
   { id: 'sheep', name: '양 두 마리', text: '양을 보러 손님이 와요. 떨어진 값이 더 빨리 돌아와요.', cost: 4000, group: 'decor', needs: ['lamps'] },
   { id: 'field4', name: '밭 7×7', text: '밭이 마흔아홉 칸이 돼요.', cost: 5000, group: 'field', needs: ['field3'] },
   { id: 'sunflower', name: '해바라기씨', text: '아주 비싸게 팔려요. 자라는 데 1분쯤 걸려요.', cost: 5500, group: 'crop', needs: ['grape'] },
-  { id: 'robot3', name: '친구 나리', text: '셋이 함께 일해요. 맡을 줄을 나누면 더 좋아요.', cost: 7000, group: 'robot', needs: ['robot2', 'field4'] },
+  { id: 'robot3', name: '친구 나리', text: '셋이 함께 일해요. 맡을 줄을 나누면 더 좋아요.', cost: 7000, group: 'robot', needs: ['robot2', 'field4'], friend: 2 },
   { id: 'lighthouse', name: '등대 켜기', text: '꺼진 등대에 불을 밝혀 다음 섬을 찾아요.', cost: 20000, group: 'dream', needs: ['walk'] }
 ]
 

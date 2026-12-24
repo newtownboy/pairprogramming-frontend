@@ -5,6 +5,7 @@ const GAP = 500, FLY = 720, MAX_COINS = 12
 const COIN = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 3h10l5 6v7l-5 6H7l-5-6V9z" fill="#8A5A3C"/><path d="M7 2h10l5 6v6l-5 6H7l-5-6V8z" fill="#F0D9A0"/><path d="M12 6l4 5-4 5-4-5z" fill="#B9A48E"/></svg>'
 
 export function createReward(still: () => boolean) {
+  let coin = COIN
   const layer = (z: number) => {
     const d = document.createElement('div')
     d.style.cssText = `position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:${z}`
@@ -46,7 +47,7 @@ export function createReward(still: () => boolean) {
     if (n < 1) return land(amount)
     const nodes = Array.from({ length: n }, (_, i) => {
       const d = document.createElement('div')
-      d.innerHTML = gold ? COIN.replace('#8A5A3C', '#A8620A').replace('#F0D9A0', '#FFC82E').replace('#B9A48E', '#FFF7D6') : COIN
+      d.innerHTML = gold ? COIN.replace('#8A5A3C', '#A8620A').replace('#F0D9A0', '#FFC82E').replace('#B9A48E', '#FFF7D6') : coin
       d.style.cssText = 'position:absolute;left:-11px;top:-11px;opacity:0'
       coins.append(d)
       const side = (i - (n - 1) / 2) * 34, hop = 70 + i * 12
@@ -79,6 +80,8 @@ export function createReward(still: () => boolean) {
 
   return {
     setPurse(find: () => Point | null) { purse = find },
+    /** 섬의 돈 그림(24×24 SVG) */
+    setCoin(drawing: string | null) { coin = drawing ?? COIN },
     onLand(callback: (amount: number) => void) { land = callback },
     /** 첫 수확은 바로, 이어지는 수확은 0.5초씩 묶어 보여 줍니다. */
     add(amount: number, at: () => Point, rich: number, gold = false) {

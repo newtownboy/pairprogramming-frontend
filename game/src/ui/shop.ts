@@ -17,12 +17,14 @@ export type ShopItem = {
 const CARD_MIN = 116
 const CARD_GAP = 10
 
-export function createShop(on: { buy: (id: string) => void }) {
+export function createShop(on: { buy: (id: string) => void; travel?: () => void }) {
   const list = h('ul', { class: 'shop-list' })
   const all = h('button', { class: 'btn btn-quiet small', type: 'button', 'aria-expanded': 'false', onclick: () => toggle() })
+  const travel = h('button', { class: 'btn btn-quiet small', type: 'button', hidden: true, onclick: () => on.travel?.() }, icon('boat', 20), h('span'))
   let first = true
   const ready = h('span', { class: 'shop-ready', role: 'status' })
-  const el = h('section', { class: 'shop', 'aria-label': '업그레이드' }, h('div', { class: 'shop-head' }, h('div', { class: 'shop-sign' }, h('h2', {}, '업그레이드'), ready), all), list)
+  const sign = h('div', { class: 'shop-sign' }, h('h2', {}, '업그레이드'), ready)
+  const el = h('section', { class: 'shop', 'aria-label': '업그레이드' }, h('div', { class: 'shop-head' }, sign, all, travel), list)
   const rows = new Map<string, ReturnType<typeof row>>()
   let open = false
   let total = 0
@@ -78,6 +80,12 @@ export function createShop(on: { buy: (id: string) => void }) {
 
   return {
     el,
+    /** 배로 갈 수 있는 섬의 이름. 없으면 단추를 숨깁니다. */
+    setTravel(name: string | null) {
+      travel.hidden = !name
+      if (name) say(travel.lastChild as Element, `${name}으로`)
+      el.hidden = total === 0 && !name
+    },
     /** 살 수 있는 것을 앞에 크게, 모자란 것을 뒤에 작게 그립니다. */
     set(given: ShopItem[]) {
       const items = arrange(given)
@@ -118,7 +126,8 @@ export function createShop(on: { buy: (id: string) => void }) {
       })
       if (total) first = false
       trim()
-      el.hidden = total === 0
+      el.hidden = total === 0 && travel.hidden
+      sign.hidden = all.hidden = total === 0
       say(ready, can ? `${can}개 살 수 있어요` : '모으는 중')
       ready.classList.toggle('is-good', can > 0)
       toggle(open)

@@ -32,6 +32,7 @@ const nari = small(pair((s) => `<path d="M${32 + s * 12} 14L${32 + s * 25} 1q3-1
 const drawings = {
   // 자원과 작물
   coin: face('#8A5A3C', 'M7 3h10l5 6v7l-5 6H7l-5-6V9z') + face('#F0D9A0', 'M7 2h10l5 6v6l-5 6H7l-5-6V8z') + face('#B9A48E', 'M12 6l4 5-4 5-4-5z'),
+  shell: face('#B9604F', 'M12 2l6 2 4 5-1 6-6 5v2H9v-2l-6-5-1-6 4-5z') + face('#FFD9C4', 'M12 2l2.500 1-1 15h-3l-1-15z', 'M18 4l4 5-1 3-6 6z', 'M6 4L2 9l1 3 6 6z') + face('#F2A088', 'M14.500 3L18 4l-3 14h-1.500z', 'M9.500 3L6 4l3 14h1.500z', 'M21 12v3l-6 5v-2z', 'M3 12v3l6 5v-2z') + face('#FFF4E8', 'M9 18h6v3H9z'),
   berry: face('#A93A24', 'M3 13l4-4 5 2v7l-4 3-5-3z') + face(coral, 'M12 11l5-3 4 4v5l-4 4-5-3z', 'M4 13l3-3 4 2-1 4-4 1z') + face(deep, 'M12 11L9 3l5 3 5-3-2 5z') + face(leaf, 'M12 11l2-5 5-3-2 5z'),
   wheat: face(deep, 'M11 12h2v11h-2z') + face('#E3B95A', 'M12 1l3 4-3 4-3-4z', 'M11 9v5l-5-3V6z', 'M11 15v5l-5-3v-5z') + face('#C4933A', 'M13 9v5l5-3V6z', 'M13 15v5l5-3v-5z'),
   pumpkin: face('#C9622A', 'M8 7L2 11v7l5 4h5V7z') + face('#E98740', 'M12 7l5 0 5 4v7l-5 4h-5z') + face('#F2A160', 'M9 7h6l2 7-2 8H9l-2-8z') + face(deep, 'M11 7l-1-5 4 1v4z'),
