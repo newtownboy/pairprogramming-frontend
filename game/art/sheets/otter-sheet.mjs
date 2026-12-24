@@ -1,0 +1,17 @@
+// 토리(해달) 턴어라운드 시트. node art/sheets/png.mjs otter-sheet 1960 1230 art/sheets/tori-turnaround.png 1.25
+import { DEFS } from './draw.mjs'
+import { C, FACES, figure, head, top, under } from './otter.mjs'
+const T = (x, y, s, t, more = '') => `<text x="${x}" y="${y}" font-size="${s}" ${more}>${t}</text>`, mid = 'text-anchor="middle"', bold = 'font-weight="700"', soft = 'fill="#56737A"'
+const put = (x, y, k, g) => `<g transform="translate(${x} ${y}) scale(${k})">${g}</g>`, flat = (g) => `<g style="filter:brightness(0) opacity(.82)">${g}</g>`
+const card = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="26" fill="#FFFBF0"/>`
+const base = 610, K = 1.2, X = [300, 684, 1048, 1412], yaw = [0, Math.PI / 2, Math.PI, 0.62]
+const guide = [[0, '발바닥 0'], [-143, '턱 143'], [-216, '눈 216'], [-338, '머리 끝 338']].map(([y, t]) => `<path d="M124 ${base + y * K}H1212" stroke="#2F8F88" stroke-width="1.4" stroke-dasharray="3 6" opacity=".6"/>` + T(116, base + y * K + 5, 15, t, 'text-anchor="end" fill="#2F7C78"')).join('')
+const turn = (y, t) => `<g transform="translate(1242 ${y}) rotate(-90)">${T(0, 0, 15, t, `${mid} fill="#2F7C78"`)}</g>`
+const colors = Object.entries({ 털: '몸, 팔다리, 꼬리', 얼굴: '얼굴', 주둥이: '주둥이', 바지: '작업 바지', 목수건: '목수건, 단추', 유리: '유리병', 마개: '코르크 마개', 새싹: '수신기 안테나', 발바닥: '발바닥', 잉크: '눈, 코, 입', 볼: '볼' })
+console.log(`<!doctype html><meta charset="utf-8"><body style="margin:0"><svg width="1960" height="1230" viewBox="0 0 1960 1230" font-family="IBM Plex Sans KR,Malgun Gothic,sans-serif" fill="#173E48">${DEFS}<rect width="1960" height="1230" fill="#F3EBD6"/>
+${card(20, 20, 1580, 680)}${T(48, 68, 32, '토리', bold)}${T(120, 68, 18, '바다로 온 코드 쪽지를 건지는 해달', soft)}${guide}${X.map((x, i) => put(x, base, K, figure(yaw[i])) + T(x, 670, 22, ['앞', '옆', '뒤', '비스듬히'][i], `${mid} ${bold}`)).join('')}
+<g stroke="#2F8F88" stroke-width="2.5"><path d="M1220 ${base}V${base - 140 * K}M1220 ${base - 146 * K}V${base - 338 * K}M1213 ${base}h14M1213 ${base - 143 * K}h14M1213 ${base - 338 * K}h14"/></g>${turn(base - 240 * K, '머리 195')}${turn(base - 72 * K, '몸 143')}
+${card(1616, 20, 324, 680)}${T(1640, 58, 18, '팔 벌린 자세(모델 기준)', bold)}${put(1778, 296, 0.6, figure(0, '보통', '벌림'))}${T(1640, 340, 18, '일할 때는 병을 등에', bold)}${put(1706, 484, 0.36, figure(0, '집중', '일'))}${put(1850, 484, 0.36, figure(Math.PI, '보통', '일'))}${T(1640, 526, 18, '실루엣과 게임 속 크기', bold)}${put(1680, 612, 0.2, flat(figure(0)))}${put(1758, 612, 0.2, flat(figure(Math.PI / 2)))}${put(1840, 612, 0.2, flat(figure(0, '보통', '벌림')))}${put(1680, 680, 0.14, figure(0))}${put(1758, 680, 0.14, figure(0.62, '기쁨'))}${put(1828, 680, 0.09, figure(0))}${put(1880, 680, 0.09, figure(0.62))}
+${card(20, 716, 680, 494)}${put(196, 944, 0.98, top)}${put(524, 932, 0.98, under)}${T(196, 1164, 22, '위', `${mid} ${bold}`)}${T(524, 1164, 22, '아래', `${mid} ${bold}`)}${T(196, 1188, 14, '앞쪽이 아래. 점선은 가려진 몸', `${mid} ${soft}`)}${T(524, 1188, 14, '앞쪽이 위', `${mid} ${soft}`)}
+${card(716, 716, 756, 494)}${FACES.map((t, i) => { const x = 848 + (i % 3) * 246, y = 1020 + Math.floor(i / 3) * 236; return put(x, y, 0.74, head(0, t)) + T(x, y - 76, 18, t, `${mid} ${bold}`) }).join('')}
+${card(1488, 716, 452, 494)}${T(1514, 756, 18, '색', bold)}${colors.map(([k, t], i) => C[k].map((c, j) => `<rect x="${1514 + [26, 0, 52][j]}" y="${776 + i * 38}" width="26" height="26" fill="${c}"/>`).join('') + T(1608, 795 + i * 38, 16, t) + T(1914, 795 + i * 38, 14, C[k][0], `text-anchor="end" ${soft}`)).join('')}</svg>`)

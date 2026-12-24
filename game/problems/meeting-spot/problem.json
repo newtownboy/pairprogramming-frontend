@@ -1,0 +1,23 @@
+{
+  "id": "meeting-spot",
+  "version": 1,
+  "title": "함께 갈 쉼터",
+  "function": "solution",
+  "params": [
+    {"name": "park", "type": "string[]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 30,
+  "examples": [
+    {
+      "args": [["SA..S.B"]],
+      "expected": 3,
+      "explain": "왼쪽 쉼터는 가온이가 1분, 나래가 6분 걸려서 6분입니다. 오른쪽 쉼터는 가온이가 3분, 나래가 2분 걸려서 3분입니다."
+    },
+    {
+      "args": [["AS#", "###", "BS."]],
+      "expected": -1,
+      "explain": "두 사람이 갈 수 있는 쉼터가 서로 다릅니다."
+    }
+  ]
+}

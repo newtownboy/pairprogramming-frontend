@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>화면 부품 확인</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; height: 100vh; background: #1fa7a4; }
+      #clear { position: fixed; display: grid; place-items: center; border: 2px dashed #ffffff66; color: #fff; font: 13px sans-serif; }
+      #check { position: fixed; z-index: 20; right: 20px; bottom: 24px; max-width: 420px; font: 13px sans-serif; background: #fff; padding: 6px; }
+      #check button { margin: 2px; }
+    </style>
+  </head>
+  <body>
+    <div id="clear">섬이 놓일 자리</div>
+    <details id="check"><summary>확인용</summary></details>
+    <script type="module" src="/src/ui/demo.ts"></script>
+  </body>
+</html>

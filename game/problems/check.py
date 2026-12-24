@@ -2,6 +2,7 @@
 
 py -I check.py              모든 문제
 py -I check.py 문제이름 ...  고른 문제만
+py -I check.py --ci         속도를 모르는 기계에서. 시간은 초가 아니라 배수로만 판정한다
 """
 import inspect
 import json
@@ -27,6 +28,8 @@ PUBLIC_KEYS = {"id", "version", "title", "function", "params", "returns", "solve
 HIDDEN_KEYS = {"type", "purpose", "hints", "mistakes"}
 SPOILERS = re.compile(r"해시|딕셔너리|BFS|DFS|너비 우선|깊이 우선|2차원 배열|누적 합|힌트|시간 복잡도", re.I)
 CHILD_TIMEOUT_SEC = 60
+# CI 기계가 이 PC보다 빠르면 느린 풀이도 1초 안에 끝날 수 있어 배수로만 본다. 잰 값은 가장 작은 것이 70배쯤이다
+CI_RATIO = 30
 JOBS = 2  # 더 늘리면 서로 느려져 시간 측정이 흔들린다
 
 
@@ -69,7 +72,20 @@ def check_files(folder, public, hidden):
     return errors
 
 
-def check_problem(folder):
+def time_errors(good_sec, base_sec, slow_sec, ci=False):
+    """good_sec은 큰 입력 중 가장 오래 걸린 시간, base_sec은 느린 풀이와 같은 입력에서 잰 시간."""
+    errors = []
+    limit = time_limit(good_sec)
+    ratio = slow_sec / max(base_sec, 1e-6)
+    need = CI_RATIO if ci else LIMIT_RATIO
+    if not ci and slow_sec <= limit:
+        errors.append(f"느린 풀이가 제한 안에 끝남({slow_sec:.2f}초, 제한 {limit:.2f}초)")
+    if ratio < need:
+        errors.append(f"느린 풀이와 좋은 풀이의 차이가 {ratio:.1f}배(필요 {need}배)")
+    return errors
+
+
+def check_problem(folder, ci=False):
     """문제 하나를 검사한다. errors가 비어 있으면 통과."""
     folder = Path(folder)
     report = {"id": folder.name, "errors": []}
@@ -83,13 +99,13 @@ def check_problem(folder):
         report["errors"] = check_files(folder, public, hidden)
         if not report["errors"]:
             report.update(type=hidden["type"], purpose=hidden["purpose"], solve_minutes=public["solve_minutes"])
-            run_checks(folder, public, report)
+            run_checks(folder, public, report, ci)
     except Exception as error:  # 문제 파일의 어떤 오류든 이 문제의 실패로 남긴다
         report["errors"].append(f"검사 중 오류: {type(error).__name__}: {error}")
     return report
 
 
-def run_checks(folder, public, report):
+def run_checks(folder, public, report, ci):
     errors = report["errors"]
     codes = {name: load(folder / name)[public["function"]] for name in CODE_FILES}
     names = [p["name"] for p in public["params"]]
@@ -152,10 +168,7 @@ def run_checks(folder, public, report):
     ratio = slow_sec / max(base_sec, 1e-6)
     report.update(good_ms=round(good_sec * 1000, 1), slow_ms=round(slow_sec * 1000), ratio=round(ratio),
                   limit_ms=round(limit * 1000))
-    if slow_sec <= limit:
-        errors.append(f"느린 풀이가 제한 안에 끝남({slow_sec:.2f}초, 제한 {limit:.2f}초)")
-    if ratio < LIMIT_RATIO:
-        errors.append(f"느린 풀이와 좋은 풀이의 차이가 {ratio:.1f}배")
+    errors.extend(time_errors(good_sec, base_sec, slow_sec, ci))
 
 
 def fails(solution, args, expected):
@@ -181,9 +194,9 @@ def check_set(rows):
     return errors
 
 
-def check_in_child(folder):
+def check_in_child(folder, ci):
     """풀이가 끝나지 않아도 검사 전체가 멈추지 않게 따로 띄운다."""
-    command = [sys.executable, "-I", str(ROOT / "check.py"), "--child", str(folder)]
+    command = [sys.executable, "-I", str(ROOT / "check.py"), "--child", str(folder)] + ["--ci"] * ci
     try:
         done = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=CHILD_TIMEOUT_SEC)
         return json.loads(done.stdout)
@@ -193,11 +206,11 @@ def check_in_child(folder):
         return {"id": folder.name, "errors": [f"검사 프로세스가 죽음: {done.stderr[-300:]}"]}
 
 
-def main(names):
+def main(names, ci=False):
     start = time.perf_counter()
     folders = [ROOT / n for n in names] or sorted(p for p in ROOT.iterdir() if p.is_dir() and p.name != "__pycache__")
     with ThreadPoolExecutor(JOBS) as pool:
-        reports = list(pool.map(check_in_child, folders))
+        reports = list(pool.map(lambda folder: check_in_child(folder, ci), folders))
     for report in reports:
         print(f"{'실패' if report['errors'] else '통과'} {report['id']}")
         if "ratio" in report:
@@ -217,7 +230,9 @@ def main(names):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    if sys.argv[1:2] == ["--child"]:
-        print(json.dumps(check_problem(sys.argv[2]), ensure_ascii=False))
+    ci = "--ci" in sys.argv
+    names = [arg for arg in sys.argv[1:] if arg != "--ci"]
+    if names[:1] == ["--child"]:
+        print(json.dumps(check_problem(names[1], ci), ensure_ascii=False))
     else:
-        sys.exit(main(sys.argv[1:]))
+        sys.exit(main(names, ci))
