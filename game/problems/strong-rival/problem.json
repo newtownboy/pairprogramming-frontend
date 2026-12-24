@@ -1,0 +1,23 @@
+{
+  "id": "strong-rival",
+  "version": 1,
+  "title": "가장 센 맞수",
+  "function": "solution",
+  "params": [
+    {"name": "powers", "type": "int[][]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 20,
+  "examples": [
+    {
+      "args": [[[3, 8], [5, 2]]],
+      "expected": 22,
+      "explain": "힘이 3인 로봇의 맞수 힘은 8, 8인 로봇은 3, 5인 로봇은 3, 2인 로봇은 8입니다. 더하면 22입니다."
+    },
+    {
+      "args": [[[6, 6, 1]]],
+      "expected": 18,
+      "explain": "힘이 6인 두 로봇은 서로가 맞수라서 맞수 힘이 6입니다. 힘이 1인 로봇도 6입니다."
+    }
+  ]
+}

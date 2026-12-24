@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from cases import same_answer, time_limit  # noqa: E402
-from check import check_problem, check_set  # noqa: E402
+from check import check_problem, check_set, time_errors  # noqa: E402
 
 GOOD = "def solution(numbers):\n    return sum(numbers)\n"
 FILES = {
@@ -117,6 +117,14 @@ class CheckTest(unittest.TestCase):
         rows = [{"id": p + str(i), "type": "grid", "purpose": p, "solve_minutes": m}
                 for i, (p, m) in enumerate([("practice", 9), ("practice", 9), ("day0", 20), ("day7", 30)])]
         self.assertTrue(any("풀이 시간" in e for e in check_set(rows)))
+
+    def test_빠른_기계에서는_배수로만_판정(self):
+        # 좋은 풀이 5ms, 느린 풀이 0.6초(120배)
+        self.assertTrue(time_errors(0.005, 0.005, 0.6))
+        self.assertEqual([], time_errors(0.005, 0.005, 0.6, ci=True))
+
+    def test_차이가_작으면_CI에서도_걸림(self):
+        self.assertTrue(any("배" in e for e in time_errors(0.1, 0.1, 2.0, ci=True)))
 
     def test_답_비교와_제한(self):
         self.assertFalse(same_answer(True, 1))

@@ -1,0 +1,29 @@
+이 페이지는 아래 프로그램을 고치지 않고 함께 제공합니다.
+
+Pyodide 314.0.8
+  라이선스: Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/)
+  소스: https://github.com/pyodide/pyodide/tree/314.0.8
+
+CPython (Pyodide에 포함)
+  라이선스: Python Software Foundation License 2
+  소스: https://github.com/python/cpython
+
+CodeMirror 6 (@codemirror/*, @lezer/*), style-mod, crelt, w3c-keyname, @marijn/find-cluster-break
+  라이선스: MIT, Copyright (C) Marijn Haverbeke and others
+  소스: https://github.com/codemirror/dev
+
+three.js 0.188.0
+  라이선스: MIT, Copyright 2010-2026 three.js authors
+  소스: https://github.com/mrdoob/three.js
+
+Bagel Fat One (@fontsource/bagel-fat-one 5.3.1)
+  라이선스: SIL Open Font License 1.1, Copyright 2022 The Bagel Fat Project Authors
+  소스: https://github.com/JAMO-TYPEFACE/BagelFat
+
+IBM Plex Sans KR (@fontsource/ibm-plex-sans-kr 5.3.1)
+  라이선스: SIL Open Font License 1.1, Copyright 2018 IBM Corp.
+  소스: https://github.com/IBM/plex
+
+D2Coding (@fontsource/d2coding 5.2.1)
+  라이선스: SIL Open Font License 1.1, Copyright (c) 2015, NAVER Corporation, with Reserved Font Name D2Coding
+  소스: https://github.com/naver/d2codingfont

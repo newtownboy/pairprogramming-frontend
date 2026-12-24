@@ -1,0 +1,11 @@
+// 후보 셋 비교 한 장. node art/sheets/png.mjs candidates 1800 1210 나올파일.png
+import { DEFS } from './draw.mjs'
+import { draw } from './animals.mjs'
+const T = (x, y, s, t, more = '') => `<text x="${x}" y="${y}" font-size="${s}" ${more}>${t}</text>`
+const put = (x, y, k, g) => `<g transform="translate(${x} ${y}) scale(${k})">${g}</g>`, flat = (g) => `<g style="filter:brightness(0) opacity(.82)">${g}</g>`
+const list = [
+  ['glider', '① 하늘다람쥐', '칸 사이를 날아다니는 배달부', ['비행 안경, 팔과 몸 사이의 날개막, 납작한 깃털 꼬리', '셋 중 가장 크고 동그란 눈, 콩알만 한 코', '앞치마 주머니, 새싹 안테나가 달린 코드 수신기']],
+  ['otter', '② 해달', '파도에 온 코드를 건지는 수리공', ['유리병에 든 코드 쪽지를 꼭 안음', '넓은 볼과 두툼한 주둥이, 멀리 떨어진 작은 눈', '노란 작업 바지와 빨간 목수건, 정수리의 삐친 털과 수염']],
+  ['redPanda', '③ 레서판다', '코드 쪽지를 나르는 섬 우체부', ['크고 뾰족한 귀와 귀 끝 털, 굵은 줄무늬 꼬리', '흰 눈썹 점과 눈 아래 붉은 줄, 짙은 팔다리', '무늬를 넣은 짧은 망토, 쪽지가 보이는 어깨 가방']],
+]
+console.log(`<!doctype html><meta charset="utf-8"><body style="margin:0"><svg width="1800" height="1210" viewBox="0 0 1800 1210" font-family="IBM Plex Sans KR,Malgun Gothic,sans-serif" fill="#173E48">${DEFS}<rect width="1800" height="1210" fill="#F3EBD6"/>${list.map(([k, name, job, notes], i) => `<g transform="translate(${20 + i * 593} 20)"><rect width="574" height="1170" rx="28" fill="#FFFBF0"/>${T(32, 58, 32, name, 'font-weight="700"')}${T(32, 90, 18, job, 'fill="#56737A"')}${put(144, 520, 0.9, draw(k))}${put(436, 520, 0.9, draw(k, 0.62))}${T(144, 566, 17, '앞', 'text-anchor="middle" fill="#56737A"')}${T(436, 566, 17, '비스듬히', 'text-anchor="middle" fill="#56737A"')}<clipPath id="f${i}"><rect x="24" y="592" width="330" height="410" rx="24"/></clipPath><rect x="24" y="592" width="330" height="410" rx="24" fill="${['#DDF0EA', '#D9EDF3', '#F6E6C8'][i]}"/><g clip-path="url(#f${i})">${put(189, [1068, 1066, 1082][i], 1.06, draw(k, 0, '웃음'))}</g>${T(376, 616, 16, '실루엣', 'font-weight="700"')}${put(424, 760, 0.29, flat(draw(k)))}${put(512, 760, 0.29, flat(draw(k, 0.62)))}${T(376, 806, 16, '게임 속 크기', 'font-weight="700"')}${put(420, 930, 0.24, draw(k))}${put(510, 930, 0.24, draw(k, 0.62))}${put(420, 994, 0.12, draw(k))}${put(510, 994, 0.12, draw(k, 0.62))}${notes.map((t, j) => `<circle cx="38" cy="${1048 + j * 44}" r="5" fill="#2F8F88"/>` + T(54, 1054 + j * 44, 18.5, t)).join('')}</g>`).join('')}</svg>`)

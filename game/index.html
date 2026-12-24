@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:*; worker-src 'self' blob:" />
+    <meta name="description" content="파이썬 코드로 해달 토리에게 일을 부탁해 섬을 키우는 게임" />
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="/src/view/world.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/src/view/tori.glb" as="fetch" crossorigin />
+    <style>
+      body { margin: 0; background: #0f4c5c; }
+      #wait { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #f7f6ea; font: 600 18px/1.6 system-ui, sans-serif; animation: wait .3s .5s both; }
+      #wait button { padding: 10px 24px; border: 0; border-radius: 12px; background: #ffc72c; color: #0e2f38; font: inherit; cursor: pointer; }
+      @keyframes wait { from { opacity: 0 } }
+    </style>
+    <title>토리의 섬</title>
+  </head>
+  <body>
+    <div id="island"></div>
+    <div id="wait" role="status">섬을 불러오고 있어요</div>
+    <script type="module" src="/src/start.ts"></script>
+  </body>
+</html>
