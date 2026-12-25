@@ -21,7 +21,7 @@ from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noq
 
 TYPES = ("grid", "hash", "bfs", "greedy", "dp", "code", "stack", "search")
 PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
-MOCK_COUNT = 3  # 모의고사 한 벌. 유형은 서로 달라야 한다
+MOCK_COUNT = 4  # 모의고사 한 벌. 유형은 서로 달라야 한다
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
 CODE_FILES = ("solution.py", "slow.py") + WRONG_FILES
 FILES = CODE_FILES + ("statement.md", "problem.json", "hidden.json", "generate.py")

@@ -81,6 +81,7 @@ CI 기계는 속도를 알 수 없습니다. 이 PC보다 빠르면 느린 풀�
 | `stage-carpets` | search | 첫날 측정 | 175배 | 113배 |
 | `lantern-oil` | search | 7일 뒤 측정 | 308배 | 203배 |
 | `quiz-score` | code | 모의고사(쉬움) | 499배 | 673배 |
+| `village-humming` | hash | 모의고사(보통) | 554배 | 250배 |
 | `clay-balls` | stack | 모의고사(보통) | 1444배 | 5329배 |
 | `hall-booking` | dp | 모의고사(어려움) | 380배 | 328배 |
 
