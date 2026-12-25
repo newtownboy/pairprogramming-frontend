@@ -412,6 +412,9 @@ function checkMail() {
 // --- 부두: 오늘의 물길과 교역 배 ------------------------------------------------
 
 let pier: Pier | null = null
+/** 다녀온 사이에 번 것을 먼저 읽도록, 배 알림은 이때부터 한다. */
+let shipFrom = 0
+const BACK_SECONDS = 12
 
 /** 물길은 뗏목을 산 뒤, 배는 목표 full을 끝낸 뒤에 열린다. */
 function pierTabs(): PierTab[] {
@@ -424,7 +427,7 @@ function drawPier() {
   const tabs = pierTabs(), ship = tabs.includes('ship') && shipHere(daily, Date.now())
   panel.setPier(tabs.length > 0, ship)
   // 배마다 한 번만 알린다.
-  if (!ship || !started || here.hints.ship === daily.ship.number + 1) return
+  if (!ship || !started || performance.now() < shipFrom || here.hints.ship === daily.ship.number + 1) return
   here.hints.ship = daily.ship.number + 1
   toasts.show('교역 배가 부두에 왔어요. 바쁘면 그냥 두어도 기다려 줘요.', { icon: 'boat', action: { name: '보기', act: () => openPier('ship') } })
 }
@@ -480,7 +483,8 @@ function hear(message: FromWorker) {
     checkMail()
     coach.applied(here.world?.time ?? 0, here.running)
     if (going) landed(message.awayCoins)
-    else if (!started) message.awayCoins > 0 ? showBack(message.awayCoins) : showStart()
+    else if (message.awayCoins > 0) started ? tellBack(message.awayCoins) : showBack(message.awayCoins)
+    else if (!started) welcome.awake('토리가 깨어났어요.')
   } else if (message.type === 'bought') bought(message.id)
   else if (message.type === 'passed') {
     if (kind.id === 'town') { passGoals(mail, message.ids, Date.now()); keep() }
@@ -800,14 +804,25 @@ function showStart() {
   welcome.showStart({
     title: '토리의\n섬', line: '파이썬 몇 줄이면 토리가 쉬지 않고 일해요.',
     saved: !returning ? null : farm ? `${count(farm.coins)}코인, 밭 ${farm.field === 'start' ? '세 칸' : `${Math.sqrt(farm.plots.length)}×${Math.sqrt(farm.plots.length)}`}` : `${kind.name}에서 이어 해요`,
-    loading: engine.state === 'ready' ? null : '토리를 깨우는 중이에요. 먼저 들어가도 돼요.'
+    loading: '토리를 깨우는 중이에요. 먼저 들어가도 돼요.'
   })
 }
 
+function awayText() {
+  const minutes = Math.round(awayMs / 60000), hours = Math.floor(minutes / 60)
+  if (hours >= 48) return `${Math.floor(hours / 24)}일`
+  return minutes < 60 ? `${minutes}분` : `${hours}시간 ${minutes % 60}분`
+}
+
+/** 섬이 켜지기 전에 먼저 들어온 사람에게는 하던 일을 막지 않고 알림으로 전한다. */
+function tellBack(coins: number) {
+  toasts.show(`${awayText()} 만이에요. 그동안 ${count(coins)}${josa(kind.money, '을', '를')} 모아 두었어요.`, { kind: 'good', icon: money(), seconds: BACK_SECONDS })
+  shipFrom = performance.now() + BACK_SECONDS * 1000
+}
+
 function showBack(coins: number) {
-  const minutes = Math.round(awayMs / 60000)
   welcome.showBack({
-    away: minutes < 60 ? `${minutes}분` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`, earned: [coin(coins)],
+    away: awayText(), earned: [coin(coins)],
     notes: [`자리를 비우면 절반 빠르기로, 길어도 ${AWAY.limit / 60000}분만큼만 모아요.`]
   })
 }

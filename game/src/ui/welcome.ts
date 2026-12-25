@@ -1,4 +1,4 @@
-import { count, h, rich } from './dom.ts'
+import { count, h, rich, say } from './dom.ts'
 import { isCalm } from './settings.ts'
 import { icon, toriFace, type IconName } from './icons.ts'
 
@@ -23,12 +23,16 @@ export function createWelcome(on: { /** 컴퓨터 설정 때문에 움직임이 
     el.hidden = true
     act?.()
   }
+  const waking = h('p', { class: 'welcome-saved', role: 'status' })
   return {
     el,
+    /** 기다리던 글만 바꿉니다. 줄을 없애거나 다시 그리면 누르려던 단추가 밀립니다. */
+    awake: (text: string) => say(waking, text),
     showStart(value: StartValue) {
       el.className = 'welcome is-start'
       el.setAttribute('aria-label', '시작')
       const begin = h('button', { class: 'btn btn-primary big', type: 'button', onclick: finish(on.start) }, value.saved ? '이어서 하기' : '섬으로 가기')
+      say(waking, value.loading ?? '')
       let sure = false
       const fresh = h('button', { class: 'btn btn-quiet', type: 'button' }, '처음부터')
       fresh.addEventListener('click', () => {
@@ -41,7 +45,7 @@ export function createWelcome(on: { /** 컴퓨터 설정 때문에 움직임이 
         h('p', { class: 'welcome-line' }, rich(value.line)),
         h('div', { class: 'welcome-foot' }, begin, value.saved ? fresh : ''),
         value.saved ? h('p', { class: 'welcome-saved' }, value.saved) : '',
-        value.loading ? h('p', { class: 'welcome-saved', role: 'status' }, value.loading) : '',
+        value.loading ? waking : '',
         on.motion && isCalm() && document.documentElement.dataset.motion !== 'reduced' ? motionNote(on.motion) : ''
       )
       el.hidden = false
