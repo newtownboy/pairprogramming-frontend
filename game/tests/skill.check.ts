@@ -95,7 +95,7 @@ test('기록이 모자라면 숫자를 내지 않는다', () => {
   assert.deepEqual(forecast(many(LEAST.problems, () => true, 2), 'normal'), { ready: false, count: LEAST.problems, problems: 0, kinds: 3 })
 })
 
-test('같은 기록이면 같은 답이고, 잘 풀수록 높고, 0.5초 안에 끝난다', () => {
+test('같은 기록이면 같은 답이고, 잘 풀수록 높다', () => {
   const [none, half, all] = [() => false, (i: number) => i % 2 === 0, () => true].map((right) => forecast(many(20, right), 'normal'))
   assert.ok(none.ready && half.ready && all.ready)
   assert.ok(none.chance.high < half.chance.high && half.chance.low < all.chance.low)
@@ -105,8 +105,18 @@ test('같은 기록이면 같은 답이고, 잘 풀수록 높고, 0.5초 안에 
   assert.ok(hard.ready && hard.chance.low < all.chance.low)
   assert.ok(!('middle' in all), '가운데 값 하나로 말하지 않는다')
   assert.equal(all.kinds.find((each) => each.kind === 'code')!.range, null)
-  const times = [0, 1, 2].map(() => { const from = performance.now(); forecast(many(40, (i) => i % 3 > 0), 'hard'); return performance.now() - from })
-  assert.ok(Math.min(...times) < 500, `${times}`)
+})
+
+test('어림하는 동안 화면이 멈춘 것처럼 보이지 않게 가볍다', () => {
+  // 시간을 바로 재면 PC가 바쁠 때 떨어진다. 같은 때 번갈아 잰 기준 계산과 견준다. 기준은 한가한 PC에서 0.08초쯤이라, 4배면 0.3초쯤이다.
+  const spend = (work: () => void) => { const from = performance.now(); work(); return performance.now() - from }
+  const basis = () => { let sum = 0; for (let i = 1; i <= 2e6; i++) sum += 1 / (1 + Math.exp(-sum / i)); assert.ok(sum > 0) }
+  const list = many(40, (i) => i % 3 > 0), work = () => { forecast(list, 'hard') }
+  work()
+  basis()
+  const rounds = Array.from({ length: 5 }, () => [spend(work), spend(basis)])
+  const [forecasts, bases] = [0, 1].map((side) => Math.min(...rounds.map((each) => each[side])))
+  assert.ok(forecasts < bases * 4, `어림 ${forecasts}ms, 기준 ${bases}ms`)
 })
 
 test('계산식의 합격 확률이 시험을 실제로 여러 번 보게 한 비율과 같다', () => {
