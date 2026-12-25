@@ -21,7 +21,7 @@ from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noq
 
 TYPES = ("grid", "hash", "bfs", "greedy", "dp", "code", "stack", "search")
 PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
-MOCK_COUNT = 4  # 모의고사 한 벌. 유형은 서로 달라야 한다
+MOCK_COUNT = 4  # 모의고사 한 벌. 여러 벌이어도 유형이 모두 달라야 어떤 네 개를 뽑아도 한 벌이 된다
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
 CODE_FILES = ("solution.py", "slow.py") + WRONG_FILES
 FILES = CODE_FILES + ("statement.md", "problem.json", "hidden.json", "generate.py")
@@ -181,7 +181,7 @@ def fails(solution, args, expected):
 
 
 def check_set(rows):
-    """유형마다 연습 2개, 첫날 측정 1개, 7일 뒤 측정 1개가, 모의고사용은 유형이 다른 MOCK_COUNT개가 있는지 본다."""
+    """유형마다 연습 2개, 첫날 측정 1개, 7일 뒤 측정 1개가, 모의고사용은 유형이 서로 다른 것이 한 벌 넘게 있는지 본다."""
     errors = []
     for kind in sorted({r["type"] for r in rows} - set(TYPES)):
         errors.append(f"모르는 유형: {kind}")
@@ -196,8 +196,8 @@ def check_set(rows):
     for purpose in sorted({r["purpose"] for r in rows} - set(PURPOSES) - {"mock"}):
         errors.append(f"모르는 용도: {purpose}")
     mock = [r["type"] for r in rows if r["purpose"] == "mock"]
-    if len(mock) != MOCK_COUNT or len(set(mock)) != MOCK_COUNT:
-        errors.append(f"모의고사 문제의 유형이 서로 다른 {MOCK_COUNT}개가 아님: {sorted(mock)}")
+    if len(mock) < MOCK_COUNT or len(set(mock)) != len(mock):
+        errors.append(f"모의고사 문제가 {MOCK_COUNT}개보다 적거나 유형이 겹침: {sorted(mock)}")
     return errors
 
 

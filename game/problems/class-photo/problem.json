@@ -1,0 +1,13 @@
+{
+  "id": "class-photo",
+  "version": 1,
+  "title": "단체 사진 자리",
+  "function": "solution",
+  "params": [{"name": "rows", "type": "int"}, {"name": "cols", "type": "int"}, {"name": "calls", "type": "int[][]"}],
+  "returns": "int[][]",
+  "solve_minutes": 20,
+  "examples": [
+    {"args": [2, 4, [[1, 1, 2], [3, 5, 0], [2, 1, 3], [3, 5, 0]]], "expected": [[1, 1], [1, 3]], "explain": "5번은 둘째 줄의 첫째 자리에 있다가 줄을 바꿔 첫째 줄로 옵니다. 그다음 첫째 자리와 셋째 자리를 바꿉니다."},
+    {"args": [3, 2, [[1, 1, 2], [1, 2, 3], [3, 1, 0], [3, 6, 0]]], "expected": [[3, 1], [2, 2]], "explain": "1번이 있던 줄은 둘째 줄이 되었다가 다시 셋째 줄이 됩니다."}
+  ]
+}

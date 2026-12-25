@@ -151,8 +151,8 @@ test('모의고사는 열어 본 적 없는 모의고사 문제로만, 유형이
   const first = mockExam({}, 1)!
   assert.equal(first.length, MOCK.problems)
   const seen: Skill = {}
-  openProblem(seen, first[0], T)
-  assert.equal(mockExam(seen, 1), null, '하나라도 열어 봤으면 모자란다')
+  for (const id of Object.keys(PROBLEMS).filter((id) => PROBLEMS[id][1] === 'mock').slice(MOCK.problems - 1)) openProblem(seen, id, T)
+  assert.equal(mockExam(seen, 1), null, '안 열어 본 것이 한 벌보다 적으면 모자란다')
   const all: typeof PROBLEMS = { ...PROBLEMS, ...Object.fromEntries(KINDS.flatMap((kind) => [1, 2].map((n) => [`${kind}-${n}`, [kind, 'mock']]))) }
   for (let seed = 0; seed < 50; seed++) {
     const skill: Skill = {}
