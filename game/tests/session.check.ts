@@ -198,3 +198,17 @@ test('거절을 삼키거나 제자리로만 가도 시계가 흐른다', async 
   await soon(locked.advance(5000), '안 배운 goto')
   assert.equal(locked.world.time, 5000)
 })
+
+test('코드끼리 견주는 수입에는 손님 배가 더 준 것이 들어가지 않는다', async () => {
+  const world = rich()
+  const game = open(world)
+  for (const id of ['walk', 'field2', 'magnifier', 'wheat']) await game.buy(id)
+  await game.apply(0, 'while True:\n    if ripe():\n        harvest()\n        plant("wheat")\n    wait(0.1)')
+  let shipped = 0
+  for (let s = 0; s < 400; s++) {
+    await game.advance(1000)
+    if (world.feast()) shipped = Math.max(shipped, world.rate() - world.ownRate())
+    else if (!shipped) assert.equal(world.ownRate(), world.rate())
+  }
+  assert.ok(shipped > 0)
+})

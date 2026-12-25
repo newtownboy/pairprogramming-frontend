@@ -33,12 +33,14 @@ async function start() {
   const runner = await openRunner()
   let game: Session<Island>
   let kind = kindOf(null)
-  let comparing: { robot: number; at: number; before: number } | null = null
+  let comparing: { robot: number; at: number; before: number; goal: number } | null = null
   let last = performance.now()
   let nextState = 0
   let nextSave = 0
   /** 떠나거나 새로 열 때마다 는다. 앞 섬의 시계가 남아 돌지 않게 한다. */
   let visit = 0
+
+  const codeRate = (since?: number) => game.world instanceof World ? game.world.ownRate(since) : game.world.rate(since)
 
   async function apply(robot: number, code: string) {
     // 켜지는 동안에도 섬의 시계는 돌게, 다른 일을 막기 전에 기다린다.
@@ -46,11 +48,11 @@ async function start() {
     await runner.ready?.(robot)
     if (mine !== visit) return
     // 멈춰 있다가 다시 시작한 것은 코드가 나아진 것이 아니라서 견주지 않는다.
-    const before = game.runners[robot].working === 'running' ? game.world.rate(comparing?.at) : 0
+    const before = game.runners[robot].working === 'running' ? codeRate(comparing?.at) : 0
     const ok = await game.apply(robot, code)
     send({ type: 'applied', robot, ok })
     if (!ok) return
-    comparing = { robot, at: game.world.time, before }
+    comparing = { robot, at: game.world.time, before, goal: game.world.goal }
   }
 
   async function receive(message: ToWorker) {
@@ -110,9 +112,11 @@ async function start() {
     const ids = passGoals(world, kind.goals)
     if (ids.length) send({ type: 'passed', ids })
     if (comparing && world.time - comparing.at >= (world.owned.has('wheat') || kind.id !== 'farm' ? COMPARE.slowCrops : COMPARE.berries)) {
-      const { robot, at, before } = comparing
+      const { robot, at, before, goal } = comparing, after = codeRate(Math.max(at, world.time - COMPARE.last))
       comparing = null
-      if (before && game.runners[robot].working === 'running') send({ type: 'compared', robot, before, after: world.rate(Math.max(at, world.time - COMPARE.last)) })
+      // 목표가 시킨 대로 고친 코드는 잠시 덜 벌어도 느려졌다고 말하지 않는다.
+      const asked = after < before && world.goal > goal
+      if (before && !asked && game.runners[robot].working === 'running') send({ type: 'compared', robot, before, after })
     }
     const events = world.takeEvents()
     const whole = now >= nextState
