@@ -12,6 +12,8 @@ export type EngineState = 'loading' | 'ready' | 'retrying' | 'restarting' | 'uns
 
 /** 코드가 한 줄 안에서 오래 돌면 Worker가 조용해진다. 이만큼 기다린 뒤 새로 켠다. */
 const SILENT_MS = 3000
+/** 부두에서 돌려 보는 코드가 이만큼 답이 없으면 멈춘 것으로 본다. 파이썬을 새로 켜는 시간까지 넉넉히 잡는다. */
+const TRY_MS = 45000
 
 /**
  * 섬이 도는 Worker를 맡는다. 멈추거나 꺼지면 마지막 저장에서 다시 켠다.
@@ -24,6 +26,8 @@ export class Engine {
   onStuck: (robot: number) => void = () => {}
   /** 이 로봇의 코드에서 섬이 연달아 깨져서 그 코드 없이 다시 켠다. */
   onBroken: (robot: number) => void = () => {}
+  /** 돌려 보던 코드가 답 없이 끝났다. 친구들의 코드는 빼지 않는다. */
+  onLost: () => void = () => {}
   saved: Saved | null = null
   codes: (string | null)[] = []
   state: EngineState = 'loading'
@@ -34,6 +38,8 @@ export class Engine {
   private closed = false
   /** 섬을 떠나는 중. 마지막 저장(left)을 기다린다. */
   private leaving = false
+  /** 돌려 보는 코드를 보낸 때. 없으면 0 */
+  private tried = 0
   private failures = 0
   /** 파이썬까지 켜졌는가. 그 뒤에 깨진 것은 연결 탓이 아니다. */
   private opened = false
@@ -94,6 +100,22 @@ export class Engine {
     if (this.state === 'ready') this.worker?.postMessage(message)
   }
 
+  /** 섬과 따로 한 번 돌려 본다. 섬이 켜져 있지 않으면 false */
+  try(message: Extract<ToWorker, { type: 'try' }>) {
+    if (this.state !== 'ready' || this.tried) return false
+    this.tried = performance.now()
+    this.tell(message)
+    return true
+  }
+
+  /** 답을 기다리던 것이 있었으면 잊고 true */
+  private lose() {
+    if (!this.tried) return false
+    this.tried = 0
+    this.onLost()
+    return true
+  }
+
   private change(state: EngineState) {
     this.state = state
     this.onState(state)
@@ -121,6 +143,7 @@ export class Engine {
       this.opened = true
       return this.ask()
     }
+    if (message.type === 'tried') this.tried = 0
     if (message.type === 'left') {
       this.leaving = false
       this.saved = message.saved
@@ -137,8 +160,11 @@ export class Engine {
   }
 
   private watch() {
-    if ((this.state !== 'ready' && !this.leaving) || performance.now() - this.lastBeat < this.silentMs || globalThis.document?.hidden) return
-    this.onStuck(this.drop())
+    if (globalThis.document?.hidden) return
+    const now = performance.now()
+    const silent = (this.state === 'ready' || this.leaving) && now - this.lastBeat >= this.silentMs
+    if (!silent && !(this.tried && now - this.tried > TRY_MS)) return
+    if (!this.lose()) this.onStuck(this.drop())
     this.spawn()
   }
 
@@ -155,9 +181,10 @@ export class Engine {
     this.worker = null
     if (message.includes('no-jspi')) return this.change('unsupported')
     this.failures++
+    const trying = this.lose()
     if (this.opened) {
       console.error(message)
-      if (++this.crashes > 1 && this.codes.some(Boolean)) this.onBroken(this.drop())
+      if (!trying && ++this.crashes > 1 && this.codes.some(Boolean)) this.onBroken(this.drop())
     }
     this.change(this.opened ? 'restarting' : 'retrying')
     setTimeout(() => this.worker || this.spawn(), Math.min(15000, 1000 * 2 ** (this.failures - 1)))

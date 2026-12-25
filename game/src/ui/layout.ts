@@ -57,6 +57,9 @@ export function createLayout(parts: { hud: HTMLElement; goal: HTMLElement; shop:
   /** 넓은 창에서는 코드 칸 아래처럼 빈 곳까지 써서 섬을 크게 놓습니다. */
   function settle(clear: Clear): Clear {
     if (STACK.matches || LOW.matches || parts.welcome.classList.contains('is-start') && !parts.welcome.hidden) return clear
+    const size = `${innerWidth} ${innerHeight}`
+    // 해류를 타는 동안 업그레이드 카드가 접혔다 펴져도 섬은 제자리에 둡니다.
+    if (parts.river && !parts.river.hidden && last && size === from) return last
     const boxes: Box[] = []
     // 글이 한 줄 늘 때마다 섬이 움직이지 않게 48px씩만 바꾸고, 힌트를 다 펼쳐도 높이의 1/4까지만 비킵니다.
     const add = (part: HTMLElement, most = innerHeight) => {
@@ -65,7 +68,6 @@ export function createLayout(parts: { hud: HTMLElement; goal: HTMLElement; shop:
     }
     for (const part of [parts.code, parts.guide, parts.letter, parts.shop, parts.hud]) add(part)
     add(parts.goal, Math.max(120, innerHeight / 4))
-    const size = `${innerWidth} ${innerHeight}`
     if (size !== from) spot = null
     from = size
     const drawn = JSON.stringify([size, boxes])

@@ -1,4 +1,5 @@
-import { ISLANDS, kindOf } from '../engine/islands.ts'
+import { openDaily } from '../engine/daily.ts'
+import { ISLANDS, openSaved } from '../engine/islands.ts'
 import type { Mail } from './mail.ts'
 import { empty, type IslandStore, type Store } from './store.ts'
 
@@ -8,8 +9,10 @@ export const LARGEST = 2_000_000
 const LONGEST_CODE = 100_000
 
 /** 파일로 내보낼 글. 설정은 기기마다 다르니 넣지 않는다. */
-export function pack({ version, now, islands, letter, mail }: Store) {
-  return JSON.stringify({ game: GAME, version, now, islands, letter, mail })
+export const pack = (store: Store) => wrap(store)
+
+export function wrap({ version, now, islands, letter, mail, daily, owed }: Partial<Store>) {
+  return JSON.stringify({ game: GAME, version, now, islands, letter, mail, daily, owed })
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -23,14 +26,8 @@ function island(id: string, from: any): IslandStore {
   if (!Array.isArray(drafts) || !drafts.length || drafts.length > 9 || !drafts.every((each) => each === null || isCode(each))) throw new Error('코드가 이상하다')
   let saved = null
   if (world !== null) {
-    if (kindOf(world).id !== id) throw new Error('다른 섬의 저장이다')
-    // 실제로 열어 보고, 그 섬이 다시 적어 준 것만 쓴다.
-    const opened = ISLANDS[id].load(world)
-    opened.state()
-    opened.details()
-    opened.shop()
-    opened.rate()
-    saved = opened.save()
+    // 그 섬이 다시 적어 준 것만 쓴다.
+    saved = openSaved(id, world).save()
   }
   const first = drafts.find(isCode) ?? ISLANDS[id].firstCode
   return {
@@ -50,6 +47,11 @@ export function unpack(text: string): Omit<Store, 'settings'> | null {
     const islands = Object.fromEntries(Object.keys(ISLANDS).filter((id) => (from.islands as object).hasOwnProperty(id)).map((id) => [id, island(id, from.islands[id])]))
     const { goals, opened, tries, solved, drafts } = isObject(from.mail) ? from.mail : {}
     const mail: Mail = { goals: only(goals, isCount), opened: only(opened, isCount), tries: only(tries, isCount), solved: only(solved, isCount), drafts: only(drafts, isCode) }
-    return { version: empty().version, now: Object.hasOwn(islands, from.now) ? from.now : 'farm', islands, letter: isCode(from.letter) ? from.letter : null, mail }
+    const daily = openDaily(from.daily, Date.now())
+    if (!isCode(daily.riverCode)) daily.riverCode = null
+    if (!isCode(daily.ship.code)) daily.ship.code = null
+    // 받을 사례는 배가 줄 수 있는 만큼까지만 믿는다.
+    const owed = isObject(from.owed) && /^ship-\d+-[\d-]{10}$/.test(String(from.owed.id)) && isCount(from.owed.amount) && from.owed.amount <= 1000 ? { id: String(from.owed.id), amount: Math.floor(from.owed.amount) } : undefined
+    return { version: empty().version, now: Object.hasOwn(islands, from.now) ? from.now : 'farm', islands, letter: isCode(from.letter) ? from.letter : null, mail, daily, ...owed && { owed } }
   } catch { return null }
 }

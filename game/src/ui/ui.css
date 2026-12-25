@@ -96,6 +96,12 @@
   .left-top { display: grid; grid-template-columns: fit-content(384px) minmax(240px, 340px); grid-template-rows: auto 1fr; justify-items: start; align-items: start; }
   .left-top .goal { grid-area: 1 / 2 / span 2; width: 100%; max-width: none; }
   .left-top .envelope { grid-area: 2 / 1; }
+  /* 갈림길 섬은 소포 수와 값이 늘 바뀐다. 폭과 줄 수를 정해 두어 옆의 목표가 움직이지 않게 한다. */
+  .left-top:has(.news:not([hidden])) { grid-template-columns: minmax(0, 384px) minmax(240px, 340px); }
+  .left-top:has(.news:not([hidden])) .hud { width: 100%; }
+  .left-top .news { min-height: 48px; }
+  .left-top:has(.news:not([hidden])) .prices { display: grid; grid-template-columns: repeat(3, 1fr); padding-right: 12px !important; }
+  .left-top .trend { min-width: 0; } .left-top .trend svg { max-width: 100%; }
 }
 .hud-main { display: flex; align-items: center; gap: 16px; padding: 5px 26px 5px 12px; }
 .resources { display: flex; align-items: center; gap: 14px; }
@@ -170,10 +176,10 @@
 .shop.is-open .shop-list { pointer-events: auto; }
 .shop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; align-self: flex-start; }
 .shop-sign { display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-radius: 7px 14px 7px 7px; background: var(--ink); color: var(--paper); }
-.shop-head h2 { font-size: 15px; line-height: 24px; }
+.shop-head h2 { white-space: nowrap; font-size: 15px; line-height: 24px; }
 .shop-ready { font-size: 13px; line-height: 24px; color: var(--soft-on-ink); }
 .shop-ready.is-good { color: var(--good-on-ink); }
-.shop-head .btn { background: var(--paper); }
+.shop-head .btn { background: var(--paper); white-space: nowrap; }
 .shop-list { display: flex; align-items: flex-end; gap: 10px; padding: 4px 0 8px; margin: -4px 0 -6px; }
 .shop-list li { flex: 1 1 0; min-width: 116px; max-width: 196px; }
 .shop-list li.is-poor { flex-grow: 0.75; max-width: 144px; }
@@ -517,6 +523,7 @@
   .output { max-height: 60px; margin: 0 8px 6px !important; }
   .editor .cm-editor { font-size: calc(var(--code-size) - 2px); } .editor .cm-content { padding: 6px 0; } .editor .cm-lineNumbers .cm-gutterElement { min-width: 28px; }
   .shop.is-open .shop-list { max-height: calc(100dvh - 60px); }
+  .welcome.is-start { gap: 8px; padding-bottom: 5vh; } .welcome h1 { font-size: min(8.4vw, 15dvh); } .welcome-foot { margin-top: 0; }
   .drawer { position: fixed; inset: 8px 8px 8px auto; width: min(440px, calc(100% - 16px)); }
   .back-note { padding: 40px 20px 14px; gap: 8px; max-height: 100%; }
 }
@@ -527,7 +534,7 @@
   .resources b { font-size: 15px; } .resources li:first-child b, .rate-number { font-size: 18px; }
   .prices { gap: 0 10px; padding: 2px 16px 4px 8px !important; }
   .compare { min-height: 32px; padding: 2px 16px 2px 8px; font-size: 13px; }
-  .shop:not(.is-open) .shop-list { display: none; }
+  .shop:not(.is-open) .shop-list, .shop-ready, .river:has(+ .shop.is-open) { display: none; }
   .shop.is-open .shop-list li { width: 168px; }
   .shop.is-open .tag, .shop.is-open .is-poor .tag { min-height: 0; }
   .shop-head { margin-bottom: 0; } .shop.is-open .shop-head { margin-bottom: 8px; }
@@ -538,16 +545,27 @@
 }
 
 /* 해류를 타는 동안 보이는 물길 */
-.river { --cell: min(18px, calc((100vw - 40px) / var(--columns, 23))); padding: 6px 8px 8px; border-radius: 8px 20px 8px 8px; background: var(--ink); color: var(--paper); box-shadow: 0 4px 0 #04161b, var(--cast); }
+.river { width: min(100%, calc(var(--columns, 23) * 18px + 16px)); flex: none; padding: 6px 8px 8px; border-radius: 8px 20px 8px 8px; background: var(--ink); color: var(--paper); box-shadow: 0 4px 0 #04161b, var(--cast); }
 .river[hidden] { display: none; }
 .river-head { display: flex; align-items: center; gap: 6px; padding: 0 4px 5px; font-size: 13px; }
 .river-head .icon { margin-left: auto; }
 .river-head strong { font: 400 18px/1 var(--title); }
 .river-need { color: var(--soft-on-ink); }
 .river.is-good strong { color: var(--accent); }
-.river-water { position: relative; border-radius: 6px; background: linear-gradient(90deg, #14788a, #1fa7a4); overflow: hidden; }
+/* 부두: 오늘의 물길과 교역 배 */
+.pier-open { position: relative; } .pier-open[hidden] { display: none; }
+.pier-open.is-waiting::after { content: ''; position: absolute; left: 24px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: #ff7d5c; }
+
+@media (max-width: 760px) { .tools:has(.pier-open:not([hidden])) .with-word { width: 40px; } .tools:has(.pier-open:not([hidden])) .with-word span { display: none; } }
+
+/* 타는 동안에는 업그레이드 카드를 접어 섬을 덜 가린다. 고르는 중이면 그대로 둔다. */
+.river:not([hidden]) + .shop:not(.is-open, :hover, :focus-within) .shop-list { display: none; }
+
+/* 칸의 크기는 화면이 아니라 들어갈 자리의 폭에 맞춥니다. */
+.river-water { container-type: inline-size; position: relative; border-radius: 6px; background: linear-gradient(90deg, #14788a, #1fa7a4); overflow: hidden; }
+.river-water > * { --cell: calc(100cqw / var(--columns, 23)); }
 .river-cells { display: grid; grid-template-columns: repeat(var(--columns, 23), var(--cell)); grid-auto-rows: var(--cell); }
-.river-cells i { display: grid; place-items: center; box-shadow: inset 0 0 0 0.5px #ffffff1f; font: 600 10px/1 var(--text); }
+.river-cells i { display: grid; place-items: center; box-shadow: inset 0 0 0 0.5px #ffffff1f; font: 600 min(10px, var(--cell) * 0.66)/1 var(--text); }
 .river-cells .is-small { background: #ffd9c4cc; color: #4a2a22; }
 .river-cells .is-big { background: #f2a088; color: #3a1a14; }
 .river-cells .is-past { background: #ffffff38; }

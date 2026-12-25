@@ -38,6 +38,7 @@ type Handlers = {
   revert?: () => void
   guide?: () => void
   settings?: () => void
+  pier?: () => void
   /** 손가락용 단추로 넣는 글자 */
   key?: (text: string) => void
   fold?: (folded: boolean) => void
@@ -48,6 +49,7 @@ export function createCodePanel(on: Handlers) {
   const tool = (name: string, picture: Parameters<typeof icon>[0], act: () => void) =>
     h('button', { class: 'tool', type: 'button', title: name, 'aria-label': name, onclick: act }, icon(picture, 20))
   const guide = h('button', { class: 'tool with-word', type: 'button', title: '도감', 'aria-label': '도감', onclick: () => on.guide?.() }, icon('guide', 20), h('span', {}, '도감'))
+  const pier = h('button', { class: 'tool with-word pier-open', type: 'button', title: '부두', 'aria-label': '부두', hidden: true, onclick: () => on.pier?.() }, icon('boat', 20), h('span', {}, '부두'))
   const fold = tool('코드 칸 접기', 'fold', () => setFolded(!el.classList.contains('is-folded')))
   const editor = h('div', { class: 'editor', id: 'code-editor', role: 'tabpanel' })
   const trouble = h('div', { class: 'trouble', role: 'alert' })
@@ -60,7 +62,7 @@ export function createCodePanel(on: Handlers) {
   const el = h(
     'section',
     { class: 'code-panel', 'aria-label': '코드' },
-    h('div', { class: 'code-top' }, tabs, h('div', { class: 'tools' }, guide, tool('설정', 'settings', () => on.settings?.()), fold)),
+    h('div', { class: 'code-top' }, tabs, h('div', { class: 'tools' }, guide, pier, tool('설정', 'settings', () => on.settings?.()), fold)),
     editor,
     createKeys((text) => on.key?.(text)),
     trouble,
@@ -104,6 +106,15 @@ export function createCodePanel(on: Handlers) {
     /** CodeMirror를 여기에 넣습니다. */
     editor,
     setFolded,
+    /** 부두로 가는 단추. waiting이면 배가 기다린다는 점을 붙입니다. */
+    setPier(open: boolean, waiting: boolean) {
+      pier.hidden = !open
+      pier.classList.toggle('is-waiting', waiting)
+      const name = waiting ? '부두, 교역 배가 와 있음' : '부두'
+      if (pier.title === name) return
+      pier.title = name
+      pier.setAttribute('aria-label', name)
+    },
     set(value: CodeValue) {
       const key = JSON.stringify([value.tabs, value.active])
       if (key !== drawn) {

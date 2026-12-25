@@ -7,6 +7,17 @@ export const ISLANDS: Record<string, IslandKind> = { farm: farm as IslandKind, t
 
 export const kindOf = (saved: Saved | null) => ISLANDS[saved?.island ?? 'farm'] ?? ISLANDS.farm
 
+/** 저장을 끝까지 열어 본다. 이 섬의 것이 아니거나 어디 하나라도 깨졌으면 던진다. */
+export function openSaved(id: string, saved: Saved): Island {
+  if (kindOf(saved).id !== id) throw new Error('다른 섬의 저장이다')
+  const island = ISLANDS[id].load(saved)
+  island.state()
+  island.details()
+  island.shop()
+  island.rate()
+  return island
+}
+
 /** 저장이 없거나 깨졌으면 새 섬으로 시작한다. */
 export function openIsland(saved: Saved | null): Island {
   const kind = kindOf(saved)

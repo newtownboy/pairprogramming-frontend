@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- 링크를 나눌 때 보이는 그림(1200×630). 게임 화면 둘과 토리를 겹칩니다. art/app/build.mjs가 찍습니다. -->
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>나눔 그림</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; background: #0f4c5c; }
+      iframe { position: absolute; border: 0; }
+      #farm { inset: 0; width: 1200px; height: 630px; }
+      #town { left: 290px; top: -28px; width: 480px; height: 300px; mask: radial-gradient(closest-side, #000 74%, #0000); }
+      #shade { position: absolute; inset: 0; background: linear-gradient(90deg, #0e2f38e6, #0e2f3899 30%, #0e2f3800 52%); }
+      canvas { position: absolute; left: 330px; bottom: -34px; width: 400px; height: 440px; filter: drop-shadow(0 10px 18px #0e2f3880); }
+      h1 { position: absolute; left: 64px; top: 176px; margin: 0; font: 400 136px/1.02 'Bagel Fat One'; color: #fff; }
+      p { position: absolute; left: 68px; top: 480px; margin: 0; width: 300px; font: 600 31px/1.45 'IBM Plex Sans KR'; color: #ffe08a; word-break: keep-all; }
+    </style>
+  </head>
+  <body>
+    <iframe id="farm" src="/art.html?scene=big&n=6&p=0.6"></iframe>
+    <iframe id="town" src="/art.html?scene=town&size=0&p=0.6&decor=postbox,vane,raft"></iframe>
+    <div id="shade"></div>
+    <canvas width="800" height="880"></canvas>
+    <h1>토리의<br />섬</h1>
+    <p>파이썬 몇 줄로 섬을 키우는 게임</p>
+    <script type="module" src="./share.ts"></script>
+  </body>
+</html>

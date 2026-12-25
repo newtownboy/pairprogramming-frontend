@@ -1,4 +1,5 @@
 import type { IslandKind, Saved } from '../engine/island.ts'
+import { openDaily, shipHere } from '../engine/daily.ts'
 import { ISLANDS, openIsland } from '../engine/islands.ts'
 import { josa } from '../engine/josa.ts'
 import { AWAY, CROPS, DAY, type Kind } from '../engine/numbers.ts'
@@ -8,7 +9,7 @@ import type { FarmSaved } from '../engine/world.ts'
 import { LARGEST, pack, unpack } from './backup.ts'
 import { again } from './again.ts'
 import { Coach } from './coach.ts'
-import { GOAL_TEXTS, GUIDE, hintSteps, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_FIRSTS, TOWN_GOAL_TEXTS, TOWN_GUIDE, TOWN_SITUATIONS, TOWN_SYNTAX, type Entry, type Hint, type ToriMoment } from './content/index.ts'
+import { DAILY_TEXTS, GOAL_TEXTS, GUIDE, hintSteps, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_FIRSTS, TOWN_GOAL_TEXTS, TOWN_GUIDE, TOWN_SITUATIONS, TOWN_SYNTAX, type Entry, type Hint, type ToriMoment } from './content/index.ts'
 import { Editor } from './editor.ts'
 import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
@@ -16,7 +17,9 @@ import { isolate } from './isolate.ts'
 import { Letter } from './letter.ts'
 import { openMail, openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
+import { Pier, record, type PierTab } from './pier.ts'
 import { loadPaper } from './papers.ts'
+import { keepAside, lostSaves, wrapLost } from './rescue.ts'
 import type { IslandEvent } from './shared/island.ts'
 import { createSound } from './sound/index.ts'
 import { clear, emptyIsland, load, save } from './store.ts'
@@ -27,11 +30,14 @@ import {
 import { createIslandView } from './view/index.ts'
 import './play.css'
 
-const store = load()
-/** 한 번이라도 거둔 섬이 있어야 다시 온 사람이다. */
-const returning = Boolean((store.islands.farm.world as FarmSaved | null)?.counts?.harvests)
+/** 열지 못한 저장. kept가 false면 따로 남기지도 못했다. */
+let lost: { ids: string[]; text: string; kept: boolean } | null = null
+const store = load((ids, text) => { lost = { ids, text, kept: keepAside(text) } })
+/** 한 번이라도 거뒀거나 다른 섬에 가 본 사람은 다시 온 사람이다. */
+const returning = Boolean(lost || Object.keys(store.islands).length > 1 || (store.islands.farm.world as FarmSaved | null)?.counts?.harvests)
 if (!returning) Object.assign(store, { now: 'farm', islands: { farm: emptyIsland() } })
 const mail = store.mail = openMail(store.mail, Date.now())
+const daily = store.daily = openDaily(store.daily, Date.now())
 /** 지금 있는 섬의 저장과 규칙 */
 let here = store.islands[store.now]
 let kind = ISLANDS[store.now] ?? ISLANDS.farm
@@ -46,13 +52,13 @@ const words = () => kind.id === 'town'
   : { goals: GOAL_TEXTS, guide: GUIDE, syntax: SYNTAX, situations: SITUATIONS, fails: Object.fromEntries(Object.entries(SITUATIONS).map(([id, { say }]) => [id, say])) }
 let coach = new Coach()
 const shop = createShop({ buy: (id) => engine.tell({ type: 'buy', id }), travel })
-const panel = createCodePanel({ apply, stop, revert, tab: (id) => show(Number(id)), jump: () => editor.focus(), guide: () => guide.open(), settings: () => settings.open(), key: (text) => editor.type(text) })
+const panel = createCodePanel({ apply, stop, revert, tab: (id) => show(Number(id)), jump: () => editor.focus(), guide: () => guide.open(), settings: () => settings.open(), pier: () => openPier(), key: (text) => editor.type(text) })
 const guide = createGuide({ insert(code) { editor.value = code; guide.close(); editor.focus() } })
 const envelope = createLetter({ accept: () => kind.id === 'farm' ? openLetter() : void openPaper(), later: putOff })
 const bubble = createBubble()
 const river = createRiver()
 const welcome = createWelcome({ motion: () => { store.settings.motion = 'full'; settings.set(store.settings); keep() }, start: enter, fresh: startOver, back: enter })
-const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, backup: { save: saveFile, look: lookFile, use: useFile } })
+const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
 const toasts = createToasts()
 const layout = createLayout({
   hud: hud.el, goal: goalBox.el, shop: shop.el, code: panel.el, guide: guide.el, letter: envelope.el, envelope: envelope.notice,
@@ -163,7 +169,7 @@ function drawCode() {
   if (engine.state === 'unsupported') state = 'stopped'
   panel.set({
     tabs: robots.map((each, i) => ({ id: String(i), name: each.name, edited: here.running[i] != null && here.drafts[i] !== here.running[i] })),
-    active: String(tab), state, message, error: problem && { line: problem.line, text: problem.message },
+    active: String(tab), state, message, error: problem && { line: problem.line, text: kind.id === 'town' ? problem.message.replace('`harvest()`나 `wait(1)`', '`step(1, 0)`이나 `sign()`') : problem.message },
     output: output.slice(-12).join('\n'), canStop: live && working === 'running', canRevert: Boolean(previous[tab]) && previous[tab] !== editor.value
   })
 }
@@ -199,7 +205,11 @@ function drift(robot: number, lane: number, amount: number) {
   if (!ride || ride.ended) ride = rides[robot] = { sea: null, path: [], got: 0, ended: null }
   ride.path.push(lane)
   ride.got += amount
-  if (ride.path.length === RIVER.length) ride.ended = performance.now() + 2500
+  if (ride.path.length !== RIVER.length) return
+  ride.ended = performance.now() + 2500
+  if (here.hints.daily) return
+  here.hints.daily = 1
+  toasts.show('부두에 오늘의 물길도 열렸어요. 이 코드를 그대로 써 볼 수 있어요.', { icon: 'boat', action: { name: '보기', act: () => openPier('river') } })
 }
 
 function drawRiver(next: Status) {
@@ -277,6 +287,7 @@ function draw(next: Status) {
       : Object.keys(next.farm?.prices ?? {}).map((label) => ({ label, detail: '씨앗' }))
     drawGuide()
   }
+  drawPier()
   if (next.town) drawMail()
   else envelope.set(next.farm?.order !== 'here' ? null : {
     from: '급한 주문 배의 선장', title: '쿠폰 정산이 급해요', state: 'reading', reward: [coin(next.farm.orderReward)],
@@ -393,9 +404,50 @@ const thank = (id: string) => { const amount = THANKS[POSTS.find((each) => each.
 /** 섬을 열 때, 이미 지난 목표의 편지를 부르고 받지 못한 사례를 받는다. 두 번 불러도 처음만 남는다. */
 function checkMail() {
   if (kind.id !== 'town') return
+  if (store.owed) engine.tell({ type: 'mail-done', ...store.owed })
   passGoals(mail, kind.goals.slice(0, here.world?.goal ?? 0).map((each) => each.id), Date.now())
   for (const id of Object.keys(mail.solved)) if (POSTS.some((each) => each.id === id)) thank(id)
 }
+
+// --- 부두: 오늘의 물길과 교역 배 ------------------------------------------------
+
+let pier: Pier | null = null
+
+/** 물길은 뗏목을 산 뒤, 배는 목표 full을 끝낸 뒤에 열린다. */
+function pierTabs(): PierTab[] {
+  if (kind.id !== 'town' || !status) return []
+  const full = kind.goals.findIndex((each) => each.id === 'full')
+  return [...status.owned.includes('raft') ? ['river' as const] : [], ...status.goal > full ? ['ship' as const] : []]
+}
+
+function drawPier() {
+  const tabs = pierTabs(), ship = tabs.includes('ship') && shipHere(daily, Date.now())
+  panel.setPier(tabs.length > 0, ship)
+  // 배마다 한 번만 알린다.
+  if (!ship || !started || here.hints.ship === daily.ship.number + 1) return
+  here.hints.ship = daily.ship.number + 1
+  toasts.show('교역 배가 부두에 왔어요. 바쁘면 그냥 두어도 기다려 줘요.', { icon: 'boat', action: { name: '보기', act: () => openPier('ship') } })
+}
+
+function openPier(tab?: PierTab) {
+  const tabs = pierTabs()
+  if (pier || reading || !tabs.length) return
+  bubble.hide()
+  pier = new Pier(daily, tab ?? tabs[0], {
+    run: (message) => engine.try(message), open: pierTabs, keep,
+    islandCode: () => [...here.running, ...here.drafts].find((code) => code?.includes('drift(')) ?? null,
+    send(sent) {
+      if (engine.state !== 'ready') return false
+      store.owed = sent
+      engine.tell({ type: 'mail-done', ...sent })
+      return true
+    },
+    close: () => { pier = null; editor.focus() }
+  })
+  document.body.append(pier.el)
+  pier.focus()
+}
+engine.onLost = () => pier ? pier.lost() : toasts.show('부두에서 돌리던 코드가 끝나지 않아 섬을 다시 켰어요.', { kind: 'bad' })
 
 // --- 섬에서 온 소식 -----------------------------------------------------------
 
@@ -408,6 +460,8 @@ function hear(message: FromWorker) {
       note(message.events)
     }
     if (message.saved) here.world = message.saved
+    // 사례가 섬의 저장에 남은 것을 보고 나서야 잊는다.
+    if (store.owed && (message.saved as { counts?: Record<string, number> } | undefined)?.counts?.[`letter-${store.owed.id}`]) delete store.owed
     if (message.state) size = message.state
     watch(message.events, message.status)
     draw(message.status)
@@ -417,6 +471,10 @@ function hear(message: FromWorker) {
     if (message.ok) { talk('applied'); view.read(message.robot) }
     if (!message.ok) here.running[message.robot] = engine.codes[message.robot] = before[message.robot]
     if (!message.ok) sound.play('fail')
+  } else if (message.type === 'tried') {
+    const better = record(daily, message)
+    keep()
+    pier?.hear(message, better)
   } else if (message.type === 'left') arrive(message.saved)
   else if (message.type === 'ready') {
     checkMail()
@@ -434,8 +492,8 @@ function hear(message: FromWorker) {
     view.celebrate()
   } else if (message.type === 'compared') compare(message)
   else if (message.type === 'rewarded') {
-    const farm = kind.id === 'farm'
-    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm ? 'boat' : 'letter' })
+    const farm = kind.id === 'farm', ship = message.id?.startsWith('ship-')
+    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : ship ? `${DAILY_TEXTS.sent} ${count(message.amount)}조개를 받았어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm || ship ? 'boat' : 'letter' })
     sound.play('record')
     if (farm) talk('letterDone', { must: true, mood: 'happy' })
     else view.celebrate()
@@ -597,7 +655,8 @@ engine.onMessage = hear
 /** 배로 갈 수 있는 섬. 등대를 켠 뒤에 길이 열린다. */
 function nextIsland() {
   const other = Object.values(ISLANDS).find((each) => each.id !== kind.id)
-  return other && (kind.id !== 'farm' || status?.owned.includes('lighthouse')) ? other : null
+  // 첫 섬을 잃어 등대가 없어도, 가 본 섬에는 다시 갈 수 있다.
+  return other && (kind.id !== 'farm' || status?.owned.includes('lighthouse') || store.islands[other.id]?.world) ? other : null
 }
 
 /** 건너가는 중인 섬 */
@@ -661,7 +720,8 @@ function landed(coins: number) {
 // --- 저장과 시작 --------------------------------------------------------------
 
 let warned = false
-let closing = false
+// 원래 저장을 따로 남기지 못했으면 덮어쓰지 않는다.
+let closing = lost !== null && !(lost as { kept: boolean }).kept
 function keep() {
   if (closing || save(store) || warned) return
   warned = true
@@ -671,6 +731,7 @@ setInterval(keep, 5000)
 addEventListener('pagehide', keep)
 
 function enter() {
+  if (!started) tellLost()
   started = true
   if (returning) protect()
   talk(returning ? 'back' : 'hello', { must: true, mood: 'happy' })
@@ -685,12 +746,28 @@ function protect() {
   void navigator.storage?.persist?.().catch(() => {})
 }
 
+function tellLost() {
+  if (!lost) return
+  const whose = lost.ids.length ? `${lost.ids.map((id) => ISLANDS[id].name).join(', ')}의 저장을 열지 못했어요.` : '저장을 열지 못했어요.'
+  toasts.show(`${whose} ${lost.kept ? '원래 저장은 지우지 않고 따로 남겨 두었어요.' : '따로 남길 자리가 없어서, 원래 저장을 지키려고 이번에는 저장하지 않아요.'}`, { kind: 'bad', seconds: 60, action: { name: '파일로 내보내기', act: saveLost } })
+}
+
+function saveLost() {
+  const texts = lostSaves()
+  if (lost && !lost.kept) texts.push(lost.text)
+  texts.forEach((text, i) => download(wrapLost(text), `toris-island-lost-${i + 1}.json`))
+}
+
 /** 진행을 파일로 내려받는다. 밖으로 보내는 것은 없다. */
 function saveFile() {
   keep()
+  download(pack(store), `toris-island-${new Date().toLocaleDateString('sv')}.json`)
+}
+
+function download(text: string, name: string) {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([pack(store)], { type: 'application/json' }))
-  link.download = `toris-island-${new Date().toLocaleDateString('sv')}.json`
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 10000)
 }
@@ -722,7 +799,7 @@ function showStart() {
   const farm = store.islands.farm.world as FarmSaved | null
   welcome.showStart({
     title: '토리의\n섬', line: '파이썬 몇 줄이면 토리가 쉬지 않고 일해요.',
-    saved: returning ? `${count(farm!.coins)}코인, 밭 ${farm!.field === 'start' ? '세 칸' : `${Math.sqrt(farm!.plots.length)}×${Math.sqrt(farm!.plots.length)}`}` : null,
+    saved: !returning ? null : farm ? `${count(farm.coins)}코인, 밭 ${farm.field === 'start' ? '세 칸' : `${Math.sqrt(farm.plots.length)}×${Math.sqrt(farm.plots.length)}`}` : `${kind.name}에서 이어 해요`,
     loading: engine.state === 'ready' ? null : '토리를 깨우는 중이에요. 먼저 들어가도 돼요.'
   })
 }
