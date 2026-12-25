@@ -15,9 +15,14 @@ export const PROBLEMS: Record<string, [Kind, Purpose]> = {
   'day-work': ['greedy', 'day0'], 'photo-order': ['greedy', 'day7'], 'fridge-repair': ['greedy', 'practice'], 'gift-wrap': ['greedy', 'practice'],
   'drone-battery': ['dp', 'day0'], 'trip-dinner': ['dp', 'day7'], 'snow-slope': ['dp', 'practice'], 'bundle-price': ['dp', 'practice'],
   'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'],
-  'bike-rental': ['stack', 'day0'], 'market-tags': ['stack', 'day7'], 'roof-lights': ['stack', 'practice'], 'jam-jars': ['stack', 'practice'],
-  'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice']
+  'kitchen-board': ['stack', 'day0'], 'market-tags': ['stack', 'day7'], 'roof-lights': ['stack', 'practice'], 'jam-jars': ['stack', 'practice'],
+  'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice'],
+  'quiz-score': ['code', 'mock'], 'clay-balls': ['stack', 'mock'], 'hall-booking': ['dp', 'mock'], 'village-humming': ['hash', 'mock']
 }
+
+/** 다른 문제로 바꾼 옛 문제. 새로 내지 않지만, 이미 푼 기록은 그대로 두고 센다. */
+const RETIRED: Record<string, [Kind, Purpose]> = { 'bike-rental': ['stack', 'day0'] }
+const KNOWN = { ...PROBLEMS, ...RETIRED }
 
 // --- 가정 --------------------------------------------------------------
 
@@ -102,13 +107,13 @@ const time = (value: unknown, now: number) => (Number.isFinite(value) && (value 
 export function openSkill(saved: unknown, mail: { opened?: Record<string, number>; tries?: Record<string, number>; solved?: Record<string, number> } | null | undefined, now: number): Skill {
   const skill: Skill = {}
   for (const [id, each] of Object.entries((saved ?? {}) as Skill)) {
-    if (!Object.hasOwn(PROBLEMS, id) || typeof each !== 'object' || !each) continue
+    if (!Object.hasOwn(KNOWN, id) || typeof each !== 'object' || !each) continue
     const spent = Number.isFinite(each.spent) && each.spent! >= 0 ? each.spent : null
     const sent = time(each.sent, now), first = typeof each.first === 'boolean' ? each.first : null
     skill[id] = { opened: time(each.opened, now), spent: first !== null && sent === null ? null : spent, first, sent, solved: time(each.solved, now) }
   }
   for (const id of new Set([...Object.keys(mail?.opened ?? {}), ...Object.keys(mail?.solved ?? {})])) {
-    if (!Object.hasOwn(PROBLEMS, id) || skill[id]) continue
+    if (!Object.hasOwn(KNOWN, id) || skill[id]) continue
     const solved = time(mail!.solved?.[id], now)
     skill[id] = { opened: time(mail!.opened?.[id], now), spent: null, first: solved !== null && mail!.tries?.[id] === 1 ? true : null, sent: null, solved }
   }
@@ -123,8 +128,8 @@ export function openSkill(saved: unknown, mail: { opened?: Record<string, number
 export type Sample = { id: string; kind: Kind; purpose: Purpose; right: boolean; spent: number }
 export function samples(skill: Skill): Sample[] {
   return Object.entries(skill).flatMap(([id, { opened, spent, first, sent }]) => {
-    if (!PROBLEMS[id] || spent === null || (first === null && spent < ASSUME.limitMs)) return []
-    const [kind, purpose] = PROBLEMS[id]
+    if (!KNOWN[id] || spent === null || (first === null && spent < ASSUME.limitMs)) return []
+    const [kind, purpose] = KNOWN[id]
     return [{ id, kind, purpose, right: first === true && spent <= ASSUME.limitMs, spent, at: sent ?? opened ?? 0 }]
   }).sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)).map(({ at: _, ...sample }) => sample)
 }

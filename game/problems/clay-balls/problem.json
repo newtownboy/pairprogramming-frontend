@@ -1,0 +1,13 @@
+{
+  "id": "clay-balls",
+  "version": 1,
+  "title": "찰흙 공 줄 세우기",
+  "function": "solution",
+  "params": [{"name": "works", "type": "int[]"}],
+  "returns": "int[]",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": [[5, 3, 2, 2, 4]], "expected": [6], "explain": "2와 2가 붙어 3이 되고, 왼쪽의 3과 다시 붙어 4가 됩니다. 4를 놓으면 5가 되고, 맨 왼쪽의 5와 붙어 6이 됩니다."},
+    {"args": [[3, 1, 0, 3, 7, 0, 0, 0]], "expected": [], "explain": "1을 가져간 뒤 놓은 3은 왼쪽의 3과 붙어 4가 됩니다. 손님이 7과 4를 가져가고, 마지막 손님은 가져갈 공이 없습니다."}
+  ]
+}

@@ -7,7 +7,7 @@ def generate(seed, size):
         ships, n, most = rng.randrange(1, 7), rng.randrange(1, 7), 20
     elif seed % 2:
         # 배를 하나씩 살피는 풀이가 몇 초 만에 끝나 "느리다"는 답을 받을 크기
-        ships, n, most = 10000, 10000, 10 ** 9
+        ships, n, most = 10000, 25000, 10 ** 9
     else:
         ships, n, most = 100000, 100000, 10 ** 9
     ferries = sorted(rng.sample(range(most + 1), ships))
