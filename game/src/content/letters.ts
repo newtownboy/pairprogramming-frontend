@@ -33,7 +33,7 @@ export const LETTERS: Record<string, LetterText> = {
   'trip-dinner': { from: '유리병', title: '여행자의 수첩', body: `${BOTTLE}\n\n${LATER}` },
   'notice-board': { from: '유리병', title: '기차역의 알림판', body: `${BOTTLE}\n\n${LATER}` },
   'parcel-strip': { from: '유리병', title: '기계에서 나온 긴 띠', body: `${BOTTLE}\n\n${LATER}` },
-  'bike-rental': { from: '유리병', title: '강변의 자전거', body: `${BOTTLE}\n\n${LATER}` },
+  'kitchen-board': { from: '유리병', title: '식당 주방의 화면', body: `${BOTTLE}\n\n${LATER}` },
   'market-tags': { from: '유리병', title: '벼룩시장의 진열대', body: `${BOTTLE}\n\n${LATER}` },
   'stage-carpets': { from: '유리병', title: '공연 전날의 무대', body: `${BOTTLE}\n\n${LATER}` },
   'lantern-oil': { from: '유리병', title: '산길의 등불', body: `${BOTTLE}\n\n${LATER}` }

@@ -28,10 +28,13 @@ export const POSTS: Post[] = [
   order('fridge-repair', 'choose'),
   // 이 유형의 측정 문제는 heapq를 쓴다. 선물 상자에서 처음 배우므로, 그 문제를 푼 뒤에 첫날 문제가 온다.
   order('gift-wrap', 'full'), ...pair({ solved: 'gift-wrap' }, 'day-work', 'photo-order'),
-  order('jam-jars', 'split'), ...pair({ solved: 'jam-jars' }, 'bike-rental', 'market-tags'), order('roof-lights', 'split', 3),
+  order('jam-jars', 'split'), ...pair({ solved: 'jam-jars' }, 'kitchen-board', 'market-tags'), order('roof-lights', 'split', 3),
   ...pair('drift', 'drone-battery', 'trip-dinner'), order('snow-slope', 'drift'), order('bundle-price', 'drift', 3),
   order('ferry-wait', 'belltower'), ...pair({ solved: 'ferry-wait' }, 'stage-carpets', 'lantern-oil'), order('radio-songs', 'belltower', 3)
 ]
+
+/** 새 문제와, 그 자리에 있던 옛 문제. 옛 문제를 이미 푼 사람에게도 7일 뒤 편지는 그때부터 세어 온다. */
+const REPLACED: Record<string, string> = { 'kitchen-board': 'bike-rental' }
 
 /** 저장하는 것. 때는 모두 1970년부터의 ms */
 export type Mail = {
@@ -62,7 +65,7 @@ export const solvePost = (mail: Mail, id: string, now: number) => once(mail.solv
 
 /** 편지가 오는 때. 아직 정해지지 않았으면 null */
 export function arrival({ after, days }: Post, mail: Mail): number | null {
-  const from = 'goal' in after ? mail.goals[after.goal] : mail.solved[after.solved]
+  const from = 'goal' in after ? mail.goals[after.goal] : mail.solved[REPLACED[after.solved]] ?? mail.solved[after.solved]
   return from === undefined ? null : from + days * DAY_MS
 }
 
