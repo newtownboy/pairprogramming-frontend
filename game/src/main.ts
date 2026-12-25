@@ -15,6 +15,7 @@ import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
 import { isolate } from './isolate.ts'
 import { judged, look, openProblem, openSkill } from '../engine/skill.ts'
+import { wanted } from '../engine/wanted.ts'
 import { Letter } from './letter.ts'
 import { openMail, openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
@@ -261,6 +262,12 @@ view.onLand((amount) => {
   hud.land()
 })
 
+/** 목표에 필요한 물건이 아직 가게에 없으면, 이것을 사야 나온다고 알린다. */
+function wantedText(id: string, needed: ReturnType<typeof wanted>) {
+  const later = needed.find(({ item, target }) => item.id === id && target.id !== id)
+  return later && `이것을 사면 목표에 필요한 ${josa(`"${later.target.name}"`, '이', '가')} 나와요.`
+}
+
 function draw(next: Status) {
   status = next
   next.robots.forEach(({ working, problem }, i) => {
@@ -276,8 +283,9 @@ function draw(next: Status) {
   }
   drawHud(next)
   drawRiver(next)
+  const needed = wanted(kind, next.owned, next.goal)
   shop.set(next.shop.map(({ id, name, text, cost, group }) => ({
-    id, name, effect: text, icon: ICONS[id] ?? (id as IconName), tone: TONES[group], price: [{ icon: money(), name: kind.money, need: cost, have: next.coins }]
+    id, name, effect: wantedText(id, needed) ?? text, wanted: needed.some((each) => each.item.id === id), icon: ICONS[id] ?? (id as IconName), tone: TONES[group], price: [{ icon: money(), name: kind.money, need: cost, have: next.coins }]
   })))
   shop.setTravel(nextIsland()?.name ?? null)
   drawGoal()

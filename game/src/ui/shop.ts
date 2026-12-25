@@ -9,6 +9,8 @@ export type ShopItem = {
   effect: string
   price: { icon: IconName; name: string; need: number; have: number }[]
   isNew?: boolean
+  /** 지금 목표에 필요한 물건. 맨 앞에 깃발과 함께 보입니다. */
+  wanted?: boolean
   /** 카드 위 띠의 색. 명령 sea, 밭 soil, 작물·꾸미기 leaf, 큰 목표 coral */
   tone?: 'sea' | 'soil' | 'leaf' | 'coral'
 }
@@ -54,24 +56,29 @@ export function createShop(on: { buy: (id: string) => void; travel?: () => void 
     const lack = h('span', { class: 'lack' })
     const cost = h('span', { class: 'cost' })
     const tag = h('span', { class: 'badge' }, '새것')
+    const flag = h('span', { class: 'badge is-wanted' }, icon('flag', 12), '목표')
+    const effect = h('span', { class: 'tag-effect' })
     const fill = h('i')
     const button = h(
       'button',
       { class: `tag tone-${item.tone ?? 'sea'}`, type: 'button', onclick: () => button.getAttribute('aria-disabled') !== 'true' && on.buy(item.id) },
       h('span', { class: 'tag-icon' }, icon(item.icon, 44)),
-      h('span', { class: 'tag-name' }, item.name, tag),
-      h('span', { class: 'tag-effect' }, rich(item.effect)),
+      h('span', { class: 'tag-name' }, item.name, flag, tag),
+      effect,
       cost,
       lack,
       h('span', { class: 'tag-fill' }, fill)
     )
-    return { li: h('li', {}, button), button, lack, cost, tag, fill, look: '' }
+    return { li: h('li', {}, button), button, lack, cost, tag, flag, effect, fill, look: '', told: '' }
   }
 
   // 고르는 중에 자리가 바뀌면 엉뚱한 것을 사게 됩니다. 마우스나 초점이 안에 있으면 순서를 그대로 둡니다.
   function arrange(items: ShopItem[]) {
     const affordable = (item: ShopItem) => item.price.every((p) => p.have >= p.need)
-    if (!list.matches(':hover, :focus-within')) return [...items.filter(affordable), ...items.filter((item) => !affordable(item))]
+    if (!list.matches(':hover, :focus-within')) {
+      const rank = (item: ShopItem) => item.wanted ? 0 : affordable(item) ? 1 : 2
+      return [...items].sort((a, b) => rank(a) - rank(b))
+    }
     const order = [...rows.keys()].sort((a, b) => place(a) - place(b))
     const rank = (item: ShopItem) => (order.includes(item.id) ? order.indexOf(item.id) : order.length)
     return [...items].sort((a, b) => rank(a) - rank(b))
@@ -86,7 +93,7 @@ export function createShop(on: { buy: (id: string) => void; travel?: () => void 
       if (name) say(travel.lastChild as Element, `${name}으로`)
       el.hidden = total === 0 && !name
     },
-    /** 살 수 있는 것을 앞에 크게, 모자란 것을 뒤에 작게 그립니다. */
+    /** 목표에 필요한 것을 맨 앞에, 살 수 있는 것을 그다음에 크게, 모자란 것을 뒤에 작게 그립니다. */
     set(given: ShopItem[]) {
       const items = arrange(given)
       total = items.length
@@ -112,6 +119,8 @@ export function createShop(on: { buy: (id: string) => void; travel?: () => void 
         r.li.classList.toggle('is-poor', poor)
         r.button.setAttribute('aria-disabled', String(poor))
         r.tag.hidden = !item.isNew
+        r.flag.hidden = !item.wanted
+        if (r.told !== item.effect) r.effect.replaceChildren(rich(r.told = item.effect))
         r.fill.style.width = `${Math.min(...item.price.map((p) => Math.min(1, p.have / p.need)), 1) * 100}%`
         const look = JSON.stringify(item.price.map((p) => [p.name, p.need]))
         if (look !== r.look) {
