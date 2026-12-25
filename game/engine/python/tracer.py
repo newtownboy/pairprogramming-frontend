@@ -12,6 +12,8 @@ EVENTS = 60_000
 SECONDS = 4
 CHARS = 600_000
 ROWS, COLS, ITEMS = 24, 24, 48
+# 한 단계에 보일 출력
+PRINTED, LINES = 400, 10
 FILE = "<my code>"
 UNKNOWN = object()
 
@@ -61,11 +63,36 @@ def shape(value, square):
     return {"as": "text", "text": text(value)}
 
 
+class Printed:
+    """print가 쓴 글을 다음 단계까지 모은다. 길면 앞부분만 둔다."""
+
+    def __init__(self):
+        self.kept, self.cut = "", False
+
+    def write(self, made):
+        kept = self.kept + made[:PRINTED + 1]
+        short = "\n".join(kept[:PRINTED].split("\n")[:LINES])
+        # 마지막 줄바꿈은 줄 수에 넣지 않는다.
+        self.cut = self.cut or len(short.rstrip("\n")) < len(kept.rstrip("\n"))
+        self.kept = short if self.cut else kept
+
+    def flush(self):
+        pass
+
+    def take(self):
+        made = {"out": self.kept, **({"outCut": True} if self.cut else {})} if self.kept else {}
+        self.kept, self.cut = "", False
+        return made
+
+    def print(self, *values, sep=" ", end="\n", file=None, flush=False):
+        print(*values, sep=sep, end=end, file=self)
+
+
 class Look:
     """한 줄이 실제로 읽거나 쓰는 칸을, 플레이어 코드를 다시 부르지 않고 찾는다. 모르는 식을 만나면 그 뒤는 짚지 않는다."""
 
     def __init__(self, env):
-        self.env, self.spots = env, []
+        self.env, self.spots, self.missed = env, [], None
 
     def value(self, node):
         if isinstance(node, ast.Constant):
@@ -141,6 +168,10 @@ class Look:
             if type(value) in (str, deque, *LISTS) and type(key) in (int, bool) and -len(value) <= key < len(value):
                 path.append(key % len(value))
                 value = value[key]
+            elif type(value) in (str, deque, *LISTS) and type(key) is int:
+                self.missed = self.missed or {"name": node.id, "path": path[:], "at": key if abs(key) < 10**9 else text(key), "size": len(value)}
+                value = UNKNOWN
+                break
             elif type(value) in TABLES and _plain(key):
                 path.append(text(key))
                 value = dict.get(value, key, UNKNOWN)
@@ -160,6 +191,10 @@ class Look:
             good = self.value(node.test)
             if type(good) in PLAIN:
                 self.visit(node.body if good else node.orelse)
+        elif isinstance(node, ast.Assign):
+            # 파이썬은 오른쪽을 먼저 읽는다.
+            for each in (node.value, *node.targets):
+                self.visit(each)
         else:
             for each in ast.iter_child_nodes(node):
                 self.visit(each)
@@ -209,16 +244,17 @@ class Code:
         if any(isinstance(each, ast.comprehension) for head in heads for each in ast.walk(head)):
             self.packed.add(node.lineno)
 
-    def spots(self, line, env):
+    def look(self, line, env):
+        """줄이 가리키는 칸들과, 목록 밖을 가리킨 자리"""
         look = Look(env)
         for head in self.heads.get(line, ()):
             look.visit(head)
-        return [spot for i, spot in enumerate(look.spots) if spot not in look.spots[:i]]
+        return [spot for i, spot in enumerate(look.spots) if spot not in look.spots[:i]], look.missed
 
 
 class Tracer:
-    def __init__(self, code, emit):
-        self.code, self.emit = code, emit
+    def __init__(self, code, printed, emit):
+        self.code, self.printed, self.emit = code, printed, emit
         self.now = {}
         self.pool, self.known = 0, {}
         self.last = None
@@ -256,15 +292,17 @@ class Tracer:
             values.append([name, self.known[made]])
         now = (id(frame), line, tuple(map(tuple, values)))
         # 여러 줄에 걸친 한 문장은 줄을 오가도 한 단계로 본다.
-        if now == self.last and not more:
+        if now == self.last and not more and not self.printed.kept:
             return
         self.last = now
+        more = {**(more or {}), **self.printed.take()}
+        self.chars += len(more.get("out", ""))
         self.steps += 1
         full = "steps" if self.steps >= STEPS else "size" if self.chars > CHARS else None
         # 답안의 except가 Stop을 삼키면 끝났다는 말이 오지 않으므로, 마지막 단계에 까닭을 함께 적는다.
         if full:
-            more = {**(more or {}), "full": full}
-        self.emit(json.dumps({"line": line, "in": frame.f_code.co_name, "deep": self.depth(frame), "fresh": fresh, "values": values, "spots": spots, **(more or {})}, ensure_ascii=False))
+            more["full"] = full
+        self.emit(json.dumps({"line": line, "in": frame.f_code.co_name, "deep": self.depth(frame), "fresh": fresh, "values": values, "spots": spots, **more}, ensure_ascii=False))
         if full:
             self.halt(full)
 
@@ -287,13 +325,16 @@ class Tracer:
             if before and before[0] == line and line in self.code.packed:
                 return self
             if before:
-                self.step(frame, *before)
-            self.now[id(frame)] = (line, self.code.spots(line, self.env(frame)))
+                self.step(frame, *before[:2], before[3])
+            self.now[id(frame)] = (line, *self.code.look(line, self.env(frame)), None)
         elif event == "return" and before:
             self.now.pop(id(frame), None)
-            self.step(frame, *before, {"kind": "return", "gives": text(arg)} if self.failed is not frame else None)
+            self.step(frame, *before[:2], before[3] if self.failed is frame else {"kind": "return", "gives": text(arg)})
         elif event == "exception":
             self.failed = frame
+            # 다른 함수에서 올라온 오류나 pop처럼 번호와 상관없는 오류는 뺀다.
+            if before and before[2] and arg[0] is IndexError and not arg[2].tb_next and str(arg[1]).endswith("index out of range") and "pop" not in str(arg[1]):
+                self.now[id(frame)] = (*before[:3], {"miss": before[2]})
         return self
 
 
@@ -309,8 +350,9 @@ def trace(source, function, args, emit):
         code = compile(source, FILE, "exec")
     except SyntaxError as error:
         return end("error", line=error.lineno, message=explain.syntax(error))
-    tracer = Tracer(Code(tree), emit)
-    space = {"__name__": "solution", "print": lambda *a, **k: None}
+    printed = Printed()
+    tracer = Tracer(Code(tree), printed, emit)
+    space = {"__name__": "solution", "print": printed.print}
     try:
         exec(code, space)
         solve = space.get(function)
