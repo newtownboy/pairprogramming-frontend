@@ -1,6 +1,7 @@
+import type { Habits, Reading } from '../engine/habits.ts'
 import { answer, finishMock, passTime, review, type Mock } from '../engine/mock.ts'
 import { judged, look, openProblem, PROBLEMS, type Skill } from '../engine/skill.ts'
-import { KIND_NAMES, MOCK_TEXTS } from './content/index.ts'
+import { KIND_NAMES, MISTAKES, MOCK_TEXTS } from './content/index.ts'
 import { Editor } from './editor.ts'
 import { Judge } from './judge.ts'
 import type { Paper } from './papers.ts'
@@ -16,6 +17,7 @@ export class MockExam {
   el: HTMLElement
   private mock: Mock
   private skill: Skill
+  private habits: Habits
   private papers: Paper[]
   private asks: { keep(): void; close(): void }
   private pages = new Map<number, Page>()
@@ -37,9 +39,10 @@ export class MockExam {
     h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { this.sure.hidden = true; this.end.focus() } }, '계속 풀기'))
   private body: HTMLElement
 
-  constructor(mock: Mock, skill: Skill, papers: Paper[], asks: { keep(): void; close(): void }) {
+  constructor(mock: Mock, skill: Skill, habits: Habits, papers: Paper[], asks: { keep(): void; close(): void }) {
     this.mock = mock
     this.skill = skill
+    this.habits = habits
     this.papers = papers
     this.asks = asks
     this.body = h('div', { class: 'exam-body' }, this.side, h('div', { class: 'exam-code' }, this.host, createKeys((key) => this.page().editor.type(key)), h('div', { class: 'pier-foot' }, this.text, this.send, this.check)))
@@ -48,8 +51,8 @@ export class MockExam {
       this.sure, this.body)
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.close() })
     this.judge.onNews = (text) => this.say(this.sending ? '제출한 답을 받는 중이에요.' : text)
-    this.judge.onResult = ({ verdict, line, message }) => {
-      if (this.sending) this.took(verdict === 'pass')
+    this.judge.onResult = ({ verdict, line, message, reading }) => {
+      if (this.sending) this.took(verdict === 'pass', reading)
       else {
         this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
         this.page().editor.showProblem(verdict === 'pass' ? null : { line, message })
@@ -144,14 +147,14 @@ export class MockExam {
     const { editor } = this.page()
     this.sending = !only
     editor.showProblem(null)
-    this.judge.run(editor.value, this.papers[this.mock.at].problem, only)
+    this.judge.run(editor.value, this.papers[this.mock.at], only)
     this.draw()
   }
 
-  private took(right: boolean) {
+  private took(right: boolean, reading: Reading) {
     // 처음 제출하는 글이면 아직 적히지 않았을 수 있다.
     this.mock.drafts[this.id] = this.page().editor.value
-    answer(this.mock, this.id, right)
+    answer(this.mock, this.id, right, reading)
     judged(this.skill, this.id, right, Date.now())
     this.asks.keep()
     this.say(MOCK_TEXTS.sent)
@@ -165,18 +168,19 @@ export class MockExam {
 
   private finish() {
     this.leave()
-    finishMock(this.mock, this.skill, Date.now())
+    finishMock(this.mock, this.skill, this.habits, Date.now())
     this.asks.keep()
     this.showResult()
   }
 
   private showResult() {
-    const { ids, sent } = this.mock, kinds = review(this.mock)
+    const { ids, sent, found } = this.mock, kinds = review(this.mock)
     this.sure.hidden = this.end.hidden = this.clock.hidden = true
     const rows = ids.map((id, i) => {
       const spent = this.skill[id]?.spent
       return h('div', {}, h('dt', {}, `${i + 1}. ${this.papers[i].problem.title}`),
-        h('dd', { class: sent[id] ? 'is-right' : '' }, `${sent[id] === undefined ? '내지 않았어요' : sent[id] ? '맞았어요' : '틀렸어요'} · ${KIND_NAMES[PROBLEMS[id][0]]}${spent == null ? '' : ` · ${Math.max(1, Math.round(spent / 60000))}분`}`))
+        h('dd', { class: sent[id] ? 'is-right' : '' }, `${sent[id] === undefined ? '내지 않았어요' : sent[id] ? '맞았어요' : '틀렸어요'} · ${KIND_NAMES[PROBLEMS[id][0]]}${spent == null ? '' : ` · ${Math.max(1, Math.round(spent / 60000))}분`}`,
+          ...sent[id] ? [] : (found[id]?.labels ?? []).map(({ label }) => h('p', {}, rich(`${MISTAKES[label].title}: ${MISTAKES[label].why}`)))))
     })
     this.body.replaceChildren(h('article', { class: 'exam-text mock-result', tabindex: -1 },
       h('p', {}, MOCK_TEXTS.done(ids.filter((id) => sent[id]).length)),

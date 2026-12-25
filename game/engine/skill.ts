@@ -98,6 +98,11 @@ export function judged(skill: Skill, id: string, right: boolean, now: number) {
   if (right) attempt.solved ??= now
 }
 
+/** 잰 것을 지운다. 푼 문제가 새 문제로 다시 재어지지 않게, 열어 본 것과 푼 것은 남긴다. */
+export function forgetSkill(skill: Skill) {
+  for (const attempt of Object.values(skill)) Object.assign(attempt, { spent: null, first: null, sent: null })
+}
+
 const time = (value: unknown, now: number) => (Number.isFinite(value) && (value as number) >= 0 ? Math.min(value as number, now) : null)
 
 /**

@@ -1,9 +1,10 @@
-import type { Problem } from './papers.ts'
+import { NO_READING, type Reading } from '../engine/habits.ts'
+import type { Paper, Problem } from './papers.ts'
 import { TraceRun } from './trace.ts'
 
-export type Verdict = { verdict: 'pass' | 'wrong' | 'slow' | 'error' | 'limit'; line: number | null; message: string }
+export type Verdict = { verdict: 'pass' | 'wrong' | 'slow' | 'error' | 'limit'; line: number | null; message: string; /** 코드에서 뽑은 실수 이름표와 버릇 */ reading: Reading }
 
-const LIMIT: Verdict = { verdict: 'limit', line: null, message: '시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.' }
+const LIMIT: Omit<Verdict, 'reading'> = { verdict: 'limit', line: null, message: '시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.' }
 
 /** 채점용 파이썬. 문제 창을 연 동안에만 켜서 섬을 멈추지 않고 메모리도 아낀다. */
 export class Judge {
@@ -24,7 +25,9 @@ export class Judge {
   private worker: Worker | null = null
   private ready = false
   private opened = false
-  private job: { code: string; id: string; function: string; examples: Problem['examples']; only: boolean } | null = null
+  private job: { code: string; id: string; function: string; examples: Problem['examples']; statement: string; only: boolean } | null = null
+  /** 시간이 넘었을 때 쓸 이름표 */
+  private slow = NO_READING
   private timer = 0
   /** 잇따라 켜지 못한 횟수 */
   private fails = 0
@@ -44,10 +47,11 @@ export class Judge {
   }
 
   /** only면 예시만 돌려 본다. */
-  run(code: string, { id, function: name, examples }: Problem, only = false) {
+  run(code: string, { problem: { id, function: name, examples }, statement }: Paper, only = false) {
     if (this.job) return
-    this.job = { code, id, function: name, examples, only }
+    this.job = { code, id, function: name, examples, statement, only }
     this.fails = 0
+    this.slow = NO_READING
     this.onNews('확인할 준비를 하는 중이에요.')
     if (!this.worker) this.spawn()
     else if (this.ready) this.worker.postMessage(this.job)
@@ -60,6 +64,7 @@ export class Judge {
       if (worker !== this.worker) return
       if (data.type === 'ready') { this.ready = true; if (this.job) worker.postMessage(this.job); this.tracing.ready() }
       if (data.type === 'step' || data.type === 'end') this.tracing.hear(data)
+      if (data.type === 'reading') this.slow = data.reading
       if (data.type === 'case') {
         this.limit(data.limitMs + 2000)
         if (data.total) this.onNews(`확인하는 중이에요. ${data.index}/${data.total}`)
@@ -88,14 +93,14 @@ export class Judge {
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
       this.spawn()
-      this.finish(LIMIT)
+      this.finish({ ...LIMIT, reading: this.slow })
     }, ms)
   }
 
-  private finish({ verdict, line, message }: Verdict) {
+  private finish({ verdict, line, message, reading }: Verdict) {
     clearTimeout(this.timer)
     this.job = null
-    this.onResult({ verdict, line, message })
+    this.onResult({ verdict, line, message, reading })
   }
 
   private stop() {

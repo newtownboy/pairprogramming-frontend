@@ -1,5 +1,7 @@
 import problem from '../problems/coupon-use/problem.json'
 import statement from '../problems/coupon-use/statement.md?raw'
+import type { Reading, Verdict as Judged } from '../engine/habits.ts'
+import { HELP_TEXTS } from './content/help.ts'
 import { button, el } from './dom.ts'
 import { Editor } from './editor.ts'
 import { Judge, type Verdict } from './judge.ts'
@@ -14,13 +16,16 @@ import { watch } from './watch.ts'
 /** 첫 섬의 급한 주문. 갈림길 섬의 편지는 papers.ts에서 읽어 넘긴다. */
 const COUPON: Paper = { problem, statement, label: '급한 주문' }
 
+/** 하나씩 여는 도움말. start: 처음부터 열어 둘 단계, onOpen: 연 단계 */
+export type Aid = { steps: string[]; start: number; onOpen: (step: number) => void }
+
 /** 급한 주문 편지를 푸는 창 */
 export class Letter {
   onPass = () => {}
   /** 제출할 때마다 */
   onTry = () => {}
   /** 채점이 끝났을 때만. 채점기를 못 켠 것은 알리지 않는다. */
-  onJudged: (right: boolean) => void = () => {}
+  onJudged: (verdict: Judged, reading: Reading) => Aid | null = () => null
   /** 창이 보이는 동안 몇 초마다. ms: 앞서 알린 뒤 지난 시간, idle: 마지막으로 누르거나 움직인 뒤 지난 시간 */
   onLook: (ms: number, idle: number) => void = () => {}
   onDraft: (code: string) => void = () => {}
@@ -29,6 +34,9 @@ export class Letter {
   private text = el('p', 'exam-say')
   private button = button('btn btn-primary', '제출', () => this.submit())
   private peek = button('btn btn-quiet', '한 단계씩 보기', () => this.openTrace())
+  private help = button('btn btn-quiet', HELP_TEXTS.open, () => this.openHelp())
+  private helps = el('div', 'exam-help')
+  private aid: Aid | null = null
   private trace = createTrace({ close: () => this.traceClosed(), example: (i) => this.look(i) })
   /** 창을 연 때의 코드. 예시를 바꿔도 같은 코드를 본다. */
   private traced = ''
@@ -44,9 +52,11 @@ export class Letter {
     const { problem, label } = paper
     const editor = el('div', 'editor')
     this.text.setAttribute('role', 'status')
+    this.helps.setAttribute('role', 'status')
+    this.setAid(null)
     this.el = el('section', 'exam',
       el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
-      el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, el('div', 'exam-foot', this.button, this.peek))))
+      el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, this.helps, el('div', 'exam-foot', this.button, this.peek, this.help))))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })
     this.el.setAttribute('aria-label', label)
@@ -85,6 +95,25 @@ export class Letter {
     this.onPass()
   }
 
+  private setAid(aid: Aid | null) {
+    this.aid = aid
+    this.helps.replaceChildren()
+    this.help.textContent = HELP_TEXTS.open
+    this.help.hidden = !aid
+  }
+
+  /** 처음 누르면 전에 통한 단계까지, 그 뒤로는 하나씩 연다. */
+  private openHelp() {
+    const { steps, start, onOpen } = this.aid!, shown = this.helps.childElementCount
+    const until = Math.min(shown ? shown + 1 : start, steps.length)
+    this.helps.append(...steps.slice(shown, until).map((step) => { const text = el('p', ''); text.append(rich(step)); return text }))
+    this.helps.scrollTop = this.helps.scrollHeight
+    this.help.textContent = HELP_TEXTS.more
+    this.help.hidden = until === steps.length
+    if (this.help.hidden) this.editor.focus()
+    onOpen(until)
+  }
+
   private openTrace() {
     this.traced = this.editor.value
     document.body.append(this.trace.el)
@@ -119,12 +148,12 @@ export class Letter {
     this.onTry()
     this.button.disabled = this.peek.disabled = true
     this.editor.showProblem(null)
-    this.judge.run(this.editor.value, this.paper.problem)
+    this.judge.run(this.editor.value, this.paper)
   }
 
-  private finish({ verdict, line, message }: Verdict) {
+  private finish({ verdict, line, message, reading }: Verdict) {
     this.button.disabled = this.peek.disabled = false
-    this.onJudged(verdict === 'pass')
+    this.setAid(this.onJudged(verdict === 'limit' ? 'slow' : verdict, reading))
     this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
     if (verdict !== 'pass') return

@@ -9,13 +9,15 @@ import type { FarmSaved } from '../engine/world.ts'
 import { LARGEST, pack, unpack } from './backup.ts'
 import { again } from './again.ts'
 import { Coach } from './coach.ts'
-import { DAILY_TEXTS, GOAL_TEXTS, GUIDE, hintSteps, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_FIRSTS, TOWN_GOAL_TEXTS, TOWN_GUIDE, TOWN_SITUATIONS, TOWN_SYNTAX, type Entry, type Hint, type ToriMoment } from './content/index.ts'
+import { DAILY_TEXTS, GOAL_TEXTS, GUIDE, helpSteps, hintSteps, LETTERS, SHELF, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_FIRSTS, TOWN_GOAL_TEXTS, TOWN_GUIDE, TOWN_SITUATIONS, TOWN_SYNTAX, WHY_TEXTS, type Entry, type Hint, type ToriMoment } from './content/index.ts'
 import { Editor } from './editor.ts'
 import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
 import { isolate } from './isolate.ts'
-import { openMock, startMock } from '../engine/mock.ts'
-import { judged, look, mockExam, openProblem, openSkill } from '../engine/skill.ts'
+import { articles, forgetHabits, helped, openHabits, submitted, type Reading, type Verdict } from '../engine/habits.ts'
+import { advise, nextLetters } from '../engine/help.ts'
+import { openMock, settled, startMock } from '../engine/mock.ts'
+import { forgetSkill, judged, look, mockExam, openProblem, openSkill } from '../engine/skill.ts'
 import { wanted } from '../engine/wanted.ts'
 import { Letter } from './letter.ts'
 import { MockExam } from './mock.ts'
@@ -42,6 +44,7 @@ const returning = Boolean(lost || Object.keys(store.islands).length > 1 || (stor
 if (!returning) Object.assign(store, { now: 'farm', islands: { farm: emptyIsland() } })
 const mail = store.mail = openMail(store.mail, Date.now())
 const skill = store.skill = openSkill(store.skill, store.mail, Date.now())
+const habits = store.habits = openHabits(store.habits, Date.now())
 store.mock = openMock(store.mock)
 const daily = store.daily = openDaily(store.daily, Date.now())
 /** 지금 있는 섬의 저장과 규칙 */
@@ -64,7 +67,7 @@ const envelope = createLetter({ accept: () => kind.id === 'farm' ? openLetter() 
 const bubble = createBubble()
 const river = createRiver()
 const welcome = createWelcome({ motion: () => { store.settings.motion = 'full'; settings.set(store.settings); keep() }, start: enter, fresh: startOver, back: enter })
-const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, skill: () => openSkillView(), backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
+const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, skill: () => openSkillView(), forget() { forgetSkill(skill); forgetHabits(habits); if (store.mock?.over) delete store.mock; keep() }, backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
 const skillView = createSkill({ mock: (what) => void openMockExam(what) })
 const toasts = createToasts()
 const layout = createLayout({
@@ -367,7 +370,18 @@ function openLetter() {
 function measure(paper: Letter, id: string) {
   openProblem(skill, id, Date.now())
   paper.onLook = (ms, idle) => look(skill, id, ms, idle)
-  paper.onJudged = (right) => { judged(skill, id, right, Date.now()); keep() }
+  paper.onJudged = (verdict, reading) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, Date.now()); keep(); return aidFor(id, verdict, reading) }
+}
+/** 연습 편지에서 막혔을 때 하나씩 여는 도움말 */
+function aidFor(id: string, verdict: Verdict, reading: Reading) {
+  const advice = advise(habits, id, verdict, reading)
+  if (!advice) return null
+  const { guide, syntax } = words(), shelf = [...guide, ...syntax]
+  const names = articles(id, advice.label ? [advice.label] : [], SHELF, (name) => shelf.some((each) => each.name === name))
+  return {
+    steps: helpSteps(advice, (past) => LETTERS[past]?.title ?? null, names.map((name) => shelf.find((each) => each.name === name)!)), start: advice.start,
+    onOpen(step: number) { if (advice.label) { helped(habits, id, advice.label, step as 1 | 2 | 3); keep() } }
+  }
 }
 letter.onDraft = (code) => { store.letter = code }
 letter.onPass = () => engine.tell({ type: 'order-done' })
@@ -385,10 +399,11 @@ let reading = false
 /** 온 편지는 여럿이어도 한 통만 보인다. */
 function drawMail() {
   const all = waiting(mail, Date.now())
-  post = [...all].sort((a, b) => putOffs.indexOf(a.id) - putOffs.indexOf(b.id))[0] ?? null
+  const next = nextLetters(all, settled(skill, store.mock), putOffs, Date.now())[0]
+  post = next?.post ?? null
   envelope.set(post && {
     label: post.kind === 'order' ? '급한 주문' : '유리병 편지', note: all.length > 1 ? `온 편지 ${all.length}통` : undefined,
-    from: post.from, title: post.title, body: post.body, state: 'reading', reward: [coin(THANKS[post.kind])]
+    from: post.from, title: post.title, body: next.why ? `${WHY_TEXTS[next.why]}\n\n${post.body}` : post.body, state: 'reading', reward: [coin(THANKS[post.kind])]
   })
 }
 
@@ -435,7 +450,7 @@ function checkMail() {
 
 function openSkillView() {
   const { mock } = store
-  skillView.open(skill, { fresh: mockExam(skill, 0) !== null, left: mock && !mock.over ? Math.ceil(mock.left / 60000) : null, seen: Boolean(mock?.over) })
+  skillView.open(settled(skill, mock), habits, { fresh: mockExam(skill, 0) !== null, left: mock && !mock.over ? Math.ceil(mock.left / 60000) : null, seen: Boolean(mock?.over) })
 }
 
 async function openMockExam(what: 'start' | 'go' | 'result') {
@@ -446,7 +461,7 @@ async function openMockExam(what: 'start' | 'go' | 'result') {
   try {
     const papers = await Promise.all(mock.ids.map((id) => loadPaper(id, 'mock')))
     store.mock = mock
-    const exam = new MockExam(mock, skill, papers, { keep, close: () => { reading = false; editor.focus() } })
+    const exam = new MockExam(mock, skill, habits, papers, { keep, close: () => { reading = false; editor.focus() } })
     document.body.append(exam.el)
     exam.open()
   } catch {
