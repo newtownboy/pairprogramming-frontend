@@ -7,12 +7,21 @@ import { judged, look, openProblem } from '../../engine/skill.ts'
 import { Letter } from '../letter.ts'
 import { openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from '../mail.ts'
 import { loadPaper } from '../papers.ts'
+import type { Status } from '../messages.ts'
 import { store, mail, skill, habits, game, words, engine } from './game.ts'
 import { envelope, toasts } from './screen.ts'
 import { keep } from './keep.ts'
 import { coin } from './money.ts'
 
 export const letter = new Letter(store.letter)
+
+/** 첫 섬의 급한 주문. 배가 와 있을 때만 보인다. */
+export function drawOrder(farm: Status['farm']) {
+  envelope.set(farm?.order !== 'here' ? null : {
+    from: '급한 주문 배의 선장', title: '쿠폰 정산이 급해요', state: 'reading', reward: [coin(farm.orderReward)],
+    body: '손님이 몰려서 할인한 금액을 셀 수가 없어요. 함수 하나만 짜 주면 사례하고, 섬에 걸 깃발도 줄게요.\n\n안 해도 손해는 없어요. 섬은 그동안에도 계속 일해요.'
+  })
+}
 
 function openLetter() {
   envelope.close()

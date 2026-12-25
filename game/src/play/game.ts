@@ -26,7 +26,9 @@ export const habits = store.habits = openHabits(store.habits, Date.now())
 store.mock = openMock(store.mock)
 export const daily = store.daily = openDaily(store.daily, Date.now())
 
-/** 지금 있는 섬의 저장과 규칙 */
+/** 친구마다 이번에 해류를 탄 기록. 부두에 닿는 순간 규칙은 다음 물길로 넘어가므로, 마지막 모습은 여기 남은 것으로 보인다. */
+type Ride = { sea: number[][] | null; path: number[]; got: number; ended: number | null }
+
 /** 지금 섬에서만 쓰는 것. 다른 섬으로 건너가면 모두 처음으로 돌린다. */
 export const freshIsland = () => ({
   status: null as Status | null,
@@ -80,8 +82,6 @@ export const words = () => game.kind.id === 'town'
 
 export const engine = new Engine(() => new Worker(new URL('../engine.worker.ts', import.meta.url), { type: 'module' }))
 
-/** 친구마다 이번에 해류를 탄 기록. 부두에 닿는 순간 규칙은 다음 물길로 넘어가므로, 마지막 모습은 여기 남은 것으로 보인다. */
-type Ride = { sea: number[][] | null; path: number[]; got: number; ended: number | null }
 
 /** 배로 갈 수 있는 섬. 등대를 켠 뒤에 길이 열린다. */
 export function nextIsland() {

@@ -18,7 +18,8 @@ import { checkMail } from './letters.ts'
 import { openSkillView } from './exam.ts'
 import { arrive, landed } from './travel.ts'
 import { tellBack, showBack } from './welcome.ts'
-import { draw, ICONS } from './draw.ts'
+import { ICONS } from './shop.ts'
+import { draw } from './draw.ts'
 
 export function hear(message: FromWorker) {
   if (message.type === 'beat') {

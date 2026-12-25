@@ -6,7 +6,7 @@ import { createBubble, createRiver, createCodePanel, createGoal, createGuide, cr
 import { createIslandView } from '../view/index.ts'
 import { lost, store, engine } from './game.ts'
 
-/** 화면의 단추가 부르는 일. 화면을 만드는 쪽이 하는 일을 몰라도 되게, 아래에서 한꺼번에 채운다. */
+/** 화면의 단추가 부르는 일. 화면을 만드는 쪽이 하는 일을 몰라도 되게, main.ts가 한꺼번에 채운다. */
 export const act = {} as {
   apply(): void; stop(): void; revert(): void; show(robot: number): void
   hint(): void; tip(): void; travel(): void; pier(): void
