@@ -29,7 +29,14 @@ export class Letter {
   private text = el('p', 'exam-say')
   private button = button('btn btn-primary', '제출', () => this.submit())
   private peek = button('btn btn-quiet', '한 단계씩 보기', () => this.openTrace())
-  private tracing = new TraceRun()
+  private tracing = new TraceRun({
+    post: (job) => {
+      if (!this.worker) { this.fails = 0; this.spawn() }
+      if (this.ready) this.worker!.postMessage(job)
+      return this.ready
+    },
+    restart: () => this.spawn()
+  })
   private trace = createTrace({ close: () => this.traceClosed(), example: (i) => this.look(i) })
   /** 창을 연 때의 코드. 예시를 바꿔도 같은 코드를 본다. */
   private traced = ''
@@ -71,11 +78,11 @@ export class Letter {
   }
 
   private leave() {
+    this.tracing.close()
     this.close()
     this.watch?.look()
     this.watch?.stop()
     this.watch = null
-    this.tracing.close()
     this.trace.el.remove()
     this.done()
     this.el.remove()
@@ -97,9 +104,9 @@ export class Letter {
 
   private look(example: number) {
     const { problem } = this.paper, value = { title: problem.title, code: this.traced, examples: exampleTexts(problem), example }
-    this.trace.set({ ...value, steps: null })
+    this.tracing.onStart = () => this.trace.set({ ...value, steps: null })
     this.tracing.onDone = (made) => this.trace.set({ ...value, ...made })
-    this.tracing.run(this.traced, problem, example)
+    this.trace.set({ ...value, steps: null, waking: this.tracing.run(this.traced, problem, example) })
   }
 
   private traceClosed() {
@@ -118,7 +125,8 @@ export class Letter {
     const worker = (this.worker = new Worker(new URL('./judge.worker.ts', import.meta.url), { type: 'module' }))
     worker.onmessage = ({ data }) => {
       if (worker !== this.worker) return
-      if (data.type === 'ready') { this.ready = true; if (this.waiting !== null) this.send() }
+      if (data.type === 'ready') { this.ready = true; if (this.waiting !== null) this.send(); this.tracing.ready() }
+      if (data.type === 'step' || data.type === 'end') this.tracing.hear(data)
       if (data.type === 'case') {
         this.limit(data.limitMs + 2000)
         if (data.total) this.say(`확인하는 중이에요. ${data.index}/${data.total}`)
@@ -137,6 +145,7 @@ export class Letter {
       setTimeout(() => { if (!this.worker && this.el.isConnected) this.spawn() }, this.fails * 800)
       return
     }
+    this.tracing.fail()
     this.done()
     this.say('채점하는 파이썬을 켜지 못했어요. 연결을 보고 다시 제출해 주세요.', 'bad')
   }
@@ -147,7 +156,7 @@ export class Letter {
     this.watch?.look()
     this.onTry()
     this.fails = 0
-    this.button.disabled = true
+    this.button.disabled = this.peek.disabled = true
     this.editor.showProblem(null)
     this.say('확인할 준비를 하는 중이에요.')
     if (!this.worker) this.spawn()
@@ -184,13 +193,14 @@ export class Letter {
   private done() {
     clearTimeout(this.timer)
     this.waiting = null
-    this.button.disabled = false
+    this.button.disabled = this.peek.disabled = false
   }
 
   private close() {
     this.worker?.terminate()
     this.worker = null
     this.ready = false
+    this.tracing.gone()
     clearTimeout(this.timer)
   }
 }

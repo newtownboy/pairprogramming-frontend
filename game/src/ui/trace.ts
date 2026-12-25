@@ -18,6 +18,11 @@ export type Step = {
   values: { name: string; shape: Shape }[]
   /** 이 줄이 읽거나 쓴 자리. [이름, 번호나 키, 둘째 번호] */
   spots: [string, ...(number | string)[]][]
+  /** 이 줄이 찾았지만 없던 번호. path는 그 앞까지 짚은 자리 */
+  miss?: { name: string; path: (number | string)[]; at: number | string; size: number }
+  /** 이 단계에서 print가 쓴 글. outCut은 길어서 앞부분만 남겼는지 */
+  out?: string
+  outCut?: boolean
   kind?: 'call' | 'return'
   gives?: string
 }
@@ -30,29 +35,34 @@ export type TraceValue = {
   example: number
   /** null이면 준비하는 중 */
   steps: Step[] | null
+  /** 아직 파이썬을 켜는 중인지 */
+  waking?: boolean
   end?: { tone: 'good' | 'bad' | 'cut'; say: string; line: number | null }
 }
 
 const SPEEDS = [{ name: '느리게', ms: 1300 }, { name: '보통', ms: 650 }, { name: '빠르게', ms: 220 }]
+/** 지난 출력은 이만큼만 거슬러 볼 수 있다. */
+const MOST_OUT = 4000
 const KINDS = { row: '목록', queue: '대기열', set: '집합', table: '표', grid: '칸' }
 /** 비어 있거나 아직 안 정해진 값은 흐리게 두어, 채워지는 모습이 보이게 한다. */
 const FAINT = new Set(['0', 'False', 'None', '.', "'.'", "''", '-1', ' ', 'inf'])
 const TINY: Record<string, string> = { True: 'T', False: 'F', None: '–', inf: '∞' }
 
 /** near는 at이 조금 전 단계의 것인지 */
-type Marks = { was?: Shape; at: Set<string>; near: boolean }
+type Marks = { was?: Shape; at: Set<string>; near: boolean; miss?: Step['miss'] }
 
 /** 답안이 도는 모습을 한 단계씩 보여 주는 창. 플레이어가 쓴 코드와 그 값만 보여 준다. */
 export function createTrace(acts: { close: () => void; example: (index: number) => void }) {
   const title = h('h2'), code = h('ol', { class: 'trace-code', tabindex: 0, 'aria-label': '내 코드' }), values = h('div', { class: 'trace-values', tabindex: 0, role: 'region', 'aria-label': '변수' })
   const examples = h('div', { class: 'trace-examples', role: 'group', 'aria-label': '예시 고르기' })
   const news = h('p', { class: 'trace-news', role: 'status' }), ending = h('p', { class: 'trace-end', hidden: true }), where = h('span', { class: 'trace-where' })
+  const printed = h('pre', { class: 'trace-out', tabindex: 0, 'aria-label': 'print 출력', hidden: true })
   const back = control('한 단계 뒤로', '‹', () => move(-1)), next = control('한 단계 앞으로', '›', () => move(1)), play = h('button', { type: 'button', class: 'btn btn-primary trace-play', onclick: () => run(!timer) })
   const speed = h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { pace = (pace + 1) % SPEEDS.length; paint(); if (timer) run(true) } })
   const bar = h('input', { type: 'range', min: 0, max: 0, value: 0, 'aria-label': '단계', oninput: () => { run(false); go(bar.valueAsNumber) } })
   const el = h('section', { class: 'trace', role: 'dialog', tabindex: -1, 'aria-modal': 'true', 'aria-label': '한 단계씩 보기', hidden: true, onkeydown: keys },
     h('div', { class: 'trace-top' }, title, examples, h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => close() }, icon('close', 16), '닫기')),
-    h('div', { class: 'trace-body' }, code, h('div', { class: 'trace-side' }, news, ending, values)),
+    h('div', { class: 'trace-body' }, code, h('div', { class: 'trace-side' }, news, ending, printed, values)),
     h('div', { class: 'trace-controls' }, back, play, next, bar, where, speed))
   let value: TraceValue | null = null, now = 0, pace = 1, timer = 0
 
@@ -106,7 +116,7 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
   }
 
   function draw() {
-    const { steps, end } = value!
+    const { steps, end, waking } = value!
     const step = steps?.[now], final = !!steps && now >= last()
     bar.max = String(Math.max(0, last()))
     bar.value = String(now)
@@ -124,8 +134,9 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
     follow(code, code.children[(bad ?? step?.line ?? 1) - 1])
     ending.hidden = !final || !end
     if (final && end) { ending.className = `trace-end is-${end.tone}`; ending.replaceChildren(rich(`${end.line ? `${end.line}째 줄: ` : ''}${end.say}`)) }
+    drawOut(steps?.slice(0, now + 1) ?? [])
     if (!step) {
-      news.replaceChildren(steps ? '' : '내 코드를 한 줄씩 돌려 보고 있어요.')
+      news.replaceChildren(steps ? '' : waking ? '파이썬을 켜고 있어요. 편지를 열고 처음 한 번만 기다리면 돼요.' : '내 코드를 한 줄씩 돌려 보고 있어요.')
       return values.replaceChildren()
     }
     // 같은 함수의 바로 앞 단계와 견준다. 사이에 다른 함수를 다녀왔을 수 있다.
@@ -136,15 +147,26 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
     news.replaceChildren(rich(tell(step, changed.map(({ name, shape }) => shape.as === 'text' ? `\`${name}\`=\`${shape.text}\`` : `\`${name}\``))))
     const marks = ({ name, shape }: Step['values'][number]): Marks => {
       const from = touched(steps, now, name)
-      return { was: step.kind === 'call' ? shape : old.get(name), at: new Set(steps[from]?.spots.filter((spot) => spot[0] === name).map((spot) => spot.slice(1).join(','))), near: from !== now }
+      return { was: step.kind === 'call' ? shape : old.get(name), at: new Set(steps[from]?.spots.filter((spot) => spot[0] === name).map((spot) => spot.slice(1).join(','))), near: from !== now, miss: step.miss?.name === name ? step.miss : undefined }
     }
     const small = step.values.filter(({ shape }) => shape.as === 'text'), big = step.values.filter(({ shape }) => shape.as !== 'text')
     const top = values.scrollTop
     values.replaceChildren(
       h('div', { class: 'trace-small' }, ...small.map((each) => h('span', { class: changed.includes(each) ? 'is-new' : '' }, h('b', {}, each.name), (each.shape as { text: string }).text))),
       ...big.map((each) => figure(each.name, each.shape, marks(each))),
-      big.length ? h('p', { class: 'trace-key' }, h('i', { class: 'is-new' }), '방금 바뀐 칸', h('i', { class: 'is-at' }), '이 줄이 읽거나 쓴 칸', h('i', { class: 'is-near' }), '조금 전에 본 칸') : '')
+      big.length ? h('p', { class: 'trace-key' }, h('i', { class: 'is-new' }), '방금 바뀐 칸', h('i', { class: 'is-at' }), '이 줄이 읽거나 쓴 칸', h('i', { class: 'is-near' }), '조금 전에 본 칸', ...step.miss ? [h('i', { class: 'is-missing' }), '찾았지만 없는 칸'] : []) : '')
     values.scrollTop = top
+  }
+
+  /** 지금까지의 출력. 이 단계에서 나온 것만 밝게 둔다. */
+  function drawOut(past: Step[]) {
+    // 출력이 나오는 답이면 처음부터 자리를 두어, 넘기다 아래 그림이 밀리지 않게 한다.
+    printed.hidden = !value?.steps?.some((each) => each.out)
+    if (printed.hidden) return
+    const made = past.map(({ out = '', outCut }) => outCut ? `${out}… 길어서 줄였어요\n` : out), fresh = made.pop()
+    const before = made.join('').slice(-MOST_OUT)
+    printed.replaceChildren(before || fresh ? before : h('span', {}, 'print로 쓴 것이 여기에 나와요.'), fresh ? h('mark', {}, fresh) : '')
+    printed.scrollTop = printed.scrollHeight
   }
 
   return {
@@ -181,11 +203,12 @@ function touched(steps: Step[], now: number, name: string) {
 }
 
 /** 이 단계에서 일어난 일 한 줄 */
-function tell({ line, name, deep, kind, gives }: Step, changed: string[]) {
+function tell({ line, name, deep, kind, gives, miss, out }: Step, changed: string[]) {
   const depth = deep ? ` (${deep + 1}겹째)` : ''
   if (kind === 'call') return `\`${name}\` 함수를 시작해요${depth}.`
   if (kind === 'return') return `${line}째 줄: \`${name}\`${depth} 끝. 돌려준 값은 \`${gives}\`.`
-  return `${line}째 줄${depth}: ${changed.length ? `${changed.join(', ')} 바뀜` : '바뀐 값 없음'}`
+  if (miss) return `${line}째 줄${depth}: 없는 번호를 찾음`
+  return `${line}째 줄${depth}: ${changed.length ? `${changed.join(', ')} 바뀜` : out ? '`print`로 출력' : '바뀐 값 없음'}`
 }
 
 /** 보이는 만큼만 굴려서, 넘길 때마다 화면이 튀지 않게 한다. */
@@ -199,7 +222,7 @@ function follow(box: HTMLElement, row?: Element) {
 const cell = (text: string, fresh: boolean, at: boolean, tag: 'td' | 'li' = 'td') =>
   h(tag, { class: `${FAINT.has(text) ? 'is-faint' : ''}${fresh ? ' is-new' : ''}${at ? ' is-at' : ''}`, title: text in TINY ? text : null }, TINY[text] ?? text)
 
-function figure(name: string, shape: Shape, { was, at, near }: Marks) {
+function figure(name: string, shape: Shape, { was, at, near, miss }: Marks) {
   if (shape.as === 'text') throw new Error('글자는 그림이 아니다')
   const shown = shape.as === 'grid' ? `${shape.size[0]}줄` : `${shape.size}개`
   return h('figure', { class: `trace-${shape.as}${near ? ' is-past' : ''}` }, h('figcaption', {}, h('b', {}, name), `${KINDS[shape.as]} ${shown}`), h('div', { class: 'trace-scroll' }, body()), cut())
@@ -208,12 +231,20 @@ function figure(name: string, shape: Shape, { was, at, near }: Marks) {
     const more = shape.as === 'grid' ? shape.size[0] > shape.rows.length || shape.size[1] > Math.max(...shape.rows.map((row) => row.length)) : (shape as { size: number }).size > (shape as { items: unknown[] }).items.length
     return more ? h('small', {}, '커서 앞부분만 보여요.') : ''
   }
+  /** 목록 밖을 가리킨 번호의 빈칸. 0보다 작으면 앞에, 크면 끝에 붙인다. 바로 옆이 아니면 사이가 비었다고 알린다. */
+  function around(cells: HTMLElement[], tag: 'td' | 'li', shown: number, on = true) {
+    if (!on || !miss) return cells
+    const { at, size } = miss, blank = h(tag, { class: 'is-missing', title: `${at}번은 없어요` }, at)
+    const gap = (far: boolean) => far ? [h(tag, { class: 'is-gap' }, '…')] : []
+    return Number(at) < 0 ? [blank, ...gap(at !== -size - 1), ...cells] : [...cells, ...gap(at !== size || size > shown), blank]
+  }
   function body() {
     switch (shape.as) {
       case 'grid': {
         const old = was?.as === 'grid' ? was.rows : null, wide = Math.max(0, ...shape.rows.map((row) => row.length))
         return h('table', {}, h('tr', {}, h('th'), ...Array.from({ length: wide }, (_, x) => h('th', {}, x))),
-          ...shape.rows.map((row, y) => h('tr', { class: at.has(String(y)) ? 'is-at' : '' }, h('th', {}, y), ...row.map((text, x) => cell(text, old?.[y]?.[x] !== text, at.has(`${y},${x}`))))))
+          ...shape.rows.map((row, y) => h('tr', { class: at.has(String(y)) ? 'is-at' : '' }, h('th', {}, y), ...around(row.map((text, x) => cell(text, old?.[y]?.[x] !== text, at.has(`${y},${x}`))), 'td', row.length, miss?.path[0] === y))),
+          miss && !miss.path.length ? h('tr', {}, h('th'), ...around([], 'td', shape.rows.length)) : '')
       }
       case 'table': {
         const old = new Map(was?.as === 'table' ? was.items : [])
@@ -222,7 +253,7 @@ function figure(name: string, shape: Shape, { was, at, near }: Marks) {
       case 'queue': {
         const old = was?.as === 'queue' ? was.items : [], gone = fallen(old, shape.items)
         return h('div', { class: 'trace-line' }, h('span', { class: 'trace-way' }, '앞'), gone ? h('del', { title: '방금 꺼냄' }, gone) : '',
-          h('ol', {}, ...shape.items.map((text, i) => cell(text, i >= old.length - (gone ? 1 : 0), at.has(String(i)), 'li'))), h('span', { class: 'trace-way' }, '뒤'))
+          h('ol', {}, ...around(shape.items.map((text, i) => cell(text, i >= old.length - (gone ? 1 : 0), at.has(String(i)), 'li')), 'li', shape.items.length, !miss?.path.length)), h('span', { class: 'trace-way' }, '뒤'))
       }
       case 'set': {
         const old = new Set(was?.as === 'set' ? was.items : [])
@@ -230,7 +261,7 @@ function figure(name: string, shape: Shape, { was, at, near }: Marks) {
       }
       case 'row': {
         const old = was?.as === 'row' ? was.items : []
-        return h('ol', { class: 'has-number' }, ...shape.items.map((text, i) => cell(text, old[i] !== text, [...at].some((spot) => spot.split(',')[0] === String(i)), 'li')))
+        return h('ol', { class: 'has-number' }, ...around(shape.items.map((text, i) => cell(text, old[i] !== text, [...at].some((spot) => spot.split(',')[0] === String(i)), 'li')), 'li', shape.items.length, !miss?.path.length))
       }
       default: return ''
     }
