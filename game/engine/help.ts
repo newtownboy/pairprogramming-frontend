@@ -6,6 +6,8 @@ import { PROBLEMS, type Kind, type Skill } from './skill.ts'
 
 export type Advice = {
   verdict: Exclude<Verdict, 'pass' | 'running'>
+  /** 예시는 모두 맞고 다른 입력에서 막혔는지 */
+  hidden: boolean
   /** 확실한 실수가 없으면 null */
   label: Label | null
   line: number | null
@@ -19,13 +21,13 @@ export type Advice = {
 export const helps = (source: string) => PROBLEMS[source]?.[1] === 'practice'
 
 /** 실수가 여럿이면 전에도 자주 한 것부터 말한다. */
-export function advise(record: Habits, source: string, verdict: Verdict, { labels }: Reading): Advice | null {
+export function advise(record: Habits, source: string, verdict: Verdict, { labels }: Reading, hidden = false): Advice | null {
   if (!helps(source) || verdict === 'pass' || verdict === 'running') return null
   const often = (label: Label) => record.notes.filter((each) => each.label === label && each.source !== source).length
   const [top] = [...labels].sort((a, b) => often(b.label) - often(a.label))
-  if (!top) return { verdict, label: null, line: null, past: null, start: 1 }
+  if (!top) return { verdict, hidden, label: null, line: null, past: null, start: 1 }
   const mended = record.notes.filter((each) => each.label === top.label && each.fixed).sort((a, b) => b.at - a.at)
-  return { verdict, ...top, past: mended.find((each) => each.source !== source)?.source ?? null, start: mended[0]?.help || 1 }
+  return { verdict, hidden, ...top, past: mended.find((each) => each.source !== source)?.source ?? null, start: mended[0]?.help || 1 }
 }
 
 // --- 다음 편지 ---------------------------------------------------------

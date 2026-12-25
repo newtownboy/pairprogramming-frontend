@@ -26,17 +26,23 @@ const LOOK: Record<Label, string> = {
 
 /** 어떤 실수인지 확실하지 않을 때 */
 const GENERAL: Record<Advice['verdict'], [string, string]> = {
-  wrong: ['답이 다른 예시를 손으로 풀어 보세요. 코드의 값은 어느 줄부터 손으로 푼 것과 달라지나요?', '"한 단계씩 보기"로 그 예시를 돌리면 줄마다 값이 보여요. 예시가 모두 맞았다면, 값이 하나뿐일 때와 모두 같을 때를 생각해 보세요.'],
+  wrong: ['답이 다른 예시를 손으로 풀어 보세요. 코드의 값은 어느 줄부터 손으로 푼 것과 달라지나요?', '"한 단계씩 보기"로 그 예시를 돌리면 줄마다 값이 보여요. 손으로 푼 것과 처음 달라지는 줄이 고칠 곳이에요.'],
   slow: ['입력이 만 개라면, 가장 안쪽 줄은 모두 몇 번 도나요?', '같은 것을 다시 찾거나 다시 더하는 줄이 있는지 보세요. 한 번 구한 값은 적어 두고 꺼내 쓸 수 있어요.'],
   error: ['멈춘 줄에 나오는 이름마다 지금 무엇이 들어 있을까요?', '"한 단계씩 보기"로 멈추기 바로 앞의 값을 보세요. 비어 있거나 생각과 다른 종류일 때가 많아요.']
 }
 
+/** 예시는 모두 맞아서 다시 돌려 봐도 어긋난 곳이 보이지 않을 때 */
+const HIDDEN: Partial<typeof GENERAL> = {
+  wrong: ['예시는 모두 맞았어요. 문제에서 "같거나", "이상", "없으면"처럼 조건을 정하는 말을 찾아보세요. 코드에 그 말이 하나씩 다 들어 있나요?', '작은 입력을 직접 만들어 답을 손으로 구하고, 코드를 한 줄씩 따라가 보세요. 두 값이 똑같을 때, 하나뿐일 때, 답이 없을 때가 좋아요.'],
+  error: ['예시에서는 멈추지 않았어요. 비어 있거나, 하나뿐이거나, 0인 값이 이 줄에 오면 어떻게 되나요?', '문제의 제한사항에서 가장 작은 입력을 찾아 손으로 넣어 보세요. 멈춘 줄에 닿을 때 이름마다 무엇이 들어 있는지 적으면 보여요.']
+}
+
 /** titleOf: 전에 푼 편지의 제목. guide: 함께 볼 도감 글 */
-export function helpSteps({ verdict, label, line, past }: Advice, titleOf: (id: string) => string | null, guide: Entry[]): string[] {
+export function helpSteps({ verdict, hidden, label, line, past }: Advice, titleOf: (id: string) => string | null, guide: Entry[]): string[] {
   const before = past && titleOf(past)
   const [look, off] = label
     ? [`${line}째 줄을 보세요. ${LOOK[label]}`, `${MISTAKES[label].why}${before ? ` 전에 "${before}"에서도 같은 실수를 고쳤어요.` : ''}`]
-    : GENERAL[verdict]
+    : hidden && HIDDEN[verdict] || GENERAL[verdict]
   const concept = guide.map((each) => `\`${each.call}\`: ${each.text} ${each.when}`).join('\n')
   return [look, off, ...concept ? [`도감에서 함께 볼 글이에요.\n${concept}`] : []]
 }

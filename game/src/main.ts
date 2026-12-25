@@ -370,11 +370,11 @@ function openLetter() {
 function measure(paper: Letter, id: string) {
   openProblem(skill, id, Date.now())
   paper.onLook = (ms, idle) => look(skill, id, ms, idle)
-  paper.onJudged = (verdict, reading) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, Date.now()); keep(); return aidFor(id, verdict, reading) }
+  paper.onJudged = (verdict, reading, hidden) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, Date.now()); keep(); return aidFor(id, verdict, reading, hidden) }
 }
 /** 연습 편지에서 막혔을 때 하나씩 여는 도움말 */
-function aidFor(id: string, verdict: Verdict, reading: Reading) {
-  const advice = advise(habits, id, verdict, reading)
+function aidFor(id: string, verdict: Verdict, reading: Reading, hidden: boolean) {
+  const advice = advise(habits, id, verdict, reading, hidden)
   if (!advice) return null
   const { guide, syntax } = words(), shelf = [...guide, ...syntax]
   const names = articles(id, advice.label ? [advice.label] : [], SHELF, (name) => shelf.some((each) => each.name === name))

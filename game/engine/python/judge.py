@@ -20,6 +20,7 @@ def judge(source, function, examples, files, begin, only_examples=False):
         code = compile(source, "<my code>", "exec")
     except SyntaxError as error:
         return _answer("error", line=error.lineno, message=explain.syntax(error))
+    hidden = False
     space = {"__name__": "solution", "print": lambda *a, **k: None}
     try:
         exec(code, space)
@@ -32,6 +33,7 @@ def judge(source, function, examples, files, begin, only_examples=False):
                 return _answer("wrong", message=f"예시 {i}의 답이 달라요. 나온 답: {repr(got)[:80]}, 맞는 답: {json.dumps(each['expected'], ensure_ascii=False)}")
         if only_examples:
             return _answer("pass", message=f"예시 {len(examples)}개가 모두 맞아요.")
+        hidden = True
         inputs = cases["build_cases"](_space(files["generate.py"], "generate"))
         for i, (name, args) in enumerate(inputs, 1):
             began = time.perf_counter()
@@ -43,16 +45,17 @@ def judge(source, function, examples, files, begin, only_examples=False):
             if time.perf_counter() - began > limit:
                 return _answer("slow", message="큰 입력에서 시간이 넘었어요. 같은 것을 여러 번 찾고 있지 않은지 보세요.")
             if not cases["same_answer"](got, expected):
-                return _answer("wrong", message=f"예시는 맞았는데 다른 입력에서 답이 달라요. ({i}/{len(inputs)}번째 확인)")
+                return _answer("wrong", message=f"예시는 맞았는데 다른 입력에서 답이 달라요. ({i}/{len(inputs)}번째 확인)", hidden=True)
     except BaseException as error:
         line, trace = None, error.__traceback__
         while trace:
             if trace.tb_frame.f_code.co_filename == "<my code>":
                 line = trace.tb_lineno
             trace = trace.tb_next
-        return _answer("error", line=line, message=explain.runtime(error, list(space)))
+        return _answer("error", line=line, message=explain.runtime(error, list(space)), hidden=hidden)
     return _answer("pass", message=f"예시와 확인 {len(inputs)}개를 모두 통과했어요!")
 
 
-def _answer(verdict, line=None, message=""):
-    return json.dumps({"verdict": verdict, "line": line, "message": message}, ensure_ascii=False)
+def _answer(verdict, line=None, message="", hidden=False):
+    """hidden: 예시는 모두 맞고 다른 입력에서 막혔는지"""
+    return json.dumps({"verdict": verdict, "line": line, "message": message, "hidden": hidden}, ensure_ascii=False)
