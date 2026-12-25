@@ -1,13 +1,12 @@
 import type { Saved } from '../engine/island.ts'
 import { ISLANDS, openIsland } from '../engine/islands.ts'
 import { josa } from '../engine/josa.ts'
-import { AWAY, CROPS, DAY } from '../engine/numbers.ts'
+import { AWAY, CROPS } from '../engine/numbers.ts'
 import type { FarmSaved } from '../engine/world.ts'
 import { LARGEST, pack, unpack } from './backup.ts'
 import { again } from './again.ts'
-import { DAILY_TEXTS, helpSteps, hintSteps, LETTERS, SHELF, toriSays, TOWN_FIRSTS, WHY_TEXTS, type Entry, type Hint, type ToriMoment } from './content/index.ts'
+import { DAILY_TEXTS, helpSteps, LETTERS, SHELF, WHY_TEXTS, type ToriMoment } from './content/index.ts'
 import type { EngineState } from './engine.ts'
-import { cropName, opened } from './guide.ts'
 import { isolate } from './isolate.ts'
 import { articles, forgetHabits, helped, submitted, type Reading, type Verdict } from '../engine/habits.ts'
 import { advise, nextLetters } from '../engine/help.ts'
@@ -21,17 +20,20 @@ import type { FromWorker, Status } from './messages.ts'
 import { record } from './pier.ts'
 import { loadPaper } from './papers.ts'
 import { lostSaves, wrapLost } from './rescue.ts'
-import type { IslandEvent } from './shared/island.ts'
 import { clear, emptyIsland, save } from './store.ts'
-import type { IconName, ToriMood } from './ui/index.ts'
+import type { IconName } from './ui/index.ts'
 import { lost, store, returning, mail, skill, habits, daily, freshIsland, game, words, engine, nextIsland } from './play/game.ts'
-import { act, view, sound, hud, goalBox, shop, panel, guide, envelope, bubble, river, welcome, settings, skillView, toasts, layout, editor } from './play/screen.ts'
+import { act, view, sound, hud, shop, guide, envelope, bubble, river, welcome, settings, skillView, toasts, layout, editor } from './play/screen.ts'
 import { keep, stopKeeping, protect } from './play/keep.ts'
 import { money, coin, count, drawMoney } from './play/money.ts'
 import { pier, holdShip, drawPier, openPier, lostTry } from './play/pier.ts'
-import { drift, drawRiver } from './play/ride.ts'
+import { drawRiver } from './play/ride.ts'
 import { homes, drawHud, landCoin } from './play/top.ts'
 import { show, apply, stop, revert, typed, drawCode } from './play/code.ts'
+import { drawGoal, nextTip, hint } from './play/goal.ts'
+import { drawGuide } from './play/guide.ts'
+import { talk } from './play/talk.ts'
+import { watch, note } from './play/notice.ts'
 import './play.css'
 
 const letter = new Letter(store.letter)
@@ -87,52 +89,6 @@ const ICONS: Record<string, IconName> = {
 }
 
 const TONES = { command: 'sea', field: 'soil', robot: 'sea', crop: 'leaf', decor: 'leaf', dream: 'coral' } as const
-
-function drawGoal() {
-  const goal = game.kind.goals[game.status?.goal ?? game.here.world?.goal ?? 0]
-  const tip = drawTip()
-  const other = nextIsland()
-  if (!goal && other && game.kind.id === 'farm') return goalBox.set({ tip, title: '다음 섬으로 가는 길이 열렸어요', detail: `아래의 "${other.name}으로"를 누르면 배를 타고 건너가요. 언제든 돌아올 수 있어요.` })
-  if (!goal) return goalBox.set({ tip, title: game.kind.id === 'farm' ? '다음 섬이 보여요' : '세 번째 섬이 보여요', detail: game.kind.id === 'farm' ? '바다 건너에 바위로 길이 막힌 섬이 있어요. 등대를 켜면 갈 수 있어요.' : '종소리에 안개가 걷혔어요. 세 번째 섬은 아직 만들고 있어요. 이 섬은 계속 키울 수 있어요.' })
-  const { title, text, hint } = words().goals[goal.id]
-  const hints = steps(hint)
-  const seen = game.here.hints[goal.id] ?? 0
-  goalBox.set({ title, detail: text, open: game.kind.goals.indexOf(goal) < 3, hints: hints.slice(0, seen), moreHints: seen < hints.length, tip,
-    progress: game.status?.progress ? { now: game.status.progress[0], need: game.status.progress[1] } : undefined })
-}
-
-/** 여러 줄 코드는 코드 덩어리로 보이게 백틱으로 감싼다. */
-const steps = (hint: Hint) => hintSteps(hint).map((each) => each === hint.example ? `\`${each}\`` : each)
-
-function nextTip() {
-  game.tipSteps++
-  drawGoal()
-}
-
-function drawTip() {
-  if (!game.coach.tip) return undefined
-  const { say, hint } = words().situations[game.coach.tip]
-  const all = steps(hint)
-  return { say, steps: all.slice(0, game.tipSteps), more: game.tipSteps < all.length }
-}
-
-function hint() {
-  const goal = game.kind.goals[game.status?.goal ?? game.here.world?.goal ?? 0]
-  if (!goal) return
-  game.here.hints[goal.id] = (game.here.hints[goal.id] ?? 0) + 1
-  drawGoal()
-  keep()
-}
-
-const GROUPS: Record<Entry['kind'], string> = { function: '토리에게 시키는 말', variable: '섬이 알려 주는 값', syntax: '파이썬 문법' }
-
-function drawGuide() {
-  const owned = game.status?.owned ?? game.here.world?.owned ?? []
-  guide.set([...words().guide, ...words().syntax].map((each) => ({
-    id: each.name, group: GROUPS[each.kind], name: each.call, what: `${each.text} ${each.when}\n${each.more}`, example: each.example,
-    isNew: game.newCommands.has(each.name), locked: opened(each, owned) ? undefined : `업그레이드에서 ${josa(`"${game.kind.upgrades.find((up) => up.id === each.needs)!.name}"`, '을', '를')} 사면 열려요.`
-  })))
-}
 
 function openLetter() {
   envelope.close()
@@ -344,93 +300,6 @@ function compare({ robot, before: old, after }: { robot: number; before: number;
     talk('faster', { must: true, mood: 'happy', robot, after: count(after) })
   } else if (after <= old * 0.8 && game.previous[robot]) {
     game.coach.tell('slower', game.status?.time ?? 0)
-  }
-}
-
-/** 토리의 말. 자주 하면 성가시니 30초에 한 번쯤만 하고, 꼭 해야 할 말은 그 사이에도 한다. */
-let spoke = -1e9
-const turns: Partial<Record<ToriMoment, number>> = {}
-
-function talk(moment: ToriMoment, { must = false, mood = 'calm' as ToriMood, robot = 0, ...values }: { must?: boolean; mood?: ToriMood; robot?: number } & Record<string, string | number | boolean> = {}) {
-  if (!game.started || (!must && performance.now() - spoke < 30000)) return
-  turns[moment] = (turns[moment] ?? -1) + 1
-  speak(toriSays(moment, turns[moment], values as Record<string, string>), robot, mood)
-}
-
-function speak(words: string, robot = 0, mood: ToriMood = 'calm') {
-  spoke = performance.now()
-  // 얼굴 옆에 놓고, 코드 칸은 덮지 않는다.
-  const spot = () => {
-    const at = view.anchor(robot), code = panel.el.getBoundingClientRect()
-    return at ? { ...at, top: goalBox.el.getBoundingClientRect().bottom, limit: code.bottom > at.y - 40 && code.top < at.y + 40 ? code.left : innerWidth } : undefined
-  }
-  bubble.say(words, { mood, at: spot() })
-  // 토리가 걸어가면 말풍선도 따라간다.
-  const mine = ++speaking
-  const follow = () => {
-    if (mine !== speaking || bubble.el.hidden) return
-    const at = spot()
-    if (at) bubble.move(at)
-    requestAnimationFrame(follow)
-  }
-  follow()
-}
-
-let speaking = 0
-
-let night = false
-
-/** 막힌 곳이 있는지 보고, 있으면 토리가 말을 건다. */
-function watch(events: IslandEvent[], next: Status) {
-  next.robots.forEach(({ problem, working }, i) => {
-    const key = problem ? `${problem.line} ${problem.message}` : ''
-    if (key && key !== game.failures[i]) {
-      game.coach.failed(problem!.line, next.time)
-      if (problem!.line) talk(working === 'running' ? 'unreadable' : 'error', { must: true, mood: 'puzzled', robot: i, line: problem!.line })
-    }
-    game.failures[i] = key
-  })
-  const feast = next.farm?.feast
-  if (feast?.kind !== game.guest) {
-    game.guest = feast?.kind
-    view.setGuest(game.guest ?? null)
-    if (game.guest) {
-      // 처음 두 번만 무슨 일인지 알림으로 적고, 그 뒤로는 토리의 말과 시세 표시로 알린다.
-      if ((game.here.hints.guest = (game.here.hints.guest ?? 0) + 1) <= 2) toasts.show(`손님 배가 왔어요! ${Math.round(feast!.left / 1000)}초 동안 ${josa(cropName(game.guest), '을', '를')} 두 배 값에 사요.`, { kind: 'good', icon: 'boat', seconds: 8 })
-      else talk('feast', { must: true, mood: 'happy', name: cropName(game.guest) })
-      sound.play('letter')
-    }
-  }
-  // 막힌 상황은 아직 첫 섬 것만 안다.
-  if (next.farm) game.coach.hear(events, { ...next, ...next.farm }, game.size.width, game.size.height)
-  else game.coach.hearTown(events, next)
-  if (game.coach.tip !== game.tipShown) {
-    game.tipShown = game.coach.tip
-    game.tipSteps = 0
-    if (game.tipShown && game.tipShown !== 'sameError') speak(words().situations[game.tipShown].say, 0, 'puzzled')
-  }
-  const dark = ((next.time / DAY + 0.3) % 1 + 0.25) % 1 < 0.5
-  if (dark !== night) { night = dark; talk(dark ? 'night' : 'morning') }
-}
-
-const missed: Record<string, number> = {}
-
-function note(events: IslandEvent[]) {
-  for (const { at, type, robot, kind = '', lucky, lane, amount = 0 } of events) {
-    // 없는 소포를 자꾸 들려고 하는 것은 기다리는 것으로 본다.
-    if (robot !== undefined && !(type === 'fail' && ['gone', 'empty', 'calm'].includes(kind))) game.acted[robot] = at
-    if (robot !== undefined && lane !== undefined) { drift(robot, lane, amount); if (amount) sound.play('harvest') }
-    if (lucky) { sound.play('goal'); talk('lucky', { mood: 'happy', robot: robot ?? 0 }) }
-    else if (type === 'harvest' || type === 'plant') sound.play(type)
-    else if (type === 'give' || type === 'pick') sound.play(type === 'give' ? 'harvest' : 'plant')
-    if (type === 'think' && !game.here.hints.think) { game.here.hints.think = 1; toasts.show(TOWN_FIRSTS.think, { icon: 'clock', seconds: 16 }) }
-    if (type === 'tide' && (game.here.hints.tide = (game.here.hints.tide ?? 0) + 1) <= 2) toasts.show('물때가 바뀌었어요. 물에 잠긴 길은 헤엄쳐 가서 네 배 느려요.', { icon: 'boat', seconds: 8 })
-    if (type === 'order') { sound.play('letter'); talk('letter', { must: true }) }
-    // 되풀이하는 코드에서는 몇 초마다 생기니, 처음 두 번만 말하고 나머지는 도움말에 맡긴다.
-    if (type === 'fail' && robot === game.tab && (missed[kind] ?? 0) < 2 && performance.now() - spoke > 8000) {
-      missed[kind] = (missed[kind] ?? 0) + 1
-      speak(words().fails[kind], robot, 'puzzled')
-    }
   }
 }
 

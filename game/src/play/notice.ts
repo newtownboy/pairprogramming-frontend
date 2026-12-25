@@ -11,6 +11,7 @@ import { drift } from './ride.ts'
 import { spoke, talk, speak } from './talk.ts'
 
 let night = false
+
 /** 막힌 곳이 있는지 보고, 있으면 토리가 말을 건다. */
 export function watch(events: IslandEvent[], next: Status) {
   next.robots.forEach(({ problem, working }, i) => {
