@@ -2,20 +2,26 @@ import type { IslandKind, Saved } from '../engine/island.ts'
 import { ISLANDS, openIsland } from '../engine/islands.ts'
 import { josa } from '../engine/josa.ts'
 import { AWAY, CROPS, DAY, type Kind } from '../engine/numbers.ts'
+import { RIVER } from '../engine/town-numbers.ts'
 import type { TownStatus } from '../engine/town.ts'
 import type { FarmSaved } from '../engine/world.ts'
+import { LARGEST, pack, unpack } from './backup.ts'
+import { again } from './again.ts'
 import { Coach } from './coach.ts'
-import { GOAL_TEXTS, GUIDE, hintSteps, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_GOAL_TEXTS, TOWN_GUIDE, type Entry, type Hint, type ToriMoment } from './content/index.ts'
+import { GOAL_TEXTS, GUIDE, hintSteps, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_FIRSTS, TOWN_GOAL_TEXTS, TOWN_GUIDE, TOWN_SITUATIONS, TOWN_SYNTAX, type Entry, type Hint, type ToriMoment } from './content/index.ts'
 import { Editor } from './editor.ts'
 import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
+import { isolate } from './isolate.ts'
 import { Letter } from './letter.ts'
+import { openMail, openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
+import { loadPaper } from './papers.ts'
 import type { IslandEvent } from './shared/island.ts'
 import { createSound } from './sound/index.ts'
 import { clear, emptyIsland, load, save } from './store.ts'
 import {
-  createBubble, icon, createCodePanel, createGoal, createGuide, createHud, createLayout, createLetter, createSettings, createShop, createToasts, createWelcome,
+  createBubble, createRiver, icon, createCodePanel, createGoal, createGuide, createHud, createLayout, createLetter, createSettings, createShop, createToasts, createWelcome,
   type CodeState, type IconName, type ToriMood
 } from './ui/index.ts'
 import { createIslandView } from './view/index.ts'
@@ -25,6 +31,7 @@ const store = load()
 /** 한 번이라도 거둔 섬이 있어야 다시 온 사람이다. */
 const returning = Boolean((store.islands.farm.world as FarmSaved | null)?.counts?.harvests)
 if (!returning) Object.assign(store, { now: 'farm', islands: { farm: emptyIsland() } })
+const mail = store.mail = openMail(store.mail, Date.now())
 /** 지금 있는 섬의 저장과 규칙 */
 let here = store.islands[store.now]
 let kind = ISLANDS[store.now] ?? ISLANDS.farm
@@ -34,19 +41,22 @@ const sound = createSound(store.settings.volume)
 const hud = createHud({ revert })
 const goalBox = createGoal({ hint, tip() { tipSteps++; drawGoal() } })
 /** 섬마다 다른 글 */
-const words = () => kind.id === 'town' ? { goals: TOWN_GOAL_TEXTS, guide: TOWN_GUIDE } : { goals: GOAL_TEXTS, guide: GUIDE }
+const words = () => kind.id === 'town'
+  ? { goals: TOWN_GOAL_TEXTS, guide: TOWN_GUIDE, syntax: TOWN_SYNTAX, situations: TOWN_SITUATIONS, fails: TOWN_FAILS }
+  : { goals: GOAL_TEXTS, guide: GUIDE, syntax: SYNTAX, situations: SITUATIONS, fails: Object.fromEntries(Object.entries(SITUATIONS).map(([id, { say }]) => [id, say])) }
 let coach = new Coach()
 const shop = createShop({ buy: (id) => engine.tell({ type: 'buy', id }), travel })
-const panel = createCodePanel({ apply, stop, revert, tab: (id) => show(Number(id)), jump: () => editor.focus(), guide: () => guide.open(), settings: () => settings.open() })
+const panel = createCodePanel({ apply, stop, revert, tab: (id) => show(Number(id)), jump: () => editor.focus(), guide: () => guide.open(), settings: () => settings.open(), key: (text) => editor.type(text) })
 const guide = createGuide({ insert(code) { editor.value = code; guide.close(); editor.focus() } })
-const envelope = createLetter({ accept: openLetter, later: () => envelope.close() })
+const envelope = createLetter({ accept: () => kind.id === 'farm' ? openLetter() : void openPaper(), later: putOff })
 const bubble = createBubble()
+const river = createRiver()
 const welcome = createWelcome({ motion: () => { store.settings.motion = 'full'; settings.set(store.settings); keep() }, start: enter, fresh: startOver, back: enter })
-const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver })
+const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, backup: { save: saveFile, look: lookFile, use: useFile } })
 const toasts = createToasts()
 const layout = createLayout({
   hud: hud.el, goal: goalBox.el, shop: shop.el, code: panel.el, guide: guide.el, letter: envelope.el, envelope: envelope.notice,
-  bubble: bubble.el, welcome: welcome.el, settings: settings.el, toasts: toasts.el
+  river: river.el, bubble: bubble.el, welcome: welcome.el, settings: settings.el, toasts: toasts.el
 })
 document.body.append(layout.el)
 panel.editor.classList.add('editor')
@@ -147,6 +157,7 @@ function drawCode() {
   else if (problem) message = working === 'running' ? `고칠 때까지 ${name}는 이전 코드로 일해요` : `${name}가 멈춰서 기다려요`
   else if (clean && working === 'done') message = `${name}가 코드를 끝까지 하고 쉬고 있어요`
   else if (working !== 'running') message = '적용을 누르면 시작해요'
+  else if (clean && status?.town?.rafts?.[tab]?.next && here.running[tab]?.includes('drift(') && status.time - (acted[tab] ?? 0) > 2500) message = `${name}가 물살을 기다려요. ${Math.ceil(status.town.rafts[tab].next / 1000)}초 뒤에 탈 수 있어요`
   else if (clean && status?.town && !status.town.held[tab]?.length && status.time - (acted[tab] ?? 0) > 2500 && shipNews(status.town).out.length) message = `${name}가 다음 배를 기다려요. ${Math.ceil(status.town.nextShip / 1000)}초 뒤에 와요`
   else if (clean) message = `${name}가 이 코드로 일하고 있어요`
   if (engine.state === 'unsupported') state = 'stopped'
@@ -171,15 +182,51 @@ function shipNews(town: TownStatus) {
   const left = `${Math.ceil(town.nextShip / 1000)}초 뒤`
   return { out, text: out.length ? `${out.length > 3 ? `${out[0]} 등 집 ${out.length}곳` : out.join(', ')}의 소포가 다 나갔어요. 다음 배는 ${left}` : `다음 배는 ${left}에 소포를 싣고 와요` }
 }
+/** 지금 탭의 친구가 다시 해류를 탈 때까지 */
+function riverNews({ rafts }: TownStatus) {
+  const raft = rafts?.[tab]
+  return !raft ? '' : raft.riding ? ' · 해류 타는 중' : raft.next ? ` · 물살 ${Math.ceil(raft.next / 1000)}초 뒤` : ' · 물살이 세요'
+}
 /** 친구마다 마지막으로 무언가 한 섬 시각 */
 let acted: number[] = []
+
+/** 친구마다 이번에 해류를 탄 기록. 부두에 닿는 순간 규칙은 다음 물길로 넘어가므로, 마지막 모습은 여기 남은 것으로 보인다. */
+type Ride = { sea: number[][] | null; path: number[]; got: number; ended: number | null }
+let rides: (Ride | undefined)[] = []
+
+function drift(robot: number, lane: number, amount: number) {
+  let ride = rides[robot]
+  if (!ride || ride.ended) ride = rides[robot] = { sea: null, path: [], got: 0, ended: null }
+  ride.path.push(lane)
+  ride.got += amount
+  if (ride.path.length === RIVER.length) ride.ended = performance.now() + 2500
+}
+
+function drawRiver(next: Status) {
+  const now = performance.now()
+  next.town?.rafts?.forEach(({ riding, x, y, got, sea }, i) => {
+    let ride = rides[i]
+    if (riding) {
+      // 물 위에서 저장한 섬을 다시 열면 지나온 물길을 모른다. 지금 물길로 채운다.
+      if (!ride || ride.path.length < x) ride = rides[i] = { sea, path: Array(x).fill(y), got, ended: null }
+      ride.sea = sea
+    } else if (ride && !ride.ended) ride.ended = now + 2500
+    if (ride?.ended && now > ride.ended) rides[i] = undefined
+  })
+  view.setAway(rides.flatMap((ride, i) => ride && !ride.ended ? [i] : []))
+  const who = rides[tab] ? tab : rides.findIndex(Boolean), ride = rides[who]
+  river.set(ride?.sea ? {
+    name: kind.friends[who], face: ([undefined, 'bori', 'nari'] as const)[who], sea: ride.sea, path: ride.path, x: ride.path.length - 1, y: ride.path.at(-1)!,
+    got: ride.got, need: RIVER.good, done: Boolean(ride.ended)
+  } : null)
+}
 
 /** 거뒀지만 아직 위쪽 숫자로 날아가는 중인 코인 */
 let flying = 0
 function drawHud(next: Status) {
   const { prices = {}, fullPrices = {}, feast } = next.farm ?? {}
   hud.set({
-    names: next.town && { rate: '분당 조개', prices: '소포' }, news: next.town ? { icon: 'boat', text: shipNews(next.town).text } : null,
+    names: next.town && { rate: '분당 조개', prices: '소포' }, news: next.town ? { icon: 'boat', text: shipNews(next.town).text + riverNews(next.town) } : null,
     resources: [coin(Math.max(0, next.coins - flying))], perMinute: next.rate || null, resting: !next.robots.some((each) => each.working === 'running'), history, compare: compared && { before: compared.before, after: compared.after },
     prices: next.town ? homes(next.town).map(([name, parcels]) => ({
       icon: 'letter', name: `${name}×${parcels.length}`, price: parcels.length ? Math.max(...parcels.map((each) => each.price)) : null,
@@ -215,6 +262,7 @@ function draw(next: Status) {
     flagged = false
   }
   drawHud(next)
+  drawRiver(next)
   shop.set(next.shop.map(({ id, name, text, cost, group }) => ({
     id, name, effect: text, icon: ICONS[id] ?? (id as IconName), tone: TONES[group], price: [{ icon: money(), name: kind.money, need: cost, have: next.coins }]
   })))
@@ -229,7 +277,8 @@ function draw(next: Status) {
       : Object.keys(next.farm?.prices ?? {}).map((label) => ({ label, detail: '씨앗' }))
     drawGuide()
   }
-  envelope.set(next.farm?.order !== 'here' ? null : {
+  if (next.town) drawMail()
+  else envelope.set(next.farm?.order !== 'here' ? null : {
     from: '급한 주문 배의 선장', title: '쿠폰 정산이 급해요', state: 'reading', reward: [coin(next.farm.orderReward)],
     body: '손님이 몰려서 할인한 금액을 셀 수가 없어요. 함수 하나만 짜 주면 사례하고, 섬에 걸 깃발도 줄게요.\n\n안 해도 손해는 없어요. 섬은 그동안에도 계속 일해요.'
   })
@@ -238,7 +287,7 @@ function draw(next: Status) {
 
 const ICONS: Record<string, IconName> = {
   legs1: 'fast', legs2: 'fast', hands1: 'hands', hands2: 'hands', flowers: 'decor', field2: 'field', field3: 'field', field4: 'field', robot2: 'bori', robot3: 'nari',
-  town2: 'field', town3: 'field', map: 'guide', shoes: 'fast', bag: 'letter'
+  town2: 'field', town3: 'field', map: 'guide', shoes: 'fast', bag: 'letter', postbox: 'letter', flowerbridge: 'decor', vane: 'vane', raft: 'boat', belltower: 'bell'
 }
 const TONES = { command: 'sea', field: 'soil', robot: 'sea', crop: 'leaf', decor: 'leaf', dream: 'coral' } as const
 
@@ -247,11 +296,11 @@ function drawGoal() {
   const tip = drawTip()
   const other = nextIsland()
   if (!goal && other && kind.id === 'farm') return goalBox.set({ tip, title: '다음 섬으로 가는 길이 열렸어요', detail: `아래의 "${other.name}으로"를 누르면 배를 타고 건너가요. 언제든 돌아올 수 있어요.` })
-  if (!goal) return goalBox.set({ tip, title: kind.id === 'farm' ? '다음 섬이 보여요' : '여기까지 놀아 봤어요', detail: kind.id === 'farm' ? '바다 건너에 바위로 길이 막힌 섬이 있어요. 등대를 켜면 갈 수 있어요.' : '이 섬은 아직 만들고 있어요. 다음 목표는 나중에 생겨요.' })
+  if (!goal) return goalBox.set({ tip, title: kind.id === 'farm' ? '다음 섬이 보여요' : '세 번째 섬이 보여요', detail: kind.id === 'farm' ? '바다 건너에 바위로 길이 막힌 섬이 있어요. 등대를 켜면 갈 수 있어요.' : '종소리에 안개가 걷혔어요. 세 번째 섬은 아직 만들고 있어요. 이 섬은 계속 키울 수 있어요.' })
   const { title, text, hint } = words().goals[goal.id]
   const hints = steps(hint)
   const seen = here.hints[goal.id] ?? 0
-  goalBox.set({ title, detail: text, hints: hints.slice(0, seen), moreHints: seen < hints.length, tip,
+  goalBox.set({ title, detail: text, open: kind.goals.indexOf(goal) < 3, hints: hints.slice(0, seen), moreHints: seen < hints.length, tip,
     progress: status?.progress ? { now: status.progress[0], need: status.progress[1] } : undefined })
 }
 
@@ -260,7 +309,7 @@ const steps = (hint: Hint) => hintSteps(hint).map((each) => each === hint.exampl
 
 function drawTip() {
   if (!coach.tip) return undefined
-  const { say, hint } = SITUATIONS[coach.tip]
+  const { say, hint } = words().situations[coach.tip]
   const all = steps(hint)
   return { say, steps: all.slice(0, tipSteps), more: tipSteps < all.length }
 }
@@ -277,9 +326,7 @@ const GROUPS: Record<Entry['kind'], string> = { function: '토리에게 시키�
 
 function drawGuide() {
   const owned = status?.owned ?? here.world?.owned ?? []
-  // 문법의 예시에는 첫 섬의 명령이 들어 있어 갈림길 섬에서는 아직 빼 둔다.
-  const entries = kind.id === 'farm' ? [...GUIDE, ...SYNTAX] : words().guide
-  guide.set(entries.map((each) => ({
+  guide.set([...words().guide, ...words().syntax].map((each) => ({
     id: each.name, group: GROUPS[each.kind], name: each.call, what: `${each.text} ${each.when}\n${each.more}`, example: each.example,
     isNew: newCommands.has(each.name), locked: opened(each, owned) ? undefined : `공방에서 ${josa(`"${kind.upgrades.find((up) => up.id === each.needs)!.name}"`, '을', '를')} 사면 열려요.`
   })))
@@ -292,6 +339,63 @@ function openLetter() {
 }
 letter.onDraft = (code) => { store.letter = code }
 letter.onPass = () => engine.tell({ type: 'order-done' })
+
+// --- 갈림길 섬의 편지 -----------------------------------------------------------
+
+/** 처음 풀 때 한 번 주는 조개 */
+const THANKS = { order: 150, bottle: 300 }
+/** 나중에 하기로 한 편지. 다른 편지가 있으면 그것부터 보인다. */
+let putOffs: string[] = []
+let post: Waiting | null = null
+/** 문제지를 펴는 중이거나 풀고 있는지 */
+let reading = false
+
+/** 온 편지는 여럿이어도 한 통만 보인다. */
+function drawMail() {
+  const all = waiting(mail, Date.now())
+  post = [...all].sort((a, b) => putOffs.indexOf(a.id) - putOffs.indexOf(b.id))[0] ?? null
+  envelope.set(post && {
+    label: post.kind === 'order' ? '급한 주문' : '유리병 편지', note: all.length > 1 ? `온 편지 ${all.length}통` : undefined,
+    from: post.from, title: post.title, body: post.body, state: 'reading', reward: [coin(THANKS[post.kind])]
+  })
+}
+
+function putOff() {
+  envelope.close()
+  if (!post || kind.id === 'farm') return
+  putOffs = [...putOffs.filter((id) => id !== post!.id), post.id]
+  drawMail()
+}
+
+async function openPaper() {
+  if (!post || reading) return
+  const { id, kind: sort } = post
+  reading = true
+  try {
+    const paper = new Letter(mail.drafts[id] ?? null, await loadPaper(id, sort))
+    envelope.close()
+    openPost(mail, id, Date.now())
+    paper.onDraft = (code) => { mail.drafts[id] = code }
+    paper.onTry = () => { tryPost(mail, id); keep() }
+    paper.onPass = () => { solvePost(mail, id, Date.now()); keep(); drawMail(); thank(id) }
+    paper.onClose = () => { reading = false; keep() }
+    document.body.append(paper.el)
+    paper.open()
+    keep()
+  } catch {
+    reading = false
+    toasts.show('편지를 펴지 못했어요. 연결을 보고 새로 고친 뒤 다시 열어 주세요.', { kind: 'bad', action: { name: '새로 고침', act: () => location.reload() } })
+  }
+}
+
+const thank = (id: string) => { const amount = THANKS[POSTS.find((each) => each.id === id)!.kind]; engine.tell({ type: 'mail-done', id, amount }) }
+
+/** 섬을 열 때, 이미 지난 목표의 편지를 부르고 받지 못한 사례를 받는다. 두 번 불러도 처음만 남는다. */
+function checkMail() {
+  if (kind.id !== 'town') return
+  passGoals(mail, kind.goals.slice(0, here.world?.goal ?? 0).map((each) => each.id), Date.now())
+  for (const id of Object.keys(mail.solved)) if (POSTS.some((each) => each.id === id)) thank(id)
+}
 
 // --- 섬에서 온 소식 -----------------------------------------------------------
 
@@ -315,21 +419,26 @@ function hear(message: FromWorker) {
     if (!message.ok) sound.play('fail')
   } else if (message.type === 'left') arrive(message.saved)
   else if (message.type === 'ready') {
+    checkMail()
     coach.applied(here.world?.time ?? 0, here.running)
     if (going) landed(message.awayCoins)
     else if (!started) message.awayCoins > 0 ? showBack(message.awayCoins) : showStart()
   } else if (message.type === 'bought') bought(message.id)
   else if (message.type === 'passed') {
+    if (kind.id === 'town') { passGoals(mail, message.ids, Date.now()); keep() }
     toasts.show(`해냈어요! ${message.ids.map((id) => words().goals[id].title).join(', ')}`, { kind: 'good', icon: 'up' })
     sound.play('goal')
+    if (message.ids.some((id) => id !== 'first')) protect()
     if (message.ids.includes('first')) talk('firstHarvest', { must: true, mood: 'happy' })
     else talk('goal', { mood: 'happy' })
     view.celebrate()
   } else if (message.type === 'compared') compare(message)
   else if (message.type === 'rewarded') {
-    toasts.show(`선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.`, { kind: 'good', icon: 'boat' })
+    const farm = kind.id === 'farm'
+    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm ? 'boat' : 'letter' })
     sound.play('record')
-    talk('letterDone', { must: true, mood: 'happy' })
+    if (farm) talk('letterDone', { must: true, mood: 'happy' })
+    else view.celebrate()
   } else if (message.type === 'woke') toasts.show(`쉬는 동안 ${count(message.coins)}${josa(kind.money, '을', '를')} 모았어요.`, { icon: money() })
 }
 
@@ -346,6 +455,11 @@ function bought(id: string) {
     bubble.hide()
     setTimeout(() => talk('lighthouse', { must: true, mood: 'happy' }), 9500)
     return
+  }
+  if (id === 'belltower') {
+    sound.play('bell')
+    view.celebrate()
+    return bubble.hide()
   }
   if (said !== 'goal' && !robot) talk(said, { must: true, mood: 'happy', name: robot ? kind.friends[robot] : `\`${commands?.[0]}()\`` })
   if (commands) {
@@ -387,7 +501,7 @@ function speak(words: string, robot = 0, mood: ToriMood = 'calm') {
   // 얼굴 옆에 놓고, 코드 칸은 덮지 않는다.
   const spot = () => {
     const at = view.anchor(robot), code = panel.el.getBoundingClientRect()
-    return at ? { ...at, limit: code.bottom > at.y - 40 && code.top < at.y + 40 ? code.left : innerWidth } : undefined
+    return at ? { ...at, top: goalBox.el.getBoundingClientRect().bottom, limit: code.bottom > at.y - 40 && code.top < at.y + 40 ? code.left : innerWidth } : undefined
   }
   bubble.say(words, { mood, at: spot() })
   // 토리가 걸어가면 말풍선도 따라간다.
@@ -429,10 +543,11 @@ function watch(events: IslandEvent[], next: Status) {
   }
   // 막힌 상황은 아직 첫 섬 것만 안다.
   if (next.farm) coach.hear(events, { ...next, ...next.farm }, size.width, size.height)
+  else coach.hearTown(events, next)
   if (coach.tip !== tipShown) {
     tipShown = coach.tip
     tipSteps = 0
-    if (tipShown && tipShown !== 'sameError') speak(SITUATIONS[tipShown].say, 0, 'puzzled')
+    if (tipShown && tipShown !== 'sameError') speak(words().situations[tipShown].say, 0, 'puzzled')
   }
   const dark = ((next.time / DAY + 0.3) % 1 + 0.25) % 1 < 0.5
   if (dark !== night) { night = dark; talk(dark ? 'night' : 'morning') }
@@ -441,18 +556,20 @@ function watch(events: IslandEvent[], next: Status) {
 const missed: Record<string, number> = {}
 
 function note(events: IslandEvent[]) {
-  for (const { at, type, robot, kind = '', lucky } of events) {
+  for (const { at, type, robot, kind = '', lucky, lane, amount = 0 } of events) {
     // 없는 소포를 자꾸 들려고 하는 것은 기다리는 것으로 본다.
-    if (robot !== undefined && !(type === 'fail' && (kind === 'gone' || kind === 'empty'))) acted[robot] = at
+    if (robot !== undefined && !(type === 'fail' && ['gone', 'empty', 'calm'].includes(kind))) acted[robot] = at
+    if (robot !== undefined && lane !== undefined) { drift(robot, lane, amount); if (amount) sound.play('harvest') }
     if (lucky) { sound.play('goal'); talk('lucky', { mood: 'happy', robot: robot ?? 0 }) }
     else if (type === 'harvest' || type === 'plant') sound.play(type)
     else if (type === 'give' || type === 'pick') sound.play(type === 'give' ? 'harvest' : 'plant')
+    if (type === 'think' && !here.hints.think) { here.hints.think = 1; toasts.show(TOWN_FIRSTS.think, { icon: 'clock', seconds: 16 }) }
     if (type === 'tide' && (here.hints.tide = (here.hints.tide ?? 0) + 1) <= 2) toasts.show('물때가 바뀌었어요. 물에 잠긴 길은 헤엄쳐 가서 네 배 느려요.', { icon: 'boat', seconds: 8 })
     if (type === 'order') { sound.play('letter'); talk('letter', { must: true }) }
     // 되풀이하는 코드에서는 몇 초마다 생기니, 처음 두 번만 말하고 나머지는 도움말에 맡긴다.
     if (type === 'fail' && robot === tab && (missed[kind] ?? 0) < 2 && performance.now() - spoke > 8000) {
       missed[kind] = (missed[kind] ?? 0) + 1
-      speak(TOWN_FAILS[kind] ?? SITUATIONS[kind].say, robot, 'puzzled')
+      speak(words().fails[kind], robot, 'puzzled')
     }
   }
 }
@@ -513,6 +630,9 @@ function arrive(saved: Saved) {
   before = []
   history = []
   acted = []
+  rides = []
+  river.set(null)
+  view.setAway([])
   drawMoney()
   failures.length = nextPoint = flying = tipSteps = 0
   flagged = false
@@ -552,8 +672,43 @@ addEventListener('pagehide', keep)
 
 function enter() {
   started = true
+  if (returning) protect()
   talk(returning ? 'back' : 'hello', { must: true, mood: 'happy' })
   editor.focus()
+}
+
+let asked = false
+/** 오래 안 와도 브라우저가 진행을 지우지 않게 부탁한다. 묻는 창을 띄우는 브라우저도 있어 조금 논 뒤에 한 번만 한다. */
+function protect() {
+  if (asked) return
+  asked = true
+  void navigator.storage?.persist?.().catch(() => {})
+}
+
+/** 진행을 파일로 내려받는다. 밖으로 보내는 것은 없다. */
+function saveFile() {
+  keep()
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([pack(store)], { type: 'application/json' }))
+  link.download = `toris-island-${new Date().toLocaleDateString('sv')}.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+}
+
+let picked: ReturnType<typeof unpack> = null
+async function lookFile(file: File) {
+  picked = file.size > LARGEST ? null : unpack(await file.text())
+  if (!picked) return null
+  const coins = Object.entries(picked.islands).map(([id, each]) => `${ISLANDS[id].name} ${count(each.world?.coins ?? 0)}${ISLANDS[id].money}`)
+  return `파일 속 진행: ${coins.join(', ')}.`
+}
+
+function useFile() {
+  if (!picked || !save({ ...picked, settings: store.settings })) return false
+  // 떠나면서 지금 진행으로 덮어쓰지 않게 한다.
+  closing = true
+  location.reload()
+  return true
 }
 
 function startOver() {
@@ -603,9 +758,9 @@ show(0)
 view.setState(openIsland(here.world).state())
 showStart()
 layout.onClear((clear) => view.setInsets(clear))
-engine.start(here.world, here.running, awayMs)
+void isolate().then(() => engine.start(here.world, here.running, awayMs))
 
 // 그림이 느린 PC에서는 덜 그린다.
 setTimeout(() => { if (!document.hidden && (view.stats().fps ?? 60) < 30) view.setQuality('low') }, 8000)
 if (location.hash === '#stats') Object.assign(window, { view })
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {})
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void again(() => navigator.serviceWorker.register('./sw.js')).catch(() => {})

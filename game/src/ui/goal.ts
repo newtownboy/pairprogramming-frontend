@@ -4,6 +4,8 @@ import { icon, toriFace } from './icons.ts'
 export type GoalValue = {
   title: string
   detail?: string
+  /** 작은 창에서도 처음부터 설명을 펼쳐 둡니다. 접는 것은 그대로 됩니다. */
+  open?: boolean
   /** 0~1. 셀 수 있는 목표일 때만 */
   progress?: { now: number; need: number; unit?: string }
   /** 연 힌트들. 앞에서부터 1단계 */
@@ -42,9 +44,9 @@ export function createGoal(on: { hint?: () => void; tip?: () => void } = {}) {
   return {
     el,
     set(value: GoalValue) {
-      if (was && was !== value.title) {
-        replay(el, 'arrive')
-        open(false)
+      if (was !== value.title) {
+        if (was) replay(el, 'arrive')
+        open(Boolean(value.open))
       }
       was = value.title
       say(title, value.title)

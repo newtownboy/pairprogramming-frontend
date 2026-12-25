@@ -2,13 +2,21 @@ import problem from '../problems/coupon-use/problem.json'
 import statement from '../problems/coupon-use/statement.md?raw'
 import { button, el } from './dom.ts'
 import { Editor } from './editor.ts'
+import type { Paper } from './papers.ts'
 import { rich } from './ui/dom.ts'
+import { createKeys } from './ui/keys.ts'
 
-const START = `def ${problem.function}(${problem.params.map((each) => each.name).join(', ')}):\n    answer = 0\n    return answer\n`
+/** 첫 섬의 급한 주문. 갈림길 섬의 편지는 papers.ts에서 읽어 넘긴다. */
+const COUPON: Paper = { problem, statement, label: '급한 주문' }
+
+const start = ({ function: name, params, returns }: Paper['problem']) =>
+  `def ${name}(${params.map((each) => each.name).join(', ')}):\n    answer = ${returns.endsWith('[]') ? '[]' : '0'}\n    return answer\n`
 
 /** 급한 주문 편지를 푸는 창. 채점용 파이썬은 편지를 연 동안에만 켜서 섬을 멈추지 않고 메모리도 아낀다. */
 export class Letter {
   onPass = () => {}
+  /** 제출할 때마다 */
+  onTry = () => {}
   onDraft: (code: string) => void = () => {}
   el: HTMLElement
   onClose = () => {}
@@ -20,19 +28,24 @@ export class Letter {
   private passed = false
   private leaving = 0
   private waiting: string | null = null
+  private paper: Paper
   private timer = 0
+  /** 채점용 파이썬을 잇따라 켜지 못한 횟수 */
+  private fails = 0
 
-  constructor(draft: string | null) {
+  constructor(draft: string | null, paper = COUPON) {
+    this.paper = paper
+    const { problem, statement, label } = paper
     const editor = el('div', 'editor')
     this.text.setAttribute('role', 'status')
     this.el = el('section', 'exam',
-      el('div', 'exam-top', el('h2', '', `급한 주문: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
-      el('div', 'exam-body', el('article', 'exam-text', ...render(statement), ...examples()), el('div', 'exam-code', editor, this.text, this.button)))
+      el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
+      el('div', 'exam-body', el('article', 'exam-text', ...render(statement), ...examples(problem)), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, this.button)))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })
-    this.el.setAttribute('aria-label', '급한 주문')
+    this.el.setAttribute('aria-label', label)
     this.editor = new Editor(editor, '편지 답 코드', false)
-    this.editor.value = draft ?? START
+    this.editor.value = draft ?? start(problem)
     this.editor.onChange = (code) => this.onDraft(code)
     this.editor.onApply = () => this.submit()
   }
@@ -45,6 +58,7 @@ export class Letter {
 
   private leave() {
     this.close()
+    this.done()
     this.el.remove()
     this.onClose()
     if (!this.leaving) return
@@ -76,6 +90,12 @@ export class Letter {
 
   private fail() {
     this.close()
+    // 연결이 잠깐 끊긴 것일 수 있어 두 번은 저절로 다시 켠다. 낸 답은 그대로 들고 있는다.
+    if (this.fails++ < 2) {
+      if (this.waiting !== null) this.say('연결을 다시 해 보고 있어요.')
+      setTimeout(() => { if (!this.worker && this.el.isConnected) this.spawn() }, this.fails * 800)
+      return
+    }
     this.done()
     this.say('채점하는 파이썬을 켜지 못했어요. 연결을 보고 다시 제출해 주세요.', 'bad')
   }
@@ -83,6 +103,8 @@ export class Letter {
   private submit() {
     if (this.waiting !== null || this.passed) return
     this.waiting = this.editor.value
+    this.onTry()
+    this.fails = 0
     this.button.disabled = true
     this.editor.showProblem(null)
     this.say('확인할 준비를 하는 중이에요.')
@@ -91,7 +113,8 @@ export class Letter {
   }
 
   private send() {
-    this.worker!.postMessage({ code: this.waiting, function: problem.function, examples: problem.examples })
+    const { id, function: name, examples } = this.paper.problem
+    this.worker!.postMessage({ code: this.waiting, id, function: name, examples })
   }
 
   private limit(ms: number) {
@@ -124,7 +147,7 @@ export class Letter {
     this.worker?.terminate()
     this.worker = null
     this.ready = false
-    if (this.waiting !== null) this.done()
+    clearTimeout(this.timer)
   }
 }
 
@@ -140,7 +163,7 @@ function render(source: string) {
   })
 }
 
-function examples() {
+function examples(problem: Paper['problem']) {
   return problem.examples.flatMap(({ args, expected, explain }, i) => [
     el('h3', '', `예시 ${i + 1}`),
     el('pre', '', args.map((value, j) => `${problem.params[j].name} = ${JSON.stringify(value)}`).join('\n') + `\n답: ${JSON.stringify(expected)}`),

@@ -1,6 +1,7 @@
 import type { Saved } from '../engine/island.ts'
 import { ISLANDS } from '../engine/islands.ts'
 import type { Problem } from '../engine/session.ts'
+import type { Mail } from './mail.ts'
 import { defaultSettings, type Settings } from './ui/settings.ts'
 
 /** 섬마다 따로 남기는 것 */
@@ -23,6 +24,8 @@ export type Store = {
   now: string
   islands: Record<string, IslandStore>
   letter: string | null
+  /** 갈림길 섬의 편지함 */
+  mail?: Mail
   settings: Settings
 }
 

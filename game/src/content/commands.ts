@@ -82,5 +82,7 @@ export const PYTHON_WORDS: Record<string, string> = {
   import: '모듈 불러오기', global: '함수 안에서 바깥 변수 바꾸기', pass: '아무것도 하지 않기',
   range: '0부터 차례대로 나오는 수', len: '몇 개인지', print: '값을 화면에 적기', max: '가장 큰 것', min: '가장 작은 것', sum: '모두 더하기',
   sorted: '차례대로 늘어놓은 새 목록', enumerate: '번호와 값을 함께 꺼내기', zip: '여러 목록을 나란히 꺼내기', abs: '부호를 뗀 값',
-  list: '목록', dict: '딕셔너리(이름표가 붙은 표)', set: '겹치지 않는 모음', int: '정수로 바꾸기', str: '글자로 바꾸기', reversed: '거꾸로 꺼내기'
+  list: '목록', dict: '딕셔너리(이름표가 붙은 표)', set: '겹치지 않는 모음', int: '정수로 바꾸기', str: '글자로 바꾸기', reversed: '거꾸로 꺼내기',
+  from: '모듈에서 골라 불러오기', lambda: '한 줄짜리 함수', deque: '앞에서도 꺼낼 수 있는 줄(큐)',
+  heapq: '가장 작은 것을 바로 꺼내는 모듈(힙)', heappush: '힙에 넣기', heappop: '힙에서 가장 작은 것 꺼내기'
 }

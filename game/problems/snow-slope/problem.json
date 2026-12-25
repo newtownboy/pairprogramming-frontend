@@ -1,0 +1,24 @@
+{
+  "id": "snow-slope",
+  "version": 1,
+  "title": "눈길 썰매",
+  "function": "solution",
+  "params": [
+    {"name": "snow", "type": "int[][]"},
+    {"name": "turn", "type": "int"}
+  ],
+  "returns": "int",
+  "solve_minutes": 25,
+  "examples": [
+    {
+      "args": [[[4, 7, 1], [5, 2, 3], [9, 1, 6]], 2],
+      "expected": 19,
+      "explain": "7점 칸에서 출발해 왼쪽으로 틀어 5점, 그대로 내려가 9점을 얻습니다. 한 번 틀었으므로 7 + 5 + 9 - 2 = 19점입니다."
+    },
+    {
+      "args": [[[3, 1], [1, 5]], 10],
+      "expected": 6,
+      "explain": "틀면 10점을 잃으므로 1점 칸에서 출발해 바로 아래 5점 칸으로 내려갑니다."
+    }
+  ]
+}

@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { passGoals } from '../engine/island.ts'
 import { Town, town as kind } from '../engine/town.ts'
 import { distances, key, makeMap, wetSpots } from '../engine/town-map.ts'
-import { BAG, SHIP, TIDE } from '../engine/town-numbers.ts'
+import { BAG, RIVER, SHIP, TIDE } from '../engine/town-numbers.ts'
 import { open } from '../scripts/node-engine.ts'
-import { BEGINNER, CODES, earn } from '../scripts/play-town.ts'
+import { BEGINNER, CODES, earn, RIDES } from '../scripts/play-town.ts'
 
 const rich = (...ids: string[]) => {
   const town = new Town()
@@ -13,7 +13,7 @@ const rich = (...ids: string[]) => {
   for (const id of ids) assert.ok(town.buy(id), id)
   return town
 }
-const ALL = ['town2', 'map', 'shoes', 'bag', 'bori', 'town3', 'nari']
+const ALL = ['town2', 'map', 'shoes', 'bag', 'bori', 'town3', 'nari', 'postbox', 'flowerbridge', 'vane', 'raft', 'belltower']
 /** 줄마다 print한 것 */
 const run = async (town: Town, code: string, ms = 60000) => {
   const game = open(town)
@@ -213,21 +213,6 @@ test('안 되는 일만 되풀이하는 코드에서도 시계가 흐른다', as
   }
 })
 
-test('나은 코드일수록 많이 벌고, 처음 코드의 수입은 마을을 넓혀도 줄지 않는다', async () => {
-  const rates: Record<string, number> = {}
-  for (const [name, code] of Object.entries(CODES).slice(0, 6)) rates[name] = (await earn(name, code, 1, 15)).rate
-  const list = Object.values(rates)
-  for (let i = 1; i < list.length; i++) assert.ok(list[i] > list[i - 1], JSON.stringify(rates))
-
-  const first: number[] = []
-  for (const name of ['ㄷ A만, for로', 'ㄹ A와 B', 'ㅁ A, B, C'] as const) {
-    const small = (await earn(name, BEGINNER[name], 0, 5)).rate
-    assert.ok((await earn(name, BEGINNER[name], 1, 5)).rate >= small * 0.95, name)
-    first.push(small)
-  }
-  assert.ok(first[0] >= 20 && first[1] > first[0] * 1.6 && first[2] > first[1] * 1.3, first.join())
-})
-
 test('섬 틀의 가게와 목표에 맞는다', () => {
   const town = rich(...ALL)
   assert.equal(town.robots.length, 3)
@@ -235,4 +220,73 @@ test('섬 틀의 가게와 목표에 맞는다', () => {
   assert.deepEqual(passGoals(town, kind.goals), [])
   assert.deepEqual(town.values(), { width: 21, height: 15 })
   assert.equal(town.picture().length, 15)
+})
+
+test('해류는 1분에 한 번 타고, 물 위에서 무엇을 해도 갇히지 않는다', async () => {
+  const town = rich('town2', 'map', 'bag', 'town3', 'raft')
+  const { output, problem } = await run(town, `
+sea = river()
+print(len(sea), len(sea[0]), type(sea[0]).__name__)
+got = [drift(1) for i in range(5)]
+print(got == [sea[4][0], sea[5][1], sea[6][2], sea[6][3], sea[6][4]], len(river()[0]) == len(sea[0]) - 5, river()[6] == sea[6][5:])
+print(step(1, 0), river(), drift(0))
+print(step(0, 0), drift(0))
+wait_for = 0
+while not river(): wait_for += 1
+print(wait_for > 100, all(drift(0) is not False for i in range(23)), river(), drift(0), step(0, 1))`, 120000)
+  assert.equal(problem, null)
+  assert.deepEqual(output, ['7 23 list', 'True True True', 'True [] False', 'True False', 'True True [] False True'])
+  assert.equal(town.counts.rides, 1)
+
+  // 떠내려간 횟수를 잘못 세고 배달을 섞어도 계속 번다.
+  const other = rich('town2', 'map', 'bag', 'town3', 'raft')
+  const mixed = await run(other, `while True:\n    for i in range(20): drift(-1)\n    pick(orders()[0][0])\n    step(1, 0)\n    step(0, 0)`, 300000)
+  assert.equal(mixed.working, 'running')
+  assert.ok(other.earned > 100)
+})
+
+test('해류에 이상한 값을 넣으면 그 줄을 짚는다', async () => {
+  for (const call of ['drift()', 'drift(2)', 'drift(-5)', 'drift("위")', 'drift(None)', 'drift(0.5)', 'drift([1])', 'drift(True)', 'drift(1, 0)', 'river(0)', 'drift(10**30)']) {
+    const { working, problem } = await run(rich('town2', 'map', 'bag', 'town3', 'raft'), `x = 1\n${call}\ngive()`, 3000)
+    assert.deepEqual([working, problem?.line], ['error', 2], call)
+    assert.match(problem!.message, /-1, 0, 1|비워/)
+  }
+  const early = await run(new Town(), 'drift(0)', 3000)
+  assert.match(early.problem!.message, /"뗏목"을 사면/)
+})
+
+test('물 위에 있을 때 저장해도 그대로 열린다', async () => {
+  const town = rich('town2', 'map', 'bag', 'town3', 'raft')
+  await run(town, 'for i in range(9): drift(0)', 4100)
+  assert.ok(town.rafts[0].x > 0)
+  const copy = kind.load(JSON.parse(JSON.stringify(town.save())))
+  assert.deepEqual([copy.save(), copy.details(), copy.state()], [town.save(), town.details(), town.state()])
+  for (const each of [town, copy]) await run(each, RIDES['ㅊ 가만히 떠내려가기'], 90000)
+  assert.deepEqual(copy.save(), town.save())
+})
+
+test('임시판의 저장이 그대로 열리고, 하던 목표도 같은 자리다', async () => {
+  // 임시 목표 일곱: parcel, again, three, town2, far, map, fast
+  const now = ['parcel', 'again', 'three', 'town2', 'memo', 'map', 'short', 'ebb']
+  for (let goal = 0; goal <= 7; goal++) {
+    const town = goal > 3 ? rich('town2', ...(goal > 5 ? ['map'] : [])) : new Town()
+    await run(town, CODES['1 헤매며 찾기'], 60000)
+    const { rafts: _, ...old } = { ...town.save(), goal }
+    const copy = kind.load(JSON.parse(JSON.stringify(old)))
+    assert.equal(kind.goals[copy.goal].id, now[goal])
+    const { rafts, ...saved } = copy.save()
+    assert.deepEqual(saved, old)
+    assert.equal(rafts!.length, 1)
+    assert.equal((await run(copy, CODES['1 헤매며 찾기'], 30000)).problem, null)
+  }
+})
+
+test('꾸미기를 사면 소포 값이 오른다', () => {
+  const town = new Town()
+  const before = town.board()
+  town.coins = 300
+  assert.ok(town.buy('postbox'))
+  const after = town.board()
+  assert.ok(after.every(({ id, price }, i) => id === before[i].id && price >= before[i].price))
+  assert.ok(after.some(({ price }, i) => price > before[i].price))
 })

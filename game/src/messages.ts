@@ -11,6 +11,8 @@ export type ToWorker =
   | { type: 'stop'; robot: number }
   | { type: 'buy'; id: string }
   | { type: 'order-done' }
+  /** 갈림길 섬의 편지를 풀었다. 같은 편지를 다시 알려도 보상은 한 번뿐이다. */
+  | { type: 'mail-done'; id: string; amount: number }
   /** 섬을 멈추고 마지막 저장을 달라. 답은 left */
   | { type: 'leave' }
 

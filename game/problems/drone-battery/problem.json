@@ -1,0 +1,24 @@
+{
+  "id": "drone-battery",
+  "version": 1,
+  "title": "드론 촬영 일정",
+  "function": "solution",
+  "params": [
+    {"name": "views", "type": "int[]"},
+    {"name": "k", "type": "int"}
+  ],
+  "returns": "int",
+  "solve_minutes": 30,
+  "examples": [
+    {
+      "args": [[20, 50, 40, 90], 1],
+      "expected": 140,
+      "explain": "첫날 충전하면 이미 가득 차 있어 1칸 그대로입니다. 둘째 날 찍고, 셋째 날 충전하고, 넷째 날 찍으면 50 + 90 = 140명입니다."
+    },
+    {
+      "args": [[30, 10, 60, 70, 20], 2],
+      "expected": 160,
+      "explain": "둘째 날에만 충전합니다. 첫날 1칸이 남고, 둘째 날 다시 2칸이 되어 셋째 날과 넷째 날을 찍습니다. 마지막 날에는 배터리가 없습니다. 30 + 60 + 70 = 160명입니다."
+    }
+  ]
+}

@@ -216,11 +216,52 @@ while True:
     walk(route(bfs(here), (0, 0)))`
 }
 
+/** 해류만 되풀이해 타는 코드. 배달은 하지 않는다. */
+export const RIDES = {
+  'ㅊ 가만히 떠내려가기': `while True:
+    drift(0)`,
+  'ㅋ 왔다 갔다': `while True:
+    drift(1)
+    drift(-1)`,
+  'ㅌ 바로 앞이 큰 쪽으로': `while True:
+    y = 3
+    sea = river()
+    if not sea:
+        step(0, 1)
+        step(0, 0)
+        continue
+    for x in range(len(sea[0])):
+        turn = max((0, -1, 1), key=lambda turn: sea[y + turn][x] if 0 <= y + turn < 7 else -1)
+        y += turn
+        drift(turn)`,
+  'ㅍ 끝에서부터 적어 두기': `def plan(sea):
+    high, wide = len(sea), len(sea[0])
+    best = [[0] * (wide + 1) for y in range(high)]
+    for x in range(wide - 1, -1, -1):
+        for y in range(high):
+            best[y][x] = max(sea[n][x] + best[n][x + 1] for n in (y - 1, y, y + 1) if 0 <= n < high)
+    return best
+
+while True:
+    sea = river()
+    if not sea:
+        step(0, 1)
+        step(0, 0)
+        continue
+    best = plan(sea)
+    y = 3
+    for x in range(len(sea[0])):
+        ways = [n for n in (y, y - 1, y + 1) if 0 <= n < len(sea)]
+        to = max(ways, key=lambda n: sea[n][x] + best[n][x + 1])
+        drift(to - y)
+        y = to`
+}
+
 /** 이 크기의 마을에서 돌려 분당 조개를 잰다. 가방은 5와 6에만 준다. */
 export async function earn(name: string, code: string, size: number, minutes: number, seed = SEED) {
   const town = new Town(seed)
   town.coins = 1e9
-  for (const id of ['town2', 'map', 'bag', 'town3'].slice(0, [0, 3, 4][size])) town.buy(id)
+  for (const id of ['town2', 'map', 'bag', 'town3', 'raft'].slice(0, [0, 3, 5][size])) town.buy(id)
   // 순서대로 사야 큰 마을이 열리니 산 뒤에 뺀다.
   if (!/^[567]/.test(name)) town.owned.delete('bag')
   if (size === 0) for (const id of ['map', 'bag']) if (id === 'map' || /^[567]/.test(name)) town.owned.add(id)
@@ -235,7 +276,7 @@ export async function earn(name: string, code: string, size: number, minutes: nu
 if (process.argv[1]?.endsWith('play-town.ts')) {
   const [size, minutes, maps] = [0, 30, 1].map((usual, i) => Number(process.argv[i + 2] ?? usual))
   const only = process.argv[5]
-  for (const [name, code] of Object.entries({ ...BEGINNER, ...CODES })) {
+  for (const [name, code] of Object.entries({ ...BEGINNER, ...CODES, ...(size === 2 && RIDES) })) {
     if (only && !only.includes(name[0])) continue
     const rates: number[] = []
     let counts = {}

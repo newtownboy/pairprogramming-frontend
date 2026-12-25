@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { bytes } from '../again.ts'
 import { Kit, ball, clamp, hash, mix, pop, smooth, tube } from './geo.ts'
 import type { Direction } from '../shared/island.ts'
 import tori from './tori.glb?url'
@@ -27,15 +28,11 @@ const pictures = {
 }
 loader.register((parser) => { parser.textureLoader = pictures as unknown as THREE.TextureLoader; return { name: 'image-tag' } })
 /** 토리 해달, 보리 하늘다람쥐, 나리 레서판다. 뼈대가 같아 움직임을 함께 씁니다. */
-const read = async (url: string) => {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error('친구들 모델을 읽지 못했습니다.')
-  return (await loader.parseAsync(await r.arrayBuffer(), '')).scene
-}
+const read = async (url: string) => (await loader.parseAsync(await bytes(url), '')).scene
 const MODELS: (THREE.Group | null)[] = [await read(tori), null, null]
 // 나중에 오는 친구들은 첫 화면이 뜬 뒤에 읽습니다. 끝내 못 읽으면 토리 모습으로 옵니다.
 void (async () => {
-  for (const [i, url] of [bori, nari].entries()) MODELS[i + 1] = await read(url).catch(() => read(url)).catch(() => MODELS[0])
+  for (const [i, url] of [bori, nari].entries()) MODELS[i + 1] = await read(url).catch(() => MODELS[0])
 })()
 /** 모델을 다 읽어 섬에 나올 수 있는지 */
 export const isReady = (nth: number) => MODELS[nth % MODELS.length] !== null
@@ -175,8 +172,16 @@ export class Tori {
     this.paper.visible = false
     body.add(this.paper)
     // 머리에 이는 소포. 어느 쪽으로 걸어도 보입니다.
-    this.box = new THREE.Mesh(new Kit().add(new THREE.BoxGeometry(1.15, 0.8, 0.95), '#B9783F', { top: '#E2A765' })
-      .add(new THREE.BoxGeometry(0.24, 0.83, 0.98), '#EE5B3B', { top: '#FF8262' }).add(new THREE.BoxGeometry(1.18, 0.83, 0.2), '#EE5B3B', { top: '#FF8262' }).done(), solid)
+    // 가방에 여럿 담으면 셋까지 쌓아 보입니다. 같은 모양 셋을 이어 두고 든 만큼만 그립니다.
+    const stack = new Kit()
+    for (const [y, turn, size] of [[0, 0.04, 1], [0.72, -0.2, 0.86], [1.34, 0.24, 0.74]]) {
+      const c = Math.cos(turn), s = Math.sin(turn), put = (w: number, h: number, d: number, color: string, top: string, x = 0, up = 0, z = 0) =>
+        stack.add(new THREE.BoxGeometry(w, h, d), color, { at: [(x * c + z * s) * size, y + up * size, (z * c - x * s) * size], turn: [0, turn, 0], size, top })
+      put(1.15, 0.74, 0.95, '#B9783F', '#E2A765'); put(0.2, 0.78, 0.99, '#EE5B3B', '#FF8262'); put(1.19, 0.78, 0.18, '#EE5B3B', '#FF8262')
+      // 매듭과 주소 쪽지
+      put(0.34, 0.12, 0.16, '#EE5B3B', '#FF9A7E', 0, 0.43, 0); put(0.34, 0.26, 0.02, '#F3F6E9', '#FFFDF2', 0.33, 0.12, 0.49)
+    }
+    this.box = new THREE.Mesh(stack.done(), solid)
     this.box.castShadow = true
     this.box.visible = false
     body.add(this.box)
@@ -372,6 +377,7 @@ export class Tori {
     this.bend('cork', 0, 0, -cork * 0.5, [cork * 0.34, cork * 0.16, 0])
     this.box.visible = this.held > 0
     if (this.box.visible) {
+      if (this.load) this.box.geometry.setDrawRange(0, (this.box.geometry.getAttribute('position').count / 3) * Math.min(3, this.load))
       this.box.position.set(0, BOX + (this.act === 'move' && !calm ? Math.sin(Math.PI * k) * 0.12 : 0), 0.05)
       this.box.scale.setScalar(this.held)
     }

@@ -14,10 +14,7 @@ export const cropGeometry = (kind: string, stage: number) => model(stage === 0 ?
 type Make = () => THREE.BufferGeometry
 const make = (...names: string[]): Record<string, Make> => Object.fromEntries(names.map((n) => [n, () => model(n)]))
 
-export const TILE: Record<string, Make> = { ...make('soil', 'grass', 'water'), rock: () => model('boulder'),
-  // 밝은 모랫길. 칸을 셀 수 있게 가장자리에 틈을 조금 둡니다.
-  path: () => new Kit().add(new THREE.BoxGeometry(0.95, 0.1, 0.95), '#D9B87C', { at: [0, 0.05, 0], top: '#F0D9A0' }).done()
-}
+export const TILE: Record<string, Make> = { ...make('soil', 'grass', 'water'), rock: () => model('boulder') }
 export const NATURE: Record<string, Make> = make('round', 'pine', 'blossom', 'bush', 'tuft', 'flower', 'stone', 'crag')
 
 /** 건물. body는 햇빛을 받고 glow는 밤에 켜지고 spin은 돕니다. */

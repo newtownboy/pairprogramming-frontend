@@ -16,7 +16,15 @@ export function applySettings(value: Settings, root = document.documentElement) 
   root.dataset.motion = value.motion
 }
 
-export function createSettings(on: { change: (value: Settings) => void; /** 소리를 바꾼 뒤 한 번 들려주기 */ tryVolume?: () => void; reset?: () => void }) {
+export type Backup = {
+  save: () => void
+  /** 고른 파일을 살펴본다. 쓸 수 있으면 무엇이 들었는지 한 줄, 아니면 null */
+  look: (file: File) => Promise<string | null>
+  /** 살펴본 것으로 바꾼다. 못 바꾸면 false */
+  use: () => boolean
+}
+
+export function createSettings(on: { change: (value: Settings) => void; /** 소리를 바꾼 뒤 한 번 들려주기 */ tryVolume?: () => void; reset?: () => void; backup?: Backup }) {
   let now = { ...defaultSettings }
   const change = (part: Partial<Settings>) => {
     now = { ...now, ...part }
@@ -38,6 +46,25 @@ export function createSettings(on: { change: (value: Settings) => void; /** 소�
   const size = choose<Settings['codeSize']>('set-size', '코드 글자 크기', [[13, '작게'], [15, '보통'], [18, '크게']], (codeSize) => change({ codeSize }))
   const motion = choose<Settings['motion']>('set-motion', '움직임', [['system', '컴퓨터대로'], ['full', '모두 켜기'], ['reduced', '줄이기']], (value) => change({ motion: value }))
 
+  const told = h('p', { class: 'backup-say', role: 'status' })
+  const swap = h('div', { class: 'backup-row', hidden: true },
+    h('button', { class: 'btn btn-dark small', type: 'button', onclick: () => { swap.hidden = true; if (!on.backup!.use()) say(told, '이 브라우저에 저장하지 못했어요. 지금 진행은 그대로예요.') } }, '바꾸기'),
+    h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { swap.hidden = true; say(told, '') } }, '그만두기'))
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+    const picked = file.files?.[0]
+    if (!picked) return
+    const found = await on.backup!.look(picked).catch(() => null)
+    file.value = ''
+    swap.hidden = !found
+    say(told, found ? `${found} 지금 진행이 이것으로 바뀌고, 되돌릴 수 없어요. 코드는 적용을 눌러야 돌아요.` : '토리의 섬에서 내보낸 파일이 아니거나 깨졌어요. 지금 진행은 그대로예요.')
+  } })
+  const backup = on.backup && h('fieldset', { class: 'backup' }, h('legend', {}, '진행 지키기'),
+    h('p', {}, '진행은 이 브라우저에만 있어요. 파일로 내보내 두면 지워져도 되찾을 수 있어요.'),
+    h('div', { class: 'backup-row' },
+      h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { swap.hidden = true; on.backup!.save(); say(told, '파일로 내보냈어요.') } }, '내보내기'),
+      h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => file.click() }, '가져오기'), file),
+    told, swap)
+
   const el = h(
     'dialog',
     { class: 'settings panel', 'aria-label': '설정' },
@@ -45,6 +72,7 @@ export function createSettings(on: { change: (value: Settings) => void; /** 소�
     h('div', { class: 'volume' }, h('label', { for: 'set-volume' }, '소리'), speaker, volume, level),
     size.el,
     motion.el,
+    backup,
     on.reset && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => (el.close(), on.reset!()) }, '섬을 처음부터 다시')
   )
   el.addEventListener('click', (e) => e.target === el && el.close())
@@ -67,6 +95,6 @@ export function createSettings(on: { change: (value: Settings) => void; /** 소�
       show()
       applySettings(now)
     },
-    open: () => el.showModal()
+    open: () => { swap.hidden = true; say(told, ''); el.showModal() }
   }
 }

@@ -59,6 +59,8 @@ const drawings = {
   sheep: face('#D9DDCB', 'M6 7l5-2 6 2 3 5-3 6H6l-4-5z') + face('#B9A48E', 'M6 17h2v5H6z', 'M14 17h2v5h-2z') + face(dark, 'M16 8l5-1 2 4-3 5-4-2z'),
   boat: face('#EFE6CF', 'M11 2v12H3z') + face('#F0D9A0', 'M13 5v9h7z') + face(coral, 'M2 16h20l-4 6H6z'),
   lighthouse: face('#CBD3BA', 'M9 8h6l2 14H7z') + face(coral, 'M8.5 12h7l.5 4H8z', 'M8 5l4-4 4 4z') + face('#F0D9A0', 'M9 5h6v3H9z'),
+  bell: face('#C4933A', 'M12 4l5 3 2 10H5L7 7z') + face('#E3B95A', 'M12 4L7 7 5 17h7z', 'M3 17h18v2.500H3z') + face('#8A5A3C', 'M10.5 1h3v4h-3z', 'M10 20h4l-1 3h-2z'),
+  vane: face('#6B4330', 'M11 8h2v15h-2z', 'M7 21h10v2H7z') + face(coral, 'M2 6h13V3l7 4.500-7 4.500V9H2l3-1.500z'),
   // 알림과 단추. 글자색을 따라갑니다.
   lock: face('currentColor', 'M4 11h16v11H4z') + line('M7.5 11V6l2-3h5l2 3v5'),
   flag: face('currentColor', 'M4 2h2.500v20H4z', 'M8 3h13l-4 5 4 5H8z'),

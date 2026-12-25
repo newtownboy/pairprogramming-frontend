@@ -1,6 +1,6 @@
 // 소리를 낼지, 얼마나 크게 낼지, 몇 번째 음으로 낼지 정합니다. 소리 장치 없이도 시험할 수 있게 떼어 두었습니다.
 
-export type SoundName = 'harvest' | 'plant' | 'buy' | 'record' | 'goal' | 'fail' | 'letter' | 'apply'
+export type SoundName = 'harvest' | 'plant' | 'buy' | 'record' | 'goal' | 'fail' | 'letter' | 'apply' | 'bell'
 
 export type GateAnswer = { step: number; loudness: number }
 
@@ -13,7 +13,8 @@ const REST: Record<SoundName, number> = {
   goal: 1000,
   fail: 700,
   letter: 1200,
-  apply: 150
+  apply: 150,
+  bell: 4000
 }
 
 /** 이 시간(ms) 안에 이어서 수확하면 음이 한 칸 올라갑니다. */

@@ -1,0 +1,24 @@
+{
+  "id": "trip-dinner",
+  "version": 1,
+  "title": "여행의 저녁",
+  "function": "solution",
+  "params": [
+    {"name": "menus", "type": "int[][][]"},
+    {"name": "budget", "type": "int"}
+  ],
+  "returns": "int",
+  "solve_minutes": 30,
+  "examples": [
+    {
+      "args": [[[[8, 50], [3, 35]], [[9, 90], [2, 10]]], 12],
+      "expected": 125,
+      "explain": "첫날 3천 원, 둘째 날 9천 원짜리를 먹으면 12천 원으로 만족도가 35 + 90 = 125입니다. 첫날 8천 원짜리를 먹으면 둘째 날에는 2천 원짜리밖에 못 먹습니다."
+    },
+    {
+      "args": [[[[5, 10]], [[6, 80], [7, 90]]], 10],
+      "expected": -1,
+      "explain": "가장 싼 것만 골라도 11천 원이 필요합니다."
+    }
+  ]
+}

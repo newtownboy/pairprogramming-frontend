@@ -45,3 +45,12 @@ view.play(events)                             // 행동이 시작될 때. ms 동
 - 가볍게: 밭 칸과 작물은 수백 번 그려지므로 하나에 삼각형 400개 안쪽으로. 파일은 모두 합쳐 1MB 안팎으로 둡니다.
 - 밭이 9칸을 넘으면 그림자는 두 장에 한 번만 다시 그립니다.
 - 모델은 첫 화면 전에 한 번 읽습니다(`models.ts`). 빌드하면 오프라인 저장 목록에도 들어갑니다.
+
+## 갈림길 섬
+- `town-land.ts`: 땅의 높이와 색. `Span.town`(길인 칸, 잠긴 칸)이 있으면 `land.ts`가 이쪽을 씁니다.
+- `town.ts`: 집, 문패, 바위, 울타리, 부두 다리. 길 위에 부두(`dock`)가 있는 상태면 갈림길 섬으로 봅니다. 집은 옆의 막힌 칸에 걸쳐 서고, 실제 집 칸에는 지붕과 같은 색의 고리가 있습니다.
+- `town.glb`: `art/world/town.py`의 모델. 첫 화면이 뜬 뒤에 읽습니다. 만들기: `blender -b --factory-startup -noaudio -P art/world/build_town.py -- src/view/town.glb`
+- `town-show.ts`: 움직이는 것. 튀어나오는 조개, 해류를 타는 뗏목, 꾸미기(`postbox`, `flowerbridge`, `vane`, `raft`, `belltower`), 종탑이 울리는 장면.
+- 뗏목은 `drift` 사건으로 움직이고, 섬 뒤쪽 바다를 돌아 동쪽으로 갑니다. 저장을 다시 열어 사건이 없으면 다음 `drift`부터 보입니다.
+- 종탑은 `decor`에 `belltower`가 새로 들어온 순간 울립니다. 이미 있던 섬을 열 때는 울리지 않습니다.
+- 확인: `art.html?scene=town&size=0|1|2&tide=1&decor=postbox,vane,raft`

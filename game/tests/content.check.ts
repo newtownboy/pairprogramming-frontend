@@ -20,10 +20,10 @@ test('도감의 예시는 그대로 넣어도 돈다', async () => {
 
 test('편지 문제는 연습용이고, 유형과 힌트는 화면 코드에 없다', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-  const used = read('../src/judge.worker.ts') + read('../src/letter.ts')
+  const used = read('../src/judge.worker.ts') + read('../src/letter.ts') + read('../src/papers.ts')
   const names = new Set([...used.matchAll(/problems\/([\w-]+)\//g)].map((each) => each[1]))
   assert.equal(names.size, 1)
   assert.equal(JSON.parse(read(`../problems/${[...names][0]}/hidden.json`)).purpose, 'practice')
   assert.doesNotMatch(used, /hidden\.json/)
-  assert.doesNotMatch(read('../src/letter.ts'), /solution\.py|slow\.py|wrong_/)
+  assert.doesNotMatch(read('../src/letter.ts') + read('../src/papers.ts'), /solution\.py|slow\.py|wrong_/)
 })
