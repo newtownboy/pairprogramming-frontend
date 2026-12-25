@@ -1,11 +1,13 @@
 import { firstMeets, forecast, growth, KINDS, samples, type Exam, type Skill } from '../../engine/skill.ts'
+import { HABITS, mended, openHabits, tally, type Habits } from '../../engine/habits.ts'
+import { HABIT_NAMES, HABIT_TEXTS, MISTAKES } from '../content/habits.ts'
 import { CHANGE_TEXTS, EXAM_TEXTS, forecastText, growthText, KIND_NAMES, rangeText, SKILL_TEXTS } from '../content/skill.ts'
-import { h } from './dom.ts'
+import { h, rich } from './dom.ts'
 import { icon } from './icons.ts'
 
 /** 푼 기록으로 늘었는지와 합격 어림을 보여 주는 창. 계산에 0.1~0.3초가 걸려 열 때와 시험을 바꿀 때만 센다. */
 export function createSkill() {
-  let exam: Exam = 'normal', skill: Skill = {}
+  let exam: Exam = 'normal', skill: Skill = {}, habits: Habits = openHabits(null, 0)
   const body = h('div', { class: 'skill-body' })
   const exams = h('div', { class: 'choices', role: 'radiogroup', 'aria-label': '시험' }, ...(Object.keys(EXAM_TEXTS) as Exam[]).map((id) =>
     h('label', {}, h('input', { type: 'radio', name: 'skill-exam', value: id, checked: id === exam, onchange: () => { exam = id; draw() } }), h('span', {}, EXAM_TEXTS[id].title))))
@@ -21,6 +23,8 @@ export function createSkill() {
     const pairs = grown.pairs.filter(({ before, after }) => seen.has(before.id) && seen.has(after.id))
     const meets = firstMeets(list).filter((each) => seen.has(each.id))
     const old = Object.values(skill).some((each) => each.solved !== null && each.spent === null)
+    const mistakes = mended(habits), open = habits.notes.filter((each) => !each.fixed).length
+    const { problems, used } = tally(habits), styles = HABITS.filter((each) => used[each])
     const picked = document.activeElement instanceof HTMLInputElement && exams.contains(document.activeElement) ? document.activeElement : null
     body.replaceChildren(h('div', {},
       h('h3', {}, SKILL_TEXTS.forecast), exams, h('p', { class: 'skill-soft' }, EXAM_TEXTS[exam].text),
@@ -31,15 +35,21 @@ export function createSkill() {
       told.ready && h('h3', {}, SKILL_TEXTS.kinds),
       told.ready && rows(told.kinds.map(({ kind, range }) => [KIND_NAMES[kind], range && solved.some((each) => each.kind === kind) ? rangeText(range) : SKILL_TEXTS.noRange])),
       meets.length > 0 && h('h3', {}, SKILL_TEXTS.meets),
-      meets.length > 0 && rows(KINDS.flatMap((kind) => meets.filter((each) => each.kind === kind)).map(({ kind, right, taught }) => [KIND_NAMES[kind], `${right ? SKILL_TEXTS.meetRight : SKILL_TEXTS.meetNot}${taught ? '' : ` ${SKILL_TEXTS.untaught}`}`]))
+      meets.length > 0 && rows(KINDS.flatMap((kind) => meets.filter((each) => each.kind === kind)).map(({ kind, right, taught }) => [KIND_NAMES[kind], `${right ? SKILL_TEXTS.meetRight : SKILL_TEXTS.meetNot}${taught ? '' : ` ${SKILL_TEXTS.untaught}`}`])),
+      h('h3', {}, HABIT_TEXTS.mistakes),
+      mistakes.length > 0 && rows(mistakes.map(({ label, times }) => [MISTAKES[label].title, `${rich(MISTAKES[label].why).textContent} ${HABIT_TEXTS.times(times)}`])),
+      (open > 0 || !mistakes.length) && h('p', {}, open ? HABIT_TEXTS.open(open) : HABIT_TEXTS.none),
+      styles.length > 0 && h('h3', {}, HABIT_TEXTS.styles),
+      styles.length > 0 && rows(styles.map((each) => [HABIT_NAMES[each], HABIT_TEXTS.used(problems, used[each])]))
     ))
     picked?.focus()
   }
 
   return {
     el,
-    open(value: Skill) {
+    open(value: Skill, record: Habits) {
       skill = value
+      habits = record
       draw()
       el.showModal()
     }

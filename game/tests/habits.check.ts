@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { loadPyodide } from 'pyodide'
-import { articles, HABITS, LABELS, MOST, openHabits, similar, submitted, tally, type Habit, type Label, type Reading } from '../engine/habits.ts'
-import { PROBLEMS } from '../engine/skill.ts'
+import { articles, forgetHabits, HABITS, LABELS, mended, MOST, openHabits, similar, submitted, tally, type Habit, type Label, type Reading } from '../engine/habits.ts'
+import { forgetSkill, judged, openProblem, openSkill, PROBLEMS, samples } from '../engine/skill.ts'
 import { GUIDE, HABIT_NAMES, MISTAKES, SHELF, SYNTAX, TOWN_GUIDE, TOWN_SYNTAX } from '../src/content/index.ts'
 
 const file = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -102,6 +102,30 @@ test('저장했다 열어도 같고, 망가진 저장은 그 줄만 버린다', 
   const good = record.notes[0]
   assert.deepEqual(openHabits({ notes: [null, 3, { ...good, label: 'toString' }, { ...good, at: 'x' }, { ...good, code: 'print(1)' }], styles: [null, ['없는 문제', []], ['day-work', ['heap', '<b>']]] }, T), record)
   for (const broken of [3, 'x', [], { notes: 1, styles: {} }]) assert.deepEqual(openHabits(broken, T), { notes: [], styles: [] })
+})
+
+test('고친 실수를 모아 보여 주고, 지우면 남지 않는다', () => {
+  const record = openHabits(null, T)
+  for (const [i, id] of ['day-work', 'room-heat', 'exit-guide'].entries()) {
+    submitted(record, id, reading(i < 2 ? ['shared-rows'] : ['late-mark']), 'wrong', 0, T)
+    submitted(record, id, reading([], ['dict']), 'pass', 0, T)
+  }
+  submitted(record, 'day-work', reading(['one-way']), 'wrong', 0, T)
+  assert.deepEqual(mended(record), [{ label: 'shared-rows', times: 2 }, { label: 'late-mark', times: 1 }])
+  forgetHabits(record)
+  assert.deepEqual(record, openHabits(null, T))
+})
+
+test('실력 기록을 지워도 푼 문제가 새 문제로 다시 재어지지 않는다', () => {
+  const skill = {}
+  openProblem(skill, 'day-work', T)
+  judged(skill, 'day-work', true, T)
+  assert.equal(samples(skill).length, 1)
+  forgetSkill(skill)
+  const again = openSkill(JSON.parse(JSON.stringify(skill)), null, T)
+  openProblem(again, 'day-work', T)
+  judged(again, 'day-work', false, T)
+  assert.deepEqual([samples(again).length, again['day-work'].solved, again['day-work'].first], [0, T, null])
 })
 
 test('닮은 기록: 같은 실수, 같은 유형, 최근 차례로 3개까지. 닮은 것이 없으면 비운다', () => {

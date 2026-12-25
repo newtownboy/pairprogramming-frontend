@@ -26,7 +26,7 @@ export type Backup = {
   use: () => boolean
 }
 
-export function createSettings(on: { change: (value: Settings) => void; /** 소리를 바꾼 뒤 한 번 들려주기 */ tryVolume?: () => void; reset?: () => void; backup?: Backup; skill?: () => void }) {
+export function createSettings(on: { change: (value: Settings) => void; /** 소리를 바꾼 뒤 한 번 들려주기 */ tryVolume?: () => void; reset?: () => void; backup?: Backup; skill?: () => void; /** 풀이 기록 지우기 */ forget?: () => void }) {
   let now = { ...defaultSettings }
   const change = (part: Partial<Settings>) => {
     now = { ...now, ...part }
@@ -68,14 +68,25 @@ export function createSettings(on: { change: (value: Settings) => void; /** 소�
     on.backup.saveLost && h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { swap.hidden = true; on.backup!.saveLost!(); say(told, '열지 못한 저장을 파일로 내보냈어요.') } }, '열지 못한 저장 내보내기'),
     told, swap)
 
-  const el = h(
+  const forgot = h('p', { class: 'backup-say', role: 'status' })
+  const sure = h('div', { class: 'backup-row', hidden: true },
+    h('button', { class: 'btn btn-dark small', type: 'button', onclick: () => { sure.hidden = true; on.forget!(); say(forgot, '풀이 기록을 지웠어요.') } }, '지우기'),
+    h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { sure.hidden = true; say(forgot, '') } }, '그만두기'))
+  const records = on.skill && h('fieldset', { class: 'backup' }, h('legend', {}, '풀이 기록'),
+    h('p', {}, '첫 제출, 걸린 시간, 실수의 이름을 이 브라우저에만 적어 두고 밖으로 보내지 않아요.'),
+    h('div', { class: 'backup-row' },
+      h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => (el.close(), on.skill!()) }, '내 실력 보기'),
+      on.forget && h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { sure.hidden = false; say(forgot, '실력과 실수의 기록이 지워지고, 되돌릴 수 없어요. 섬과 푼 편지는 그대로예요.') } }, '기록 지우기')),
+    forgot, sure)
+
+  const el: HTMLDialogElement = h(
     'dialog',
     { class: 'settings panel', 'aria-label': '설정' },
     h('div', { class: 'drawer-head' }, h('h2', {}, '설정'), h('button', { class: 'tool', type: 'button', 'aria-label': '설정 닫기', title: '닫기 (Esc)', onclick: () => el.close() }, icon('close', 20))),
     h('div', { class: 'volume' }, h('label', { for: 'set-volume' }, '소리'), speaker, volume, level),
     size.el,
     motion.el,
-    on.skill && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => (el.close(), on.skill!()) }, '내 실력 보기'),
+    records,
     backup,
     on.reset && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => (el.close(), on.reset!()) }, '섬을 처음부터 다시')
   )
@@ -99,6 +110,6 @@ export function createSettings(on: { change: (value: Settings) => void; /** 소�
       show()
       applySettings(now)
     },
-    open: () => { swap.hidden = true; say(told, ''); el.showModal() }
+    open: () => { swap.hidden = sure.hidden = true; say(told, ''); say(forgot, ''); el.showModal() }
   }
 }

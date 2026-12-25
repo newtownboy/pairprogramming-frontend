@@ -37,6 +37,8 @@ const DAY = 86400000
 
 /** habits.py의 답 */
 export type Reading = { labels: { label: Label; line: number }[]; habits: Habit[] }
+/** 채점의 답. 섬에서 돌고 있는 코드는 running */
+export type Verdict = 'pass' | 'wrong' | 'slow' | 'error' | 'running'
 
 /** 섬의 목표에는 유형이 없다. */
 export const kindOf = (source: string): Kind | null => PROBLEMS[source]?.[0] ?? null
@@ -47,7 +49,7 @@ function trim(record: Habits, now: number) {
 }
 
 /** 코드를 낼 때마다 부른다. 이름표는 채점 결과에 따라 달리 붙어서, 안 보인다고 고친 것은 아니다. 통과해야 고친 것으로 적는다. */
-export function submitted(record: Habits, source: string, reading: Reading, verdict: 'pass' | 'wrong' | 'slow' | 'error' | 'running', help: Help, now: number) {
+export function submitted(record: Habits, source: string, reading: Reading, verdict: Verdict, help: Help, now: number) {
   const open = record.notes.filter((each) => each.source === source && !each.fixed)
   const found = new Set(reading.labels.map((each) => each.label))
   for (const note of open) {
@@ -81,6 +83,18 @@ export function articles(source: string, labels: Label[], shelf: { labels: Recor
 export function tally(record: Habits) {
   const used = Object.fromEntries(HABITS.map((each) => [each, record.styles.filter(([, habits]) => habits.includes(each)).length]))
   return { problems: record.styles.length, used: used as Record<Habit, number> }
+}
+
+/** 고친 실수를 이름표마다 모은다. 여러 문제에서 한 것부터. */
+export function mended(record: Habits) {
+  const count = new Map<Label, number>()
+  for (const { label, fixed } of record.notes) if (fixed) count.set(label, (count.get(label) ?? 0) + 1)
+  return [...count].map(([label, times]) => ({ label, times })).sort((a, b) => b.times - a.times)
+}
+
+export function forgetHabits(record: Habits) {
+  record.notes = []
+  record.styles = []
 }
 
 /** 저장을 읽는다. 모르는 이름표와 모양이 틀린 것은 버린다. */

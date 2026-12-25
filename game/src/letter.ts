@@ -1,5 +1,6 @@
 import problem from '../problems/coupon-use/problem.json'
 import statement from '../problems/coupon-use/statement.md?raw'
+import type { Reading, Verdict } from '../engine/habits.ts'
 import { button, el } from './dom.ts'
 import { Editor } from './editor.ts'
 import type { Paper } from './papers.ts'
@@ -20,7 +21,7 @@ export class Letter {
   /** 제출할 때마다 */
   onTry = () => {}
   /** 채점이 끝났을 때만. 채점기를 못 켠 것은 알리지 않는다. */
-  onJudged: (right: boolean) => void = () => {}
+  onJudged: (verdict: Verdict, reading: Reading) => void = () => {}
   /** 창이 보이는 동안 몇 초마다. ms: 앞서 알린 뒤 지난 시간, idle: 마지막으로 누르거나 움직인 뒤 지난 시간 */
   onLook: (ms: number, idle: number) => void = () => {}
   onDraft: (code: string) => void = () => {}
@@ -39,6 +40,8 @@ export class Letter {
   private passed = false
   private leaving = 0
   private waiting: string | null = null
+  /** 시간이 넘었을 때 쓸 이름표 */
+  private slow: Reading = { labels: [], habits: [] }
   private paper: Paper
   private timer = 0
   private watch: { stop: () => void; look: () => void } | null = null
@@ -119,6 +122,7 @@ export class Letter {
     worker.onmessage = ({ data }) => {
       if (worker !== this.worker) return
       if (data.type === 'ready') { this.ready = true; if (this.waiting !== null) this.send() }
+      if (data.type === 'reading') this.slow = data.reading
       if (data.type === 'case') {
         this.limit(data.limitMs + 2000)
         if (data.total) this.say(`확인하는 중이에요. ${data.index}/${data.total}`)
@@ -155,23 +159,23 @@ export class Letter {
   }
 
   private send() {
-    const { id, function: name, examples } = this.paper.problem
-    this.worker!.postMessage({ code: this.waiting, id, function: name, examples })
+    const { problem: { id, function: name, examples }, statement } = this.paper
+    this.worker!.postMessage({ code: this.waiting, id, function: name, examples, statement })
   }
 
   private limit(ms: number) {
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
       this.done()
-      this.onJudged(false)
+      this.onJudged('slow', this.slow)
       this.spawn()
       this.say('시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.', 'bad')
     }, ms)
   }
 
-  private finish({ verdict, line, message }: { verdict: string; line: number | null; message: string }) {
+  private finish({ verdict, line, message, reading }: { verdict: Verdict; line: number | null; message: string; reading: Reading }) {
     this.done()
-    this.onJudged(verdict === 'pass')
+    this.onJudged(verdict, reading)
     this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
     if (verdict !== 'pass') return

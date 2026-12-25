@@ -1,4 +1,5 @@
 import explain from './content/explain.py?raw'
+import habits from '../engine/python/habits.py?raw'
 import judge from '../engine/python/judge.py?raw'
 import cases from '../problems/cases.py?raw'
 import { again } from './again.ts'
@@ -17,13 +18,19 @@ startPython().then((python) => {
   python.FS.mkdirTree('/engine')
   python.FS.writeFile('/engine/explain.py', explain)
   python.FS.writeFile('/engine/judge.py', judge)
+  python.FS.writeFile('/engine/habits.py', habits)
   python.runPython('import sys; sys.path.insert(0, "/engine")')
-  const run = python.pyimport('judge').judge
+  const run = python.pyimport('judge').judge, read = python.pyimport('habits').read
   onmessage = async ({ data }) => {
     const files = await filesOf(data.id).catch(() => null)
     if (!files) return post({ type: 'broken', message: '채점 파일을 읽지 못함' })
+    // 이름표를 못 뽑아도 채점은 한다.
+    const reading = (verdict: string) => { try { return JSON.parse(read(data.code, 'letter', verdict, data.statement)) } catch { return { labels: [], habits: [] } } }
+    // 시간이 넘으면 이 Worker를 끝내므로, 느릴 때의 이름표를 먼저 알려 둔다.
+    post({ type: 'reading', reading: reading('slow') })
     const begin = (index: number, total: number, limit: number) => post({ type: 'case', index, total, limitMs: limit * 1000 })
-    post({ type: 'result', ...JSON.parse(run(data.code, data.function, JSON.stringify(data.examples), files, begin)) })
+    const result = JSON.parse(run(data.code, data.function, JSON.stringify(data.examples), files, begin))
+    post({ type: 'result', ...result, reading: reading(result.verdict) })
   }
   post({ type: 'ready' })
 }).catch((error) => post({ type: 'broken', message: String(error) }))

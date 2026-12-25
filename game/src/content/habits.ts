@@ -27,6 +27,16 @@ export const HABIT_NAMES: Record<Habit, string> = {
   sort: '차례대로 세우기', queue: '큐', heap: '힙', 'own-function': '함수로 나누기'
 }
 
+/** 내 실력 창의 글 */
+export const HABIT_TEXTS = {
+  mistakes: '고친 실수',
+  none: '아직 없어요. 편지를 풀다가 고친 실수가 여기에 모여요.',
+  times: (count: number) => `문제를 풀다가 ${count}번 고쳤어요.`,
+  open: (count: number) => `아직 푸는 중인 편지에 적어 둔 실수가 ${count}개 있어요. 편지를 풀면 여기에 보여요.`,
+  styles: '자주 쓰는 방법',
+  used: (problems: number, count: number) => `맞힌 문제 ${problems}개 가운데 ${count}개에서 썼어요.`
+}
+
 /** 함께 볼 도감 글의 이름. 앞에 있는 것부터 권한다. */
 export const SHELF: { labels: Record<Label, string[]>; kinds: Record<Kind, string[]> } = {
   labels: {

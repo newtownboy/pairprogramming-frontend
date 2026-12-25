@@ -14,7 +14,8 @@ import { Editor } from './editor.ts'
 import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
 import { isolate } from './isolate.ts'
-import { judged, look, openProblem, openSkill } from '../engine/skill.ts'
+import { forgetHabits, openHabits, submitted } from '../engine/habits.ts'
+import { forgetSkill, judged, look, openProblem, openSkill } from '../engine/skill.ts'
 import { wanted } from '../engine/wanted.ts'
 import { Letter } from './letter.ts'
 import { openMail, openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
@@ -40,6 +41,7 @@ const returning = Boolean(lost || Object.keys(store.islands).length > 1 || (stor
 if (!returning) Object.assign(store, { now: 'farm', islands: { farm: emptyIsland() } })
 const mail = store.mail = openMail(store.mail, Date.now())
 const skill = store.skill = openSkill(store.skill, store.mail, Date.now())
+const habits = store.habits = openHabits(store.habits, Date.now())
 const daily = store.daily = openDaily(store.daily, Date.now())
 /** 지금 있는 섬의 저장과 규칙 */
 let here = store.islands[store.now]
@@ -61,7 +63,7 @@ const envelope = createLetter({ accept: () => kind.id === 'farm' ? openLetter() 
 const bubble = createBubble()
 const river = createRiver()
 const welcome = createWelcome({ motion: () => { store.settings.motion = 'full'; settings.set(store.settings); keep() }, start: enter, fresh: startOver, back: enter })
-const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, skill: () => skillView.open(skill), backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
+const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, skill: () => skillView.open(skill, habits), forget() { forgetSkill(skill); forgetHabits(habits); keep() }, backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
 const skillView = createSkill()
 const toasts = createToasts()
 const layout = createLayout({
@@ -364,7 +366,7 @@ function openLetter() {
 function measure(paper: Letter, id: string) {
   openProblem(skill, id, Date.now())
   paper.onLook = (ms, idle) => look(skill, id, ms, idle)
-  paper.onJudged = (right) => { judged(skill, id, right, Date.now()); keep() }
+  paper.onJudged = (verdict, reading) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, 0, Date.now()); keep() }
 }
 letter.onDraft = (code) => { store.letter = code }
 letter.onPass = () => engine.tell({ type: 'order-done' })
@@ -522,7 +524,7 @@ function hear(message: FromWorker) {
   } else if (message.type === 'compared') compare(message)
   else if (message.type === 'rewarded') {
     const farm = kind.id === 'farm', ship = message.id?.startsWith('ship-')
-    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : ship ? `${DAILY_TEXTS.sent} ${count(message.amount)}조개를 받았어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm || ship ? 'boat' : 'letter', ...!farm && !ship && { action: { name: '내 실력', act: () => skillView.open(skill) } } })
+    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : ship ? `${DAILY_TEXTS.sent} ${count(message.amount)}조개를 받았어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm || ship ? 'boat' : 'letter', ...!farm && !ship && { action: { name: '내 실력', act: () => skillView.open(skill, habits) } } })
     sound.play('record')
     if (farm) talk('letterDone', { must: true, mood: 'happy' })
     else view.celebrate()

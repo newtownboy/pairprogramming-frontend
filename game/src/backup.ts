@@ -1,4 +1,5 @@
 import { openDaily } from '../engine/daily.ts'
+import { openHabits } from '../engine/habits.ts'
 import { ISLANDS, openSaved } from '../engine/islands.ts'
 import { openSkill } from '../engine/skill.ts'
 import type { Mail } from './mail.ts'
@@ -12,8 +13,8 @@ const LONGEST_CODE = 100_000
 /** 파일로 내보낼 글. 설정은 기기마다 다르니 넣지 않는다. */
 export const pack = (store: Store) => wrap(store)
 
-export function wrap({ version, now, islands, letter, mail, skill, daily, owed }: Partial<Store>) {
-  return JSON.stringify({ game: GAME, version, now, islands, letter, mail, skill, daily, owed })
+export function wrap({ version, now, islands, letter, mail, skill, habits, daily, owed }: Partial<Store>) {
+  return JSON.stringify({ game: GAME, version, now, islands, letter, mail, skill, habits, daily, owed })
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -54,6 +55,6 @@ export function unpack(text: string): Omit<Store, 'settings'> | null {
     if (!isCode(daily.ship.code)) daily.ship.code = null
     // 받을 사례는 배가 줄 수 있는 만큼까지만 믿는다.
     const owed = isObject(from.owed) && /^ship-\d+-[\d-]{10}$/.test(String(from.owed.id)) && isCount(from.owed.amount) && from.owed.amount <= 1000 ? { id: String(from.owed.id), amount: Math.floor(from.owed.amount) } : undefined
-    return { version: empty().version, now: Object.hasOwn(islands, from.now) ? from.now : 'farm', islands, letter: isCode(from.letter) ? from.letter : null, mail, skill: openSkill(from.skill, mail, Date.now()), daily, ...owed && { owed } }
+    return { version: empty().version, now: Object.hasOwn(islands, from.now) ? from.now : 'farm', islands, letter: isCode(from.letter) ? from.letter : null, mail, skill: openSkill(from.skill, mail, Date.now()), habits: openHabits(from.habits, Date.now()), daily, ...owed && { owed } }
   } catch { return null }
 }

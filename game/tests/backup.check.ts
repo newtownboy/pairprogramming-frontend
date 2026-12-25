@@ -17,6 +17,7 @@ function played(): Store {
       farm: { ...emptyIsland(), world: farm.save(), running: ['harvest()', 'wait()'], drafts: ['harvest()  # 고치는 중'], hints: { first: 1 } },
       town: { ...emptyIsland(), world: town.save(), running: ['sign()'], drafts: ['sign()'], stopped: [{ code: 'x', problem: { line: 1, message: 'x' } as never }] }
     },
+    habits: { notes: [{ source: 'day-work', label: 'late-mark', at: Date.now(), times: 1, help: 0, fixed: true }], styles: [['day-work', ['heap']]] },
     mail: { goals: { memo: 1 }, opened: {}, tries: { 'repeat-call': 2 }, solved: { 'repeat-call': 5 }, drafts: { 'card-trade': 'x = 1' } }
   }
 }
@@ -26,6 +27,7 @@ test('내보낸 진행을 가져오면 그대로이고, 코드는 저절로 돌�
   const store = played(), back = unpack(pack(store))!
   assert.equal(back.now, 'town')
   assert.deepEqual(back.mail, store.mail)
+  assert.deepEqual(back.habits, store.habits)
   assert.equal(back.letter, store.letter)
   assert.deepEqual(back.islands.farm.world, store.islands.farm.world)
   assert.deepEqual(back.islands.town.world, store.islands.town.world)
