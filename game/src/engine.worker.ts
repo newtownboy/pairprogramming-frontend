@@ -33,7 +33,7 @@ async function start() {
   const runner = await openRunner()
   let game: Session<Island>
   let kind = kindOf(null)
-  let comparing: { robot: number; at: number; before: number; goal: number } | null = null
+  let comparing: { robot: number; at: number; before: number; goal: number; again?: boolean } | null = null
   let last = performance.now()
   let nextState = 0
   let nextSave = 0
@@ -111,13 +111,7 @@ async function start() {
     if (mine !== visit) return
     const ids = passGoals(world, kind.goals)
     if (ids.length) send({ type: 'passed', ids })
-    if (comparing && world.time - comparing.at >= (world.owned.has('wheat') || kind.id !== 'farm' ? COMPARE.slowCrops : COMPARE.berries)) {
-      const { robot, at, before, goal } = comparing, after = codeRate(Math.max(at, world.time - COMPARE.last))
-      comparing = null
-      // 목표가 시킨 대로 고친 코드는 잠시 덜 벌어도 느려졌다고 말하지 않는다.
-      const asked = after < before && world.goal > goal
-      if (before && !asked && game.runners[robot].working === 'running') send({ type: 'compared', robot, before, after })
-    }
+    if (comparing) compare(world, comparing)
     const events = world.takeEvents()
     const whole = now >= nextState
     if (whole) nextState = now + 1000
@@ -125,6 +119,19 @@ async function start() {
     if (save) nextSave = now + 2000
     send({ type: 'beat', events, status: status(), state: whole ? world.state() : undefined, saved: save ? world.save() : undefined })
     setTimeout(() => void tick(mine).catch(broke), TICK)
+  }
+
+  function compare(world: Island, now: NonNullable<typeof comparing>) {
+    const { robot, at, before, goal, again } = now
+    const wait = world.owned.has('wheat') || kind.id !== 'farm' ? COMPARE.slowCrops : COMPARE.berries
+    if (world.time - at < wait * (again ? 2 : 1)) return
+    const after = codeRate(Math.max(at, world.time - COMPARE.last)), slower = after < before
+    // 바꿔 심는 동안에는 나은 코드도 잠시 덜 번다. 느려 보이면 그만큼 더 기다렸다가 다시 잰다.
+    if (slower && !again) { now.again = true; return }
+    comparing = null
+    // 목표가 시킨 대로 고친 코드는 덜 벌어도 느려졌다고 말하지 않는다.
+    const asked = slower && world.goal > goal
+    if (before && !asked && game.runners[robot].working === 'running') send({ type: 'compared', robot, before, after })
   }
 
   function status(): Status {
