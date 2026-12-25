@@ -106,11 +106,13 @@ test('시계가 앞서 있던 때의 기록 때문에 편지가 영영 안 오�
 })
 
 test('편지마다 용도와 유형이 맞는 문제가 있고, 모든 문제를 한 번씩 쓴다', () => {
+  const hidden = (id: string) => JSON.parse(read(`../problems/${id}/hidden.json`)) as { type: string; purpose: string }
   const folders = readdirSync(new URL('../problems/', import.meta.url), { withFileTypes: true }).filter((each) => each.isDirectory() && each.name !== '__pycache__').map((each) => each.name)
+    // 모의고사 문제는 편지로 오지 않는다.
+    .filter((name) => hidden(name).purpose !== 'mock')
   // 쿠폰은 첫 섬의 급한 주문이라 배와 함께 온다.
   assert.deepEqual([...POSTS.map((each) => each.id), 'coupon-use'].sort(), folders.sort())
   assert.deepEqual(Object.keys(LETTERS).sort(), POSTS.map((each) => each.id).sort())
-  const hidden = (id: string) => JSON.parse(read(`../problems/${id}/hidden.json`)) as { type: string; purpose: string }
   for (const { id, kind, after, days } of POSTS) {
     assert.equal(hidden(id).purpose, kind === 'order' ? 'practice' : days ? 'day7' : 'day0', id)
     if ('solved' in after) assert.equal(hidden(id).type, hidden(after.solved).type, id)

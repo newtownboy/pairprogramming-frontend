@@ -7,7 +7,7 @@ def generate(seed, size):
         first, more, names, most = 1, rng.randrange(1, 15), 4, 6
     elif seed % 2:
         # 손님마다 모두 살피는 풀이가 몇 초 만에 끝나 "느리다"는 답을 받을 크기
-        first, more, names, most = 4000, 16000, 5000, 10 ** 9
+        first, more, names, most = 8000, 32000, 10000, 10 ** 9
     else:
         first, more, names, most = 60000, 139999, 80000, 10 ** 9
     events = [[1, rng.randrange(1, names + 1), rng.randrange(1, most + 1)] for _ in range(first)]

@@ -118,6 +118,13 @@ class CheckTest(unittest.TestCase):
                 for i, (p, m) in enumerate([("practice", 9), ("practice", 9), ("day0", 20), ("day7", 30)])]
         self.assertTrue(any("풀이 시간" in e for e in check_set(rows)))
 
+    def test_모의고사_유형이_겹치면_걸림(self):
+        rows = [{"id": kind + str(i), "type": kind, "purpose": "mock", "solve_minutes": 10}
+                for i, kind in enumerate(["grid", "hash", "dp", "dp"])]
+        self.assertTrue(any("모의고사" in e for e in check_set(rows)))
+        rows[3]["type"] = "code"
+        self.assertFalse(any("모의고사" in e for e in check_set(rows)))
+
     def test_빠른_기계에서는_배수로만_판정(self):
         # 좋은 풀이 5ms, 느린 풀이 0.6초(120배)
         self.assertTrue(time_errors(0.005, 0.005, 0.6))

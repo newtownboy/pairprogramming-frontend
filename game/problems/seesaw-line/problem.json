@@ -1,0 +1,13 @@
+{
+  "id": "seesaw-line",
+  "version": 1,
+  "title": "시소 놀이 줄",
+  "function": "solution",
+  "params": [{"name": "kids", "type": "int[]"}],
+  "returns": "int[]",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": [[30, 20, -40, 20, 5]], "expected": [2, 3], "explain": "2번째부터 세 명을 고르면 왼쪽이 20 + 20, 오른쪽이 40입니다."},
+    {"args": [[10, 25, 10]], "expected": [0, 0], "explain": "오른쪽에 앉을 아이가 없습니다."}
+  ]
+}
