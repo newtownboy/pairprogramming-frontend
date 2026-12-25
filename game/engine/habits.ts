@@ -37,6 +37,7 @@ const DAY = 86400000
 
 /** habits.py의 답 */
 export type Reading = { labels: { label: Label; line: number }[]; habits: Habit[] }
+export const NO_READING: Reading = { labels: [], habits: [] }
 /** 채점의 답. 섬에서 돌고 있는 코드는 running */
 export type Verdict = 'pass' | 'wrong' | 'slow' | 'error' | 'running'
 
@@ -89,16 +90,32 @@ export function tally(record: Habits) {
   return { problems: record.styles.length, used: used as Record<Habit, number> }
 }
 
-/** 고친 실수를 이름표마다 모은다. 여러 문제에서 한 것부터. */
-export function mended(record: Habits) {
+const isMock = (note: Note) => PROBLEMS[note.source]?.[1] === 'mock'
+/** 모의고사의 실수. 답을 한 번만 내니 고칠 수 없다. */
+export const fromMocks = (record: Habits) => gather(record.notes.filter(isMock))
+/** 고친 실수 */
+export const mended = (record: Habits) => gather(record.notes.filter((each) => each.fixed))
+/** 아직 고치는 중인 실수의 수 */
+export const unmended = (record: Habits) => record.notes.filter((each) => !each.fixed && !isMock(each)).length
+
+/** 이름표마다 모은다. 여러 문제에서 한 것부터. */
+function gather(notes: Note[]) {
   const count = new Map<Label, number>()
-  for (const { label, fixed } of record.notes) if (fixed) count.set(label, (count.get(label) ?? 0) + 1)
+  for (const { label } of notes) count.set(label, (count.get(label) ?? 0) + 1)
   return [...count].map(([label, times]) => ({ label, times })).sort((a, b) => b.times - a.times)
 }
 
 export function forgetHabits(record: Habits) {
   record.notes = []
   record.styles = []
+}
+
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+/** 저장해 둔 이름표를 읽는다. 모르는 것은 버린다. */
+export function openReading(saved: unknown): Reading {
+  const { labels, habits } = (saved ?? {}) as Record<string, unknown>
+  const found = list(labels).filter((each): each is Reading['labels'][number] => LABELS.includes((each as Reading['labels'][number])?.label))
+  return { labels: found.map(({ label, line }) => ({ label, line: Number.isInteger(line) ? line : 0 })), habits: HABITS.filter((each) => list(habits).includes(each)) }
 }
 
 /** 저장을 읽는다. 모르는 이름표와 모양이 틀린 것은 버린다. */

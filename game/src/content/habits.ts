@@ -32,6 +32,8 @@ export const HABIT_TEXTS = {
   mistakes: '고친 실수',
   none: '아직 없어요. 편지를 풀다가 고친 실수가 여기에 모여요.',
   times: (count: number) => `문제를 풀다가 ${count}번 고쳤어요.`,
+  mocks: '모의고사에서 나온 실수',
+  found: (count: number) => `문제 ${count}개에서 나왔어요.`,
   open: (count: number) => `아직 푸는 중인 편지에 적어 둔 실수가 ${count}개 있어요. 편지를 풀면 여기에 보여요.`,
   styles: '자주 쓰는 방법',
   used: (problems: number, count: number) => `맞힌 문제 ${problems}개 가운데 ${count}개에서 썼어요.`

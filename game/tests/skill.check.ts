@@ -25,6 +25,13 @@ test('유형과 용도가 problems/와 같고, 비중을 더하면 1이다', () 
   assert.ok(Math.abs(Object.values(ASSUME.weights).reduce((sum, each) => sum + each, 0) - 1) < 1e-9)
 })
 
+test('다른 문제로 바꾼 문제의 기록도 그대로 남고, 새 문제와 따로 센다', () => {
+  const old = { opened: T, spent: 10 * MINUTE, first: true, sent: T + 1, solved: T + 1 }
+  const skill = openSkill({ 'bike-rental': old, 'kitchen-board': { ...old, sent: T + 2 } }, null, T + 9)
+  assert.deepEqual(skill['bike-rental'], old)
+  assert.deepEqual(samples(skill).map(({ id, purpose }) => [id, purpose]), [['bike-rental', 'day0'], ['kitchen-board', 'day0']])
+})
+
 test('보고 있던 시간만 세고, 떠나 있거나 잠든 시간은 빼고, 첫 제출 뒤로는 세지 않는다', () => {
   const skill: Skill = {}
   openProblem(skill, 'room-heat', T)
@@ -141,7 +148,11 @@ test('가짜 사람의 실제 합격 비율이 범위에 든다', () => {
 // --- 모의고사와 글 --------------------------------------------------------
 
 test('모의고사는 열어 본 적 없는 모의고사 문제로만, 유형이 겹치지 않게 낸다', () => {
-  assert.equal(mockExam({}, 1), null, '지금은 모의고사 문제가 없다')
+  const first = mockExam({}, 1)!
+  assert.equal(first.length, MOCK.problems)
+  const seen: Skill = {}
+  openProblem(seen, first[0], T)
+  assert.equal(mockExam(seen, 1), null, '하나라도 열어 봤으면 모자란다')
   const all: typeof PROBLEMS = { ...PROBLEMS, ...Object.fromEntries(KINDS.flatMap((kind) => [1, 2].map((n) => [`${kind}-${n}`, [kind, 'mock']]))) }
   for (let seed = 0; seed < 50; seed++) {
     const skill: Skill = {}

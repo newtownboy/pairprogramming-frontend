@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from cases import same_answer, time_limit  # noqa: E402
-from check import check_problem, check_set, time_errors  # noqa: E402
+from check import MOCK_COUNT, TYPES, check_problem, check_set, time_errors  # noqa: E402
 
 GOOD = "def solution(numbers):\n    return sum(numbers)\n"
 FILES = {
@@ -117,6 +117,13 @@ class CheckTest(unittest.TestCase):
         rows = [{"id": p + str(i), "type": "grid", "purpose": p, "solve_minutes": m}
                 for i, (p, m) in enumerate([("practice", 9), ("practice", 9), ("day0", 20), ("day7", 30)])]
         self.assertTrue(any("풀이 시간" in e for e in check_set(rows)))
+
+    def test_모의고사_유형이_겹치면_걸림(self):
+        rows = [{"id": kind + str(i), "type": kind, "purpose": "mock", "solve_minutes": 10}
+                for i, kind in enumerate(TYPES[:MOCK_COUNT - 1] + TYPES[:1])]
+        self.assertTrue(any("모의고사" in e for e in check_set(rows)))
+        rows[-1]["type"] = TYPES[MOCK_COUNT]
+        self.assertFalse(any("모의고사" in e for e in check_set(rows)))
 
     def test_빠른_기계에서는_배수로만_판정(self):
         # 좋은 풀이 5ms, 느린 풀이 0.6초(120배)

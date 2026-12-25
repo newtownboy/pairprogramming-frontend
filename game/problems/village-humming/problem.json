@@ -1,0 +1,13 @@
+{
+  "id": "village-humming",
+  "version": 1,
+  "title": "콧노래 따라 부르기",
+  "function": "solution",
+  "params": [{"name": "songs", "type": "int[][]"}],
+  "returns": "int[]",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": [[[7, 3, 5, 4], [2, 10, 12, 11], [2, 1, 3, 2], [7, 3, 5, 5]]], "expected": [0, 1, 1, 0], "explain": "앞의 세 노래는 같은 가락입니다. 세 번째 노래는 바로 앞 노래를 같은 사람이 불렀으므로 첫 번째 노래를 찾습니다."},
+    {"args": [[[1, 5], [2, 9], [1, 4, 4], [1, 2]]], "expected": [0, 1, 0, 2], "explain": "음이 하나인 노래는 모두 같은 가락입니다. 음의 수가 다르면 다른 가락입니다."}
+  ]
+}
