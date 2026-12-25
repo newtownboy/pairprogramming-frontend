@@ -74,9 +74,11 @@ export class MockExam {
   }
 
   private leave() {
-    this.watching?.look()
-    this.watching?.stop()
+    // 마지막으로 잴 때 시간이 다 되어도 다시 끝내러 오지 않게 먼저 비운다.
+    const { watching } = this
     this.watching = null
+    watching?.look()
+    watching?.stop()
     this.judge.close()
   }
 
