@@ -6,6 +6,7 @@ import { createReward, type Point } from './reward.ts'
 import { CLOUD, SEA, Sea, shadeLand, bounds, buildLand, heightAt, inland, type Span } from './land.ts'
 import * as P from './props.ts'
 import { isReady, Tori } from './tori.ts'
+import { layoutOf, loadTown, TownArt } from './town.ts'
 
 export type Insets = { top: number; right: number; bottom: number; left: number }
 export interface IslandViewPlus extends IslandView {
@@ -15,6 +16,8 @@ export interface IslandViewPlus extends IslandView {
   celebrate(): void
   /** 코인이 날아갈 화면 좌표(px). 없으면 금액이 떠오르기만 합니다. */
   setPurse(find: () => Point | null): void
+  /** 뗏목을 타고 나가 부두에 없는 친구들 */
+  setAway(ids: number[]): void
   /** 날아가는 돈의 그림(SVG). null이면 코인 */
   setCoin(drawing: string | null): void
   /** 코인이 닿은 순간의 금액. 수확 amount의 합과 이 합은 언제나 같습니다. */
@@ -307,12 +310,16 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     return g
   })
 
-  type Built = { group: THREE.Group; body: THREE.Mesh; spin?: THREE.Mesh; speed: number; axis: 'x' | 'y' | 'z'; born: number; key: string; sign?: THREE.Sprite; at: { x: number; y: number; z: number } }
+  const town = new TownArt(solid, leafy, glowMaterial)
+  world.add(town.group)
+
+  type Built = { group: THREE.Group; body: THREE.Mesh; spin?: THREE.Mesh; speed: number; axis: 'x' | 'y' | 'z'; born: number; key: string; at: { x: number; y: number; z: number } }
   const houses = new Map<string, Built>()
   const robots = new Map<number, Tori>()
   const flying: { mesh: THREE.Mesh; from: THREE.Vector3; t: number }[] = []
 
   let state: IslandState | null = null
+  let gone = new Set<number>()
   let span: Span = { w: 3, h: 3 }, goal: Span = { w: 3, h: 3 }, grow = { from: span, start: -1, ms: 1100 }
   let local: { kind: string; growth: number; stage: number; born: number }[] = []
   let cropsDirty = true
@@ -364,13 +371,14 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     const seen: number[][] = []
     const add = (x: number, y: number, z: number) => seen.push([x * cos - z * sin, y * flat - (x * sin + z * cos) * rise, y * rise + (x * sin + z * cos) * flat])
     // 길을 보며 노는 마을에서는 바닷가 말고 길이 화면에 차게 합니다.
-    const town = [...houses.values()].some((each) => each.sign)
-    if (town) for (const x of [-0.8, goal.w - 0.2]) for (const z of [-0.8, goal.h - 0.2]) add(x - b.x, -1, z - b.z)
+    const grid = !!goal.town
+    if (grid) for (const x of [-0.8, goal.w - 0.2]) for (const z of [-0.8, goal.h - 0.2]) add(x - b.x, -1, z - b.z)
     else for (let i = 0; i < 32; i++) {
       const c = Math.cos((i / 16) * Math.PI), s = Math.sin((i / 16) * Math.PI)
       add(Math.sign(c) * Math.abs(c) ** 0.7 * b.hx, -1.6, Math.sign(s) * Math.abs(s) ** 0.7 * b.hz)
     }
-    for (const house of houses.values()) add(house.at.x - b.x, house.at.y + (house.key.startsWith('lighthouse') ? 3.4 : town ? 2.4 : 2) - 1, house.at.z - b.z)
+    for (const house of houses.values()) add(house.at.x - b.x, house.at.y + (house.key.startsWith('lighthouse') ? 3.4 : 2) - 1, house.at.z - b.z)
+    for (const [x, y, z] of town.tops) add(x - b.x, y - 1, z - b.z)
     let dist = 40, midX = 0, midY = 0
     for (let i = 0; i < 5; i++) {
       const xs = seen.map(([x, , near]) => x / (dist - near)), ys = seen.map(([, y, near]) => y / (dist - near))
@@ -379,8 +387,8 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
       midX = ((x0 + x1) / 2) * dist
       midY = ((y0 + y1) / 2) * dist
     }
-    // 비스듬한 네모 마을은 모서리가 비어서, 둥근 섬에 맞춘 자리보다 조금 크게 놓아도 부품에 닿지 않습니다.
-    if (town && insets.left > 0) dist /= 1.12
+    // 비스듬한 네모 마을은 모서리가 비어서, 둥근 섬에 맞춘 자리보다 조금 크게 놓아도 부품에 닿지 않습니다. 큰 마을은 모서리가 화면 밖으로 나가서 거의 그대로 둡니다.
+    if (grid && insets.left > 0) dist /= goal.w > 15 ? 1.03 : 1.12
     home.dist = dist
     home.x = b.x + midX * cos - (midY / rise) * sin
     home.z = b.z - midX * sin - (midY / rise) * cos
@@ -393,6 +401,12 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
   }
 
   function scatter(now: number, wave: boolean) {
+    if (goal.town) {
+      for (const k of Object.keys(nature)) nature[k].set([])
+      blobs = []
+      if (grow.start < 0) buildLand(span, goal, land.geometry)
+      return decorate(now, false)
+    }
     const s = goal, b = bounds(s)
     const lists: Record<string, Item[]> = {}
     for (const k of Object.keys(nature)) lists[k] = []
@@ -444,6 +458,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
       const top = h.key.startsWith('lighthouse')
       glows.push(h.at.x + 0.25, h.at.y + (top ? 2.9 : 0.75), h.at.z + (top ? 0 : 0.8)); sizes.push(top ? 7 : 3.2)
     }
+    for (const at of town.lights) { glows.push(...at); sizes.push(2.2) }
     const b = bounds(s)
     for (let i = 0; i < 26; i++) { glows.push(b.x + (hash(i, 1, 41) - 0.5) * b.hx * 1.5, 0.7 + hash(i, 2, 41) * 0.9, b.z + (hash(i, 3, 41) - 0.5) * b.hz * 1.5); sizes.push(0.45) }
     haloGeometry.setAttribute('position', new THREE.Float32BufferAttribute(glows, 3))
@@ -452,7 +467,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     decorSet.lamp.set(lamps)
     decorSet.lampGlow.set(lamps.map((l) => ({ ...l })))
     const bed: Item[] = []
-    if (on('flower')) for (let i = 0; i < (s.w + s.h) * 5; i++) {
+    if (on('flowers')) for (let i = 0; i < (s.w + s.h) * 5; i++) {
       const east = i % 2, a = hash(i, 5, 61), z = east ? a * s.h - 0.4 : s.h - 0.05 + hash(i, 6, 61) * 0.7, x = east ? s.w - 0.05 + hash(i, 6, 61) * 0.7 : a * s.w - 0.4
       bed.push({ x, y: heightAt(x, z, s), z, turn: i, size: 1 + hash(i, 7, 61) * 0.5, born: born && born + i * 12 })
     }
@@ -472,8 +487,9 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     let z = goal.h
     while (z < goal.h + 40 && heightAt(x, z, goal) > SEA + 0.5) z += 0.1
     dockMesh.position.set(x, SEA + 0.42, z - 0.3)
+    dockMesh.visible = !goal.town
     // 3칸: 매어 둔 쪽배, 5칸: 바위 문, 7칸: 야자나무 작은 섬
-    const wide = Math.min(goal.w, goal.h)
+    const wide = goal.town ? 0 : Math.min(goal.w, goal.h)
     far.row.visible = wide >= 3; far.arch.visible = wide >= 5; far.islet.visible = wide >= 7
     far.row.position.set(x + 1.15, SEA + 0.02, dockMesh.position.z + 1.5); far.row.rotation.y = 0.12
     far.arch.position.set(b.x + b.hx + 1.6, SEA - 0.25, b.z - b.hz * 0.5); far.arch.rotation.y = 0.75; far.arch.scale.setScalar(0.85 + wide * 0.03)
@@ -484,19 +500,16 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
   }
 
   function setTiles(now: number, old: Span | null) {
-    const lists: Record<string, Item[]> = { soil: [], grass: [], rock: [], water: [], path: [] }
-    for (const t of state!.tiles) {
+    const lists: Record<string, Item[]> = { soil: [], grass: [], rock: [], water: [] }
+    for (const t of goal.town ? [] : state!.tiles) {
       const fresh = old && (t.x >= old.w || t.y >= old.h)
       const delay = fresh ? now + 420 + (Math.max(t.x - old.w, 0) + Math.max(t.y - old.h, 0)) * 90 + (t.x + t.y) * 22 : 0
-      const rock = t.ground === 'rock', item = { x: t.x, y: 0.02, z: t.y, turn: 0, size: 1, born: calm ? 0 : delay }
-      // 바위 칸은 짙은 풀 위에 큰 바위를 얹어 밝은 길과 한눈에 갈립니다.
-      if (rock) lists.grass.push({ ...item, shade: 0.62 })
-      lists[t.ground].push(rock ? { ...item, y: 0.1, turn: Math.floor(hash(t.x, t.y) * 4) * (Math.PI / 2), tall: 1 + hash(t.x, t.y, 5) * 0.35, shade: 0.72 + hash(t.x, t.y, 6) * 0.12 } : item)
+      lists[t.ground].push({ x: t.x, y: 0.02, z: t.y, turn: 0, size: 1, born: calm ? 0 : delay })
     }
     for (const k of Object.keys(tiles)) tiles[k].set(lists[k])
   }
 
-  /** 집 위에 뜨는 문패 */
+  /** 글자가 적힌 작은 판 */
   function plate(text: string) {
     const c = document.createElement('canvas'), wide = text.length > 1 ? 160 : 96
     c.width = wide; c.height = 96
@@ -522,29 +535,22 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
   function setHouses(now: number, first: boolean) {
     const seen = new Set<string>()
     let changed = false
-    for (const b of state!.buildings) {
-      // 부두는 물가를 찾아 늘 그려 둡니다. 칸 위에 있는 부두에는 소포를 받는 집을 하나 세웁니다.
-      const inside = b.x >= 0 && b.y >= 0 && b.x < goal.w && b.y < goal.h, sign = b.name ?? (b.kind === 'dock' ? '부두' : '')
-      if (b.kind === 'dock' && !inside) continue
-      const id = `${b.x},${b.y}`, key = sign ? `sign${sign}` : `${P.buildingShape(b.kind)}${b.level}`
+    for (const b of goal.town ? [] : state!.buildings) {
+      // 부두는 물가를 찾아 늘 그려 둡니다.
+      if (b.kind === 'dock') continue
+      const id = `${b.x},${b.y}`, key = `${P.buildingShape(b.kind)}${b.level}`
       seen.add(id)
       const old = houses.get(id)
       if (old?.key === key) continue
       old?.group.removeFromParent()
       if (!first && old?.key === 'lighthouse0' && b.level > 0) lightUp()
-      const h = P.buildHouse(b.kind === 'dock' ? 'post' : P.buildingShape(b.kind), b.level)
+      const h = P.buildHouse(P.buildingShape(b.kind), b.level)
       const group = new THREE.Group(), body = new THREE.Mesh(h.body, solid)
       body.castShadow = body.receiveShadow = true
       group.add(body)
       if (h.glow) group.add(new THREE.Mesh(h.glow, glowMaterial))
       const y = Math.max(heightAt(b.x, b.y, goal), heightAt(b.x + 0.6, b.y + 0.6, goal)) - 0.02
       group.position.set(b.x, y, b.y)
-      let name: THREE.Sprite | undefined
-      if (sign) {
-        // 길 위의 집은 토리가 가려지지 않게 작게 짓고 칸의 뒤쪽에 둡니다.
-        for (const part of group.children) { part.scale.setScalar(0.42); part.position.set(-0.22, 0, -0.3) }
-        group.add(name = plate(sign))
-      }
       group.rotation.y = b.x < goal.w && b.x >= 0 ? 0.12 : 0.5
       let spin: THREE.Mesh | undefined
       if (h.spin) {
@@ -554,7 +560,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
         group.add(spin)
       }
       world.add(group)
-      houses.set(id, { group, body, spin, speed: h.spin?.speed ?? 0, axis: h.spin?.axis ?? 'z', born: first || calm ? 0 : now + 80, key, sign: name, at: { x: b.x, y, z: b.y } })
+      houses.set(id, { group, body, spin, speed: h.spin?.speed ?? 0, axis: h.spin?.axis ?? 'z', born: first || calm ? 0 : now + 80, key, at: { x: b.x, y, z: b.y } })
       if (!first) stepBack(3000, { x: b.x, y, z: b.y })
       if (!first && !calm) { look.kick = 1; bits.burst(26, V.set(b.x, y + 0.1, b.y).clone(), { colors: ['#E9D9B4', '#CDB79A', '#F3F6E9'], speed: 3.4, up: 1.6, size: 0.14, life: 0.9, g: 3, spread: 0.9 }) }
       changed = true
@@ -569,10 +575,12 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     state = next
     dayGoal = next.dayPart
     if (first) day = dayGoal
+    const layout = layoutOf(next)
+    if (!layout) town.clear()
     const bigger = goal.w !== next.width || goal.h !== next.height
     const old = first ? null : goal
     if (first || bigger) {
-      goal = { w: next.width, h: next.height }
+      goal = { w: next.width, h: next.height, town: layout }
       const moved = local
       local = new Array(goal.w * goal.h)
       if (old) moved.forEach((c, i) => { const x = i % old.w, y = Math.floor(i / old.w); if (c && x < goal.w && y < goal.h) local[y * goal.w + x] = c })
@@ -584,7 +592,13 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     }
     const groundKey = (s: IslandState) => s.tiles.map((t) => t.ground[0]).join('')
     if (first || bigger || groundKey(before!) !== groundKey(next)) setTiles(now, bigger ? old : null)
-    const built = setHouses(now, first)
+    if (layout) goal.town = layout
+    const rings = !first && !!layout && next.decor.includes('belltower') && !before!.decor.includes('belltower')
+    // 넓히는 동안에는 땅이 다 자란 뒤에 마을을 바꿉니다.
+    const drawn = !!layout && grow.start < 0 && town.sync(next, goal, layout, now, calm)
+    if (drawn) frameCamera()
+    if (rings) lightUp()
+    const built = setHouses(now, first) || drawn
     if (first || bigger || built || before!.decor.join() !== next.decor.join()) scatter(now, !first && !calm && bigger)
     for (const t of next.tiles) {
       const i = spot(t), c = local[i], stage = t.crop ? stageOf(t.crop.growth) : -1
@@ -615,7 +629,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     }
     if (!first) return prepare(robots.size)
     // 셰이더가 다 되기를 기다리는 동안에도 시작 단추는 바로 눌립니다. 오래 걸리면 그냥 그립니다.
-    void Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, 5000))]).catch(() => {}).then(() => { ready = true })
+    void Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, 5000))]).catch(() => {}).then(() => { ready = true; return loadTown() }).then(() => { if (state && goal.town) setState(state) })
   }
 
   /** 다른 섬으로 간다. 자라거나 짓는 움직임 없이 그 섬의 모습으로 바로 바꾼다. */
@@ -647,6 +661,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     stepBack(11000)
     show.start = performance.now()
     show.next = show.start + 1500
+    if (goal.town) town.show.ring(show.start, town.lights)
     for (const r of robots.values()) r.do('cheer', show.start + 1400, 5200)
   }
 
@@ -659,18 +674,25 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     const now = performance.now()
     for (const e of events) {
       const { x, y, r } = at(e), ms = e.ms ?? 300, i = y * goal.w + x, rich = !calm && ms >= 90
+      // 해류를 타는 동안 섬에서는 자리가 바뀌지 않습니다.
+      if (e.kind === 'drift') {
+        town.show.drift(e.robot ?? 0, e.lane ?? 0, e.amount ?? 0, ms, now, calm)
+        continue
+      }
       if (e.type === 'move' && e.ms === 0) r?.place(x, y, 's', true)
       else if (e.type === 'think') { if (r) think(r, ms) }
       else if (e.type === 'pick') { if (r) { r.do('plant', now, ms); r.load = e.load ?? 1 } }
       else if (e.type === 'give') {
         if (r) { r.do('harvest', now, ms); r.load = e.load ?? 0 }
+        if (goal.town && e.amount && rich) town.show.pay(x, 0.9, y, e.amount)
         if (e.amount) reward.add(e.amount, () => {
           const p = new THREE.Vector3(x, 1.5, y).project(camera), box = host.getBoundingClientRect()
           return { x: box.left + ((p.x + 1) / 2) * box.width, y: box.top + ((1 - p.y) / 2) * box.height }
         }, clamp(Math.log10(e.amount) - 1, 0, 2.5), false)
       } else if (e.type === 'move') {
         r?.do('move', now, ms, x, y)
-        if (rich && ms > 160) bits.burst(3, new THREE.Vector3(r?.root.position.x ?? x, 0.14, r?.root.position.z ?? y), { colors: ['#D9BE94'], speed: 0.7, up: 0.7, size: 0.05, life: 0.4, g: 2 })
+        if (rich && e.kind === 'swim') bits.burst(9, new THREE.Vector3(r?.root.position.x ?? x, 0.3, r?.root.position.z ?? y), { colors: ['#DDF8F2', '#8FE5CC', '#FFFFFF'], speed: 1.3, up: 2, size: 0.07, life: 0.7, g: 6 })
+        else if (rich && ms > 160) bits.burst(3, new THREE.Vector3(r?.root.position.x ?? x, 0.14, r?.root.position.z ?? y), { colors: ['#D9BE94'], speed: 0.7, up: 0.7, size: 0.05, life: 0.4, g: 2 })
       } else if (e.type === 'plant') {
         r?.do('plant', now, ms)
         if (e.kind) { local[i] = { kind: e.kind, growth: 0, stage: 0, born: calm ? 0 : now + ms * 0.45 }; cropsDirty = true }
@@ -752,9 +774,9 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     day = (day + (Math.abs(gap) < 0.0005 || calm ? gap : gap * (1 - Math.exp(-dt * 2.5))) + 1) % 1
     light(day)
     sunny.value = 1 - sea.u.uNight.value
-    const tower = [...houses.values()].find((h) => h.key === 'lighthouse1')
-    beam.visible = !!tower && sea.u.uNight.value > 0.02
-    if (tower && beam.visible) {
+    const light1 = [...houses.values()].find((h) => h.key === 'lighthouse1'), bell = goal.town && town.show.tower, tower = light1 ?? (bell && { at: bell })
+    beam.visible = !!light1 && sea.u.uNight.value > 0.02
+    if (tower && (beam.visible || (bell && age < 9.5))) {
       const boost = age < 9.5 ? 1 + smooth(1.2, 2.2, age) * 1.2 : 1
       beam.position.set(tower.at.x, tower.at.y + 2.9, tower.at.z)
       beam.rotation.y = calm ? 0.4 : (now / 1000) * 0.55
@@ -768,10 +790,14 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     }
     if (grow.start >= 0) {
       const t = clamp((now - grow.start) / grow.ms), k = 1 - (1 - t) ** 3
-      span = { w: mix(grow.from.w, goal.w, k), h: mix(grow.from.h, goal.h, k) }
+      span = { w: mix(grow.from.w, goal.w, k), h: mix(grow.from.h, goal.h, k), town: goal.town }
       buildLand(span, goal, land.geometry)
       sea.shape(span)
-      if (t >= 1) { grow.start = -1; span = goal; shadeLand(land.geometry, blobs) }
+      if (t >= 1) {
+        grow.start = -1; span = goal
+        if (goal.town) town.sync(state, goal, goal.town, now, calm); else shadeLand(land.geometry, blobs)
+        if (goal.town) decorate(now, false)
+      }
     }
     if (cropsDirty) {
       cropsDirty = false
@@ -816,17 +842,19 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
     for (const h of houses.values()) {
       const t = (now - h.born) / 620, k = h.born && t < 1 ? Math.max(0.001, pop(t)) : 1
       h.group.scale.set(k < 1 ? k : 2 - k, k, k < 1 ? k : 2 - k)
-      if (h.sign) {
-        // 친구가 와 있으면 얼굴을 가리지 않게 문패를 머리 위로 올립니다.
-        let top = 1.5
-        for (const r of robots.values()) if (Math.hypot(r.root.position.x - h.at.x, r.root.position.z - h.at.z) < 1.1) top = Math.max(top, r.load ? 3.4 : 2.6)
-        h.sign.position.y += (top - h.sign.position.y) * (calm ? 1 : 1 - Math.exp(-dt * 9))
-      }
       if (h.spin && !calm) h.spin.rotation[h.axis] = -(now / 1000) * h.speed
     }
     // 화면에서 키가 50px보다 작으면 가벼운 모델로 그립니다.
     const tallest = (high * ratio) / Math.tan((camera.fov * Math.PI) / 360)
+    // 마을이 넓어지면 옆집을 가리지 않게 친구들도 조금 작아집니다.
+    const small = goal.town ? clamp(1.12 - goal.w * 0.02, 0.68, 1) : 1
+    for (const [id, r] of robots) { r.root.visible = !gone.has(id); r.root.scale.setScalar(small) }
     for (const r of robots.values()) r.update(now, dt, calm, tallest / camera.position.distanceTo(r.root.position) < 50)
+    if (goal.town) {
+      // 헤엄칠 때는 몸이 물에 잠깁니다.
+      for (const r of robots.values()) r.root.position.y -= town.depth(r.root.position.x, r.root.position.z)
+      town.show.update(now, dt, calm, gone, robots)
+    }
     for (let i = flying.length - 1; i >= 0; i--) {
       const f = flying[i]
       f.t += dt / 0.75
@@ -840,6 +868,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
       f.mesh.scale.y *= pull; f.mesh.scale.x /= Math.sqrt(pull); f.mesh.scale.z /= Math.sqrt(pull)
       if (f.t >= 1) { f.mesh.removeFromParent(); flying.splice(i, 1) }
     }
+    town.update(now, calm, calm ? 1 : 1 - Math.exp(-dt * 9), robots.values())
     bits.update(dt)
     gulls.forEach((g, i) => {
       const a = (calm ? 0 : now / 1000) * (0.16 + i * 0.03) + i * 2.3, high = 3.4 + i * 0.5 + b.r * 0.08
@@ -971,7 +1000,7 @@ export function createIslandView(host: HTMLElement): IslandViewPlus {
   visible()
 
   return {
-    setState, visit, play, resize, setQuality, lightUp, setGuest, setPurse: reward.setPurse, setCoin: reward.setCoin, onLand: reward.onLand,
+    setState, visit, play, resize, setAway(ids) { gone = new Set(ids) }, setQuality, lightUp, setGuest, setPurse: reward.setPurse, setCoin: reward.setCoin, onLand: reward.onLand,
     focus(x, y) { const b = bounds(goal); look.panX = x - b.x; look.panZ = y - b.z; look.zoom = Math.max(look.zoom, 1.7); frameCamera() },
     onPick(cb) { pick = cb },
     setInsets(i) { insets = { ...insets, ...i }; frameCamera() },

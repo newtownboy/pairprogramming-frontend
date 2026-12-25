@@ -1,14 +1,17 @@
 // 섬의 땅 모양과 바다. 밭의 크기만 알면 해안선, 언덕, 모래밭이 정해집니다.
 import * as THREE from 'three'
 import { clamp, mix, noise, smooth } from './geo.ts'
+import { townColor, townFrame, townHeight, townInland, underFloor, type Layout } from './town-land.ts'
 
 export const SEA = -1.15
 const REAR = [-0.57, -0.82]
 
 /** 밭의 크기. 넓어지는 동안에는 소수가 됩니다. */
-export type Span = { w: number; h: number }
+export type Span = { w: number; h: number; /** 갈림길 섬이면 그 길 */ town?: Layout }
 
-function frame({ w, h }: Span) {
+function frame(s: Span) {
+  if (s.town) return townFrame(s)
+  const { w, h } = s
   const size = Math.min(w, h)
   const margin = 2.5 + size * 0.12
   const back = 1.7 + size * 0.1
@@ -23,6 +26,7 @@ export function bounds(s: Span) {
 
 /** 해안선까지 거리. 섬 안쪽이 양수입니다. */
 export function inland(x: number, z: number, s: Span): number {
+  if (s.town) return townInland(x, z, s)
   const f = frame(s)
   const r = Math.min(f.hx, f.hz) * 0.62
   const qx = Math.abs(x - f.cx) - f.hx + r, qz = Math.abs(z - f.cz) - f.hz + r
@@ -33,12 +37,14 @@ export function inland(x: number, z: number, s: Span): number {
 const outside = (x: number, z: number, s: Span) => Math.hypot(Math.max(-x, x - s.w, 0), Math.max(-z, z - s.h, 0))
 
 function sandy(x: number, z: number, s: Span) {
+  if (s.town) return 0
   const f = frame(s)
   const dx = x - f.cx, dz = z - f.cz, l = Math.hypot(dx, dz) || 1
   return smooth(0.58, 0.96, (dx * -0.16 + dz * 0.987) / l)
 }
 
 export function heightAt(x: number, z: number, s: Span): number {
+  if (s.town) return townHeight(x, z, s)
   const f = frame(s)
   const d = inland(x, z, s), o = outside(x, z, s)
   // 베개처럼 둥글게 말려 내려가는 가장자리
@@ -86,6 +92,11 @@ export function buildLand(s: Span, area: Span, into?: THREE.BufferGeometry): THR
     nx /= l; ny /= l; nz /= l
     P[k] = x; P[k + 1] = y; P[k + 2] = z
     N[k] = nx; N[k + 1] = ny; N[k + 2] = nz
+    if (s.town) {
+      if (underFloor(x, z, s)) P[k + 1] = y - 0.7
+      townColor(c, x, y, z, ny).toArray(C, k)
+      return
+    }
     // 풀은 가장자리를 넘어 조금 늘어지고, 그 아래로 바위 층이 부드럽게 이어집니다.
     const t = noise(x * 0.28, z * 0.28, 9) * 1.35 - 0.1 + noise(x * 1.1, z * 1.1, 6) * 0.14
     c.copy(GRASS[0]).lerp(GRASS[1], clamp(t * 1.5)).lerp(GRASS[2], clamp(t * 1.8 - 1.1) * 0.75)

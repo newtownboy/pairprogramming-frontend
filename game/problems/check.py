@@ -19,14 +19,14 @@ sys.path.insert(0, str(ROOT))
 
 from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noqa: E402
 
-TYPES = ("grid", "hash", "bfs")
+TYPES = ("grid", "hash", "bfs", "greedy", "dp")
 PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
 CODE_FILES = ("solution.py", "slow.py") + WRONG_FILES
 FILES = CODE_FILES + ("statement.md", "problem.json", "hidden.json", "generate.py")
 PUBLIC_KEYS = {"id", "version", "title", "function", "params", "returns", "solve_minutes", "examples"}
 HIDDEN_KEYS = {"type", "purpose", "hints", "mistakes"}
-SPOILERS = re.compile(r"해시|딕셔너리|BFS|DFS|너비 우선|깊이 우선|2차원 배열|누적 합|힌트|시간 복잡도", re.I)
+SPOILERS = re.compile(r"해시|딕셔너리|BFS|DFS|너비 우선|깊이 우선|2차원 배열|누적 합|힌트|시간 복잡도|정렬|탐욕|그리디|우선순위 큐|동적 계획|메모이제이션|점화식", re.I)
 CHILD_TIMEOUT_SEC = 60
 # CI 기계가 이 PC보다 빠르면 느린 풀이도 1초 안에 끝날 수 있어 배수로만 본다. 잰 값은 가장 작은 것이 70배쯤이다
 CI_RATIO = 30

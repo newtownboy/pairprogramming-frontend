@@ -28,10 +28,19 @@ export const BAG = 10
  */
 export const RINGS = [
   { id: 'town1', width: 9, height: 7, homes: 4, parcels: 3, price: [5, 15] },
-  { id: 'town2', width: 15, height: 11, homes: 4, parcels: 3, price: [25, 75] },
-  { id: 'town3', width: 21, height: 15, homes: 6, parcels: 3, price: [60, 180] }
+  { id: 'town2', width: 15, height: 11, homes: 4, parcels: 3, price: [30, 80] },
+  { id: 'town3', width: 21, height: 15, homes: 6, parcels: 3, price: [80, 180] }
 ]
 export const WEIGHT = [1, 5]
+
+/**
+ * 해류 타기. 한 칸 떠내려갈 때마다 물길을 하나까지만 바꿀 수 있다. 바로 앞의 큰 조개만 쫓으면 뒤의 더 큰 것을 놓친다.
+ * every: 한 번 타면 이만큼 지나야 다시 탄다. good: 이만큼 건지면 잘 탄 것으로 센다. 끝에서부터 따져 본 코드는 열에 여덟, 바로 앞만 본 코드는 열에 셋쯤 넘는다.
+ */
+export const RIVER = { lanes: 7, length: 23, drift: 450, land: 1000, share: 0.3, shells: [5, 30], every: 60000, good: 300 }
+
+/** 꾸미기 하나마다 소포 값이 이만큼 오른다. */
+export const DECOR = 0.05
 
 /**
  * 첫 마을은 손으로 그렸다. 난이도가 집마다 하나씩 오른다.
@@ -51,10 +60,15 @@ export const FRIENDS = ['토리', '보리', '나리']
 
 export const UPGRADES: Upgrade[] = [
   { id: 'town2', name: '마을 넓히기', text: '새 집 넷이 생겨요. 멀지만 소포 값이 비싸요.', cost: 200, group: 'field' },
-  { id: 'map', name: '지도', text: '`town()`으로 마을의 길을 한꺼번에 볼 수 있어요.', cost: 350, group: 'command', needs: ['town2'], commands: ['town'] },
+  { id: 'map', name: '지도', text: '`town()`으로 마을의 길을 한꺼번에 볼 수 있어요.', cost: 250, group: 'command', needs: ['town2'], commands: ['town'] },
   { id: 'shoes', name: '튼튼한 신발', text: '걷는 시간이 28% 줄어요.', cost: 500, group: 'robot' },
   { id: 'bag', name: '배달 가방', text: `소포를 무게 ${BAG}까지 여러 개 담을 수 있어요.`, cost: 1200, group: 'robot', needs: ['map'] },
-  { id: 'bori', name: '친구 보리', text: '함께 배달할 친구가 와요. 코드도 따로 짤 수 있어요.', cost: 1800, group: 'robot', needs: ['map'], friend: 1 },
-  { id: 'town3', name: '큰 마을', text: '새 집 여섯이 생겨요. 더 멀고 소포 값도 더 비싸요.', cost: 2500, group: 'field', needs: ['bag'] },
-  { id: 'nari', name: '친구 나리', text: '셋이 함께 배달해요. 맡을 집을 나누면 더 좋아요.', cost: 4500, group: 'robot', needs: ['bori'], friend: 2 }
+  { id: 'bori', name: '친구 보리', text: '함께 배달할 친구가 와요. 코드도 따로 짤 수 있어요.', cost: 1700, group: 'robot', needs: ['map'], friend: 1 },
+  { id: 'town3', name: '큰 마을', text: '새 집 여섯이 생겨요. 더 멀고 소포 값도 더 비싸요.', cost: 2200, group: 'field', needs: ['bag'] },
+  { id: 'postbox', name: '빨간 우체통', text: '편지도 함께 와서 소포 값이 5% 올라요.', cost: 300, group: 'decor' },
+  { id: 'flowerbridge', name: '꽃다리', text: '마을이 예뻐져 소포 값이 5% 더 올라요.', cost: 900, group: 'decor', needs: ['town2'] },
+  { id: 'vane', name: '풍향계', text: '배가 바람을 읽고 와서 소포 값이 5% 더 올라요.', cost: 2000, group: 'decor', needs: ['bag'] },
+  { id: 'raft', name: '뗏목', text: '부두에서 `drift()`로 해류를 타며 조개를 건져요. 1분에 한 번 탈 수 있어요.', cost: 2500, group: 'command', needs: ['town3'], commands: ['river', 'drift'] },
+  { id: 'belltower', name: '종탑 울리기', text: '오래된 종을 울려 세 번째 섬을 찾아요.', cost: 11000, group: 'dream', needs: ['raft'] },
+  { id: 'nari', name: '친구 나리', text: '셋이 함께 배달해요. 맡을 집을 나누면 더 좋아요.', cost: 4000, group: 'robot', needs: ['bori'], friend: 2 }
 ]

@@ -1,5 +1,6 @@
 import { h, replay, rich, say } from './dom.ts'
 import { icon } from './icons.ts'
+import { createKeys } from './keys.ts'
 
 export type CodeState = 'loading' | 'same' | 'edited' | 'sending' | 'stopped'
 
@@ -37,6 +38,8 @@ type Handlers = {
   revert?: () => void
   guide?: () => void
   settings?: () => void
+  /** 손가락용 단추로 넣는 글자 */
+  key?: (text: string) => void
   fold?: (folded: boolean) => void
 }
 
@@ -59,6 +62,7 @@ export function createCodePanel(on: Handlers) {
     { class: 'code-panel', 'aria-label': '코드' },
     h('div', { class: 'code-top' }, tabs, h('div', { class: 'tools' }, guide, tool('설정', 'settings', () => on.settings?.()), fold)),
     editor,
+    createKeys((text) => on.key?.(text)),
     trouble,
     output,
     h('div', { class: 'code-foot' }, apply, state, h('div', { class: 'foot-tools' }, revert, stop))

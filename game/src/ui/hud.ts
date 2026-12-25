@@ -24,6 +24,17 @@ export function createHud(on: { revert?: () => void } = {}) {
   const resources = h('ul', { class: 'resources', 'aria-label': '가진 것' })
   const rate = h('strong', { class: 'rate-number' }, '–')
   const rateName = h('span', { class: 'label' }, '분당 수확')
+  /** 많으면 비싼 것 넷만 보이고, 누르면 모두 */
+  const more = h('button', { class: 'price-more', type: 'button', onclick: () => { all = !all; drawPrices() } })
+  let all = false
+  let listed: NonNullable<HudValue['prices']> = []
+  function drawPrices() {
+    const long = listed.length > 8
+    const few = long && !all ? [...listed].sort((a, b) => (b.price ?? 0) - (a.price ?? 0)).slice(0, 4) : listed
+    more.textContent = all ? '접기' : `모두 ${listed.length}`
+    more.setAttribute('aria-expanded', String(all))
+    prices.replaceChildren(...few.map((p) => price(p)), ...(long ? [h('li', {}, more)] : []))
+  }
   const news = h('p', { class: 'news', hidden: true })
   const chart = h('div', { class: 'trend' })
   const compare = h('div', { class: 'compare', role: 'status', hidden: true })
@@ -108,9 +119,10 @@ export function createHud(on: { revert?: () => void } = {}) {
         priced = now
         market.replaceChildren(...summary(value.prices ?? [], pricesText))
         market.classList.toggle('is-high', Boolean(value.prices?.some((p) => p.high)))
-        prices.replaceChildren(
-          ...(value.prices ?? []).map((p) => price(p))
-        )
+        listed = value.prices ?? []
+        const held = document.activeElement === more
+        drawPrices()
+        if (held) more.focus()
       }
       prices.hidden = market.hidden = !value.prices?.length
 

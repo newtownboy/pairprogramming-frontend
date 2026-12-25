@@ -1,0 +1,24 @@
+{
+  "id": "day-work",
+  "version": 1,
+  "title": "하루 일감 나누기",
+  "function": "solution",
+  "params": [
+    {"name": "people", "type": "int[]"},
+    {"name": "jobs", "type": "int[][]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 25,
+  "examples": [
+    {
+      "args": [[6, 2], [[1, 90], [5, 70], [2, 40]]],
+      "expected": 160,
+      "explain": "2급인 사람이 90원, 6급인 사람이 70원 일감을 맡습니다. 6급인 사람이 90원 일감을 맡으면 2급인 사람은 40원 일감밖에 못 해서 130원입니다."
+    },
+    {
+      "args": [[3, 1, 4], [[4, 50], [9, 800]]],
+      "expected": 50,
+      "explain": "4급인 사람만 50원 일감을 할 수 있습니다. 9급 일감을 할 수 있는 사람은 없습니다."
+    }
+  ]
+}

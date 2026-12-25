@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { passGoals } from '../engine/island.ts'
 import { Town, town } from '../engine/town.ts'
-import { CODES } from '../scripts/play-town.ts'
+import { CODES, RIDES } from '../scripts/play-town.ts'
 import { TOWN_FAILS, TOWN_GOAL_TEXTS, TOWN_GUIDE } from '../src/content/index.ts'
 import { kindOf, openIsland } from '../engine/islands.ts'
 import { World } from '../engine/world.ts'
@@ -117,7 +117,8 @@ test('갈림길 섬의 도감 예시가 돌고, 명령과 안 되는 일마다 �
   assert.deepEqual(names, [...new Town().commands].sort())
   for (const { name, example, needs } of TOWN_GUIDE) {
     const island = new Town()
-    if (needs) for (const id of ['town2', needs]) { island.coins = 1e4; assert.ok(island.buy(id), id) }
+    // 먼저 사야 하는 것까지 차례로 산다.
+    while (needs && !island.owned.has(needs)) { island.coins = 1e6; island.buy(island.shop().find((each) => each.group !== 'dream' && each.group !== 'decor')!.id) }
     const game = open(island)
     await game.apply(0, example)
     await game.advance(20000)
@@ -130,20 +131,39 @@ test('갈림길 섬의 도감 예시가 돌고, 명령과 안 되는 일마다 �
   assert.deepEqual(town.goals.map((each) => each.id), Object.keys(TOWN_GOAL_TEXTS))
 })
 
-test('갈림길 섬의 목표를 세 단계의 코드로 차례로 끝낸다', async () => {
+test('갈림길 섬의 목표를 코드를 고쳐 가며 차례로 끝낸다', async () => {
   const game = open(new Town()), passed: string[] = []
-  const play = async (code: string, until: string, most: number) => {
-    await game.apply(0, code)
+  const shares = (homes: string) => CODES['4 이득이 큰 것부터'].replace('max(orders()', `max([order for order in orders() if order[1] in "${homes}"] or orders()`)
+  const play = async (codes: string[], until: string, most: number, ...buys: string[]) => {
+    for (const id of buys) { game.world.coins += 1e5; assert.ok(await game.buy(id), id); game.world.coins = 0 }
+    for (const [i, code] of codes.entries()) await game.apply(i, code)
     for (let s = 0; s < most && !passed.includes(until); s++) {
       await game.advance(1000)
       for (const { id } of game.world.shop()) if (id === 'town2' || id === 'map') await game.buy(id)
       passed.push(...passGoals(game.world, town.goals))
     }
-    assert.ok(passed.includes(until), `${until}: ${game.world.time / 1000}초, ${game.world.coins}조개, ${passed}`)
+    assert.ok(passed.includes(until), `${until}: ${game.world.time / 1000}초, ${game.world.coins}조개, ${passed}, ${JSON.stringify(game.world.counts)}`)
   }
-  await play(CODES['1 헤매며 찾기'], 'three', 600)
-  await play(CODES['2 찾은 길을 적기'], 'map', 2400)
-  await play(CODES['3 가장 짧은 길'], 'fast', 900)
+  await play([CODES['1 헤매며 찾기']], 'town2', 900)
+  await play([CODES['2 찾은 길을 적기']], 'map', 2400)
+  await play([CODES['3 가장 짧은 길']], 'ebb', 900)
+  console.log(`# 물때 목표까지 섬 시간 ${Math.round(game.world.time / 60000)}분`)
+  // 뒤의 것은 값이 비싸서 조개를 준다.
+  await play([CODES['4 이득이 큰 것부터']], 'choose', 600, 'shoes')
+  await play([CODES['6 골라 담고 가까운 집부터']], 'full', 300, 'bag')
+  await play([shares('AEGC'), shares('BDFH')], 'split', 600, 'bori')
+  await play([RIDES['ㅍ 끝에서부터 적어 두기']], 'drift', 1200, 'town3', 'raft')
+  await play([], 'belltower', 5, 'belltower')
   assert.deepEqual(passed, town.goals.map((each) => each.id))
-  console.log(`# 걸린 섬 시간 ${Math.round(game.world.time / 60000)}분`)
+})
+
+test('편지의 사례는 편지마다 한 번만 받고, 저장했다 열어도 다시 받지 않는다', () => {
+  const island = new Town()
+  assert.equal(island.thank('repeat-call', 300), 300)
+  assert.equal(island.thank('repeat-call', 300), 0)
+  assert.equal(island.thank('stamp-rally', 150), 150)
+  assert.equal(island.rate(), 0)
+  const again = Town.load(JSON.parse(JSON.stringify(island.save())))
+  assert.equal(again.thank('repeat-call', 300), 0)
+  assert.equal(again.coins, 450)
 })

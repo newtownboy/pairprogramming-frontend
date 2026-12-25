@@ -25,8 +25,8 @@ function widest(w: number, high: number, parts: Box[], before: { x: number; y: n
 }
 
 /** 부품을 섬 위에 놓고, 섬이 보일 빈자리를 알려 줍니다. */
-export function createLayout(parts: { hud: HTMLElement; goal: HTMLElement; shop: HTMLElement; code: HTMLElement; guide: HTMLElement; letter: HTMLElement; envelope: HTMLElement; bubble: HTMLElement; welcome: HTMLElement; settings: HTMLElement; toasts: HTMLElement }) {
-  const left = h('div', { class: 'left' }, h('div', { class: 'left-top' }, parts.hud, parts.goal, parts.envelope), h('div', { class: 'left-bottom' }, parts.bubble, parts.shop))
+export function createLayout(parts: { hud: HTMLElement; goal: HTMLElement; shop: HTMLElement; code: HTMLElement; guide: HTMLElement; letter: HTMLElement; envelope: HTMLElement; bubble: HTMLElement; welcome: HTMLElement; settings: HTMLElement; toasts: HTMLElement; river?: HTMLElement }) {
+  const left = h('div', { class: 'left' }, h('div', { class: 'left-top' }, parts.hud, parts.goal, parts.envelope), h('div', { class: 'left-bottom' }, parts.bubble, parts.river ?? '', parts.shop))
   const desk = h('div', { class: 'desk' }, parts.code, parts.guide, parts.letter)
   const el = h('div', { class: 'ui' }, left, desk, parts.toasts, parts.welcome, parts.settings)
   const listeners = new Set<(clear: Clear) => void>()

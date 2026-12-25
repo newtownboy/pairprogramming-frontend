@@ -1,0 +1,24 @@
+{
+  "id": "bundle-price",
+  "version": 1,
+  "title": "연필 묶음 사기",
+  "function": "solution",
+  "params": [
+    {"name": "n", "type": "int"},
+    {"name": "bundles", "type": "int[][]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 25,
+  "examples": [
+    {
+      "args": [11, [[3, 700], [4, 1000], [9, 1500]]],
+      "expected": 2700,
+      "explain": "3자루, 4자루, 4자루 묶음을 사면 700 + 1000 + 1000 = 2700원입니다. 한 자루 값이 가장 싼 9자루 묶음을 사면 남은 2자루를 살 수 없습니다."
+    },
+    {
+      "args": [7, [[2, 300], [6, 500]]],
+      "expected": -1,
+      "explain": "두 묶음 모두 짝수 자루라서 7자루를 만들 수 없습니다."
+    }
+  ]
+}

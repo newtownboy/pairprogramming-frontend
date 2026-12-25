@@ -1,0 +1,24 @@
+{
+  "id": "gift-wrap",
+  "version": 1,
+  "title": "선물 상자 고르기",
+  "function": "solution",
+  "params": [
+    {"name": "gifts", "type": "int[]"},
+    {"name": "boxes", "type": "int[][]"}
+  ],
+  "returns": "int",
+  "solve_minutes": 25,
+  "examples": [
+    {
+      "args": [[3, 8], [[4, 700], [9, 200], [10, 500]]],
+      "expected": 700,
+      "explain": "크기 8인 선물은 200원 상자에, 크기 3인 선물은 500원 상자에 담습니다. 크기가 꼭 맞는 700원 상자는 쓰지 않습니다."
+    },
+    {
+      "args": [[5, 6], [[5, 100], [5, 100], [4, 50]]],
+      "expected": -1,
+      "explain": "크기 6인 선물을 담을 상자가 없습니다."
+    }
+  ]
+}

@@ -3,8 +3,9 @@ import { Refused, Tuples, type Bot, type Command, type Island, type IslandKind, 
 import { josa } from './josa.ts'
 import { GOALS } from './town-goals.ts'
 import { AWAY, DAY, RATE_WINDOW, SEED } from './numbers.ts'
-import { BAG, FRIENDS, MS, RINGS, SHIP, SHOES, SWIM, THINK, TIDE, UPGRADES, WEIGHT } from './town-numbers.ts'
-import { dice, key, makeMap, near, wetSpots, type TownMap } from './town-map.ts'
+import { makeSea, newRaft, START, type Raft } from './town-river.ts'
+import { BAG, DECOR, FRIENDS, MS, RINGS, RIVER, SHIP, SHOES, SWIM, THINK, TIDE, UPGRADES, WEIGHT } from './town-numbers.ts'
+import { dice, distances, key, makeMap, near, wetSpots, type Home, type TownMap } from './town-map.ts'
 
 export type Parcel = { id: number; home: string; price: number; weight: number }
 /** out: 부두를 떠나 본 소포. 도로 가져오면 다음에 들 때 부두에 내려놓는다. */
@@ -26,8 +27,28 @@ export type SavedTown = Saved & {
   tideFrom: number | null
   income: [number, number][]
   counts: Record<string, number>
+  /** 임시판의 저장에는 없다. */
+  rafts?: Raft[]
 }
 export const VERSION = 1
+
+export type RaftStatus = {
+  /** 물 위에 있는지 */
+  riding: boolean
+  /** 떠내려온 칸 수와 지금 물길(0~6, 가운데 3에서 떠난다) */
+  x: number
+  y: number
+  /** 이번에 건진 조개 */
+  got: number
+  /** sea[물길][칸]의 조개. 칸 0은 처음 닿는 칸이라 지금 있는 칸은 x - 1이다. 다시 탈 수 있기 전에는 다음에 올 물길 */
+  sea: number[][]
+  /** 다시 탈 수 있을 때까지 남은 시간(ms) */
+  next: number
+}
+
+/** 부두를 떠나 다음 집에 닿을 때까지. 저장하지 않는다. */
+type Trip = { from: [number, number]; seen: Set<string>; again: boolean; swam: boolean; parcels: number }
+const newTrip = (x: number, y: number): Trip => ({ from: [x, y], seen: new Set([key(x, y)]), again: false, swam: false, parcels: 0 })
 
 /** 갈림길 섬에만 있는 형편 */
 export type TownStatus = {
@@ -41,9 +62,11 @@ export type TownStatus = {
   nextShip: number
   /** 다음 물때까지 남은 시간(ms). 마을을 넓히기 전이면 null */
   nextTide: number | null
+  /** 친구마다 타는 뗏목. 뗏목을 사기 전이면 null */
+  rafts: null | RaftStatus[]
 }
 
-const NO_VALUE = ['orders', 'give', 'paths', 'sign', 'town']
+const NO_VALUE = ['orders', 'give', 'paths', 'sign', 'town', 'river']
 
 export class Town implements Island {
   time = 0
@@ -57,7 +80,13 @@ export class Town implements Island {
   map: TownMap
   /** 친구마다 들고 있는 소포 */
   held: Held[][] = []
-  readonly commands = ['orders', 'pick', 'give', 'step', 'paths', 'sign', 'town']
+  rafts: Raft[] = []
+  private trips: Trip[] = []
+  /** 친구마다 지금 코드를 시작한 때 */
+  private since: number[] = []
+  /** 집마다 누가 맡고 있는지. 둘이 같은 집에 가면 처음부터 다시 센다. */
+  private shares = new Map<string, number>()
+  readonly commands = ['orders', 'pick', 'give', 'step', 'paths', 'sign', 'town', 'river', 'drift']
   readonly thinkMs = THINK
   private seed: number
   private slots: Slot[] = []
@@ -79,19 +108,22 @@ export class Town implements Island {
     if (from?.version !== VERSION || from.island !== 'town') throw new Error('다른 버전의 저장이다')
     if (![from.time, from.seed, from.coins, from.earned, from.goal].every(Number.isFinite)) throw new Error('저장이 깨졌다')
     const { time, coins, earned, goal, robots, held, slots, tideFrom, income, counts, owned } = structuredClone(from)
+    const rafts = structuredClone(from.rafts) ?? robots?.map(newRaft)
     const town = new Town(from.seed)
-    Object.assign(town, { time, coins, earned, goal, robots, held, slots, tideFrom, income, counts })
+    Object.assign(town, { time, coins, earned, goal, robots, held, slots, tideFrom, income, counts, rafts })
     town.owned = new Set(owned)
     town.map = makeMap(town.size(), from.seed)
-    if (!robots.length || slots.length !== town.map.homes.reduce((sum, home) => sum + RINGS[home.ring].parcels, 0) || held.length !== robots.length || !robots.every(({ x, y }) => town.map.open.has(key(x, y)))) throw new Error('저장이 깨졌다')
+    if (!robots.length || rafts.length !== robots.length || slots.length !== town.map.homes.reduce((sum, home) => sum + RINGS[home.ring].parcels, 0) || held.length !== robots.length || !robots.every(({ x, y }) => town.map.open.has(key(x, y)))) throw new Error('저장이 깨졌다')
+    town.trips = robots.map(({ x, y }) => newTrip(x, y))
+    town.since = robots.map(() => time)
     town.tideShown = town.tide()
     return town
   }
 
   save(): SavedTown {
-    const { time, seed, coins, earned, goal, robots, held, slots, tideFrom, income, counts } = this
+    const { time, seed, coins, earned, goal, robots, held, slots, tideFrom, income, counts, rafts } = this
     return structuredClone({
-      version: VERSION, island: 'town', time, seed, coins, earned, goal, robots, held, slots, tideFrom, income, counts,
+      version: VERSION, island: 'town', time, seed, coins, earned, goal, robots, held, slots, tideFrom, income, counts, rafts,
       owned: [...this.owned]
     })
   }
@@ -104,6 +136,9 @@ export class Town implements Island {
   begin(id: number) {
     const robot = this.robots[id]
     this.putBack(id, () => true)
+    if (this.rafts[id].x) this.ashore(id)
+    this.since[id] = this.time
+    this.trips[id] = newTrip(0, 0)
     if (!robot.x && !robot.y) return
     Object.assign(robot, { x: 0, y: 0, dir: 's' })
     this.events.push({ at: this.time, type: 'move', robot: id, x: 0, y: 0, ms: 0 })
@@ -119,6 +154,8 @@ export class Town implements Island {
       case 'pick': return this.pick(robot, args)
       case 'give': return this.give(robot)
       case 'step': return this.step(robot, args)
+      case 'drift': return this.drift(robot, args)
+      case 'river': return this.look(robot, () => this.ahead(id))
       case 'orders': return this.look(robot, () => new Tuples(this.board().map(({ id, home, price, weight }) => [id, home, price, weight])))
       case 'paths': return this.look(robot, () => new Tuples(near(robot.x, robot.y).filter(([x, y]) => this.map.open.has(key(x, y)))))
       case 'sign': return this.look(robot, () => this.homeAt(robot)?.name ?? null)
@@ -130,6 +167,7 @@ export class Town implements Island {
     if (args.length === 1 && Array.isArray(args[0])) throw new Refused('step()에는 x와 y를 따로 넣어요. 자리 하나에 묶여 있으면 별을 붙여 풀어요. 예: step(*자리)')
     const [x, y] = args
     if (args.length !== 2 || !Number.isInteger(x) || !Number.isInteger(y)) throw new Refused('step(x, y)에는 옆 칸의 번호 두 개를 정수로 넣어요. 예: step(1, 0)')
+    yield* this.leaveRaft(robot)
     const [dx, dy] = [(x as number) - robot.x, (y as number) - robot.y]
     if (Math.abs(dx) + Math.abs(dy) !== 1) return yield* this.fail(robot, 'far')
     robot.dir = dx > 0 ? 'e' : dx < 0 ? 'w' : dy > 0 ? 's' : 'n'
@@ -140,6 +178,11 @@ export class Town implements Island {
     if (robot.x || robot.y) for (const parcel of this.held[robot.id]) parcel.out = true
     const swim = this.wet().has(spot)
     if (swim) this.count('swims')
+    const trip = this.trips[robot.id]
+    trip.again ||= trip.seen.has(spot)
+    trip.seen.add(spot)
+    trip.swam ||= swim
+    if (!robot.x && !robot.y) this.trips[robot.id] = newTrip(0, 0)
     yield this.act(robot, 'move', MS.step * (this.owned.has('shoes') ? SHOES : 1) * (swim ? SWIM : 1), swim ? { kind: 'swim' } : {})
     return true
   }
@@ -147,6 +190,7 @@ export class Town implements Island {
   private *pick(robot: Bot, args: unknown[]): Command {
     const [number] = args
     if (args.length !== 1 || !Number.isInteger(number)) throw new Refused('pick()에는 소포 번호 하나를 넣어요. 번호는 orders()가 알려 주는 것의 맨 앞에 있어요.')
+    yield* this.leaveRaft(robot)
     if (robot.x || robot.y) return yield* this.fail(robot, 'not-dock')
     this.putBack(robot.id, (parcel) => parcel.out)
     const parcel = this.board().find((each) => each.id === number)
@@ -161,20 +205,53 @@ export class Town implements Island {
   }
 
   private *give(robot: Bot): Command {
+    yield* this.leaveRaft(robot)
     const home = this.homeAt(robot)
     const held = this.held[robot.id]
     const mine = held.filter((parcel) => parcel.home === home?.name)
     if (!mine.length) return yield* this.fail(robot, !home ? 'no-home' : held.length ? 'wrong-home' : 'empty')
     this.held[robot.id] = held.filter((parcel) => parcel.home !== home!.name)
     const amount = mine.reduce((sum, parcel) => sum + parcel.price, 0)
-    this.coins += amount
-    this.earned += amount
-    this.income.push([this.time, amount])
-    while (this.income[0][0] < this.time - RATE_WINDOW) this.income.shift()
+    this.earn(amount)
+    this.notice(robot, home!, mine.length)
     this.count('gives', mine.length)
     this.count(`gave-${home!.name}`, mine.length)
     yield this.act(robot, 'give', MS.hand, { kind: home!.name, amount, load: this.held[robot.id].length })
     return true
+  }
+
+  private *drift(robot: Bot, args: unknown[]): Command {
+    const [turn] = args
+    if (args.length !== 1 || ![-1, 0, 1].includes(turn as number)) throw new Refused('drift()에는 -1, 0, 1 가운데 하나를 넣어요. -1은 위쪽 물길, 0은 그대로, 1은 아래쪽 물길이에요.')
+    const raft = this.rafts[robot.id]
+    if (!raft.x) {
+      if (robot.x || robot.y) return yield* this.fail(robot, 'no-raft')
+      if (this.time < raft.next) return yield* this.fail(robot, 'calm')
+      raft.next = this.time + RIVER.every
+    }
+    // 강가에 닿으면 물길은 그대로고 물살은 계속 흐른다. 멈추게 하면 물 위에 갇힌다.
+    raft.y = Math.min(RIVER.lanes - 1, Math.max(0, raft.y + (turn as number)))
+    const shells = this.sea(robot.id)[raft.y][raft.x++]
+    raft.got += shells
+    if (shells) this.earn(shells)
+    yield this.act(robot, 'move', RIVER.drift, { kind: 'drift', lane: raft.y, ...(shells && { amount: shells }) })
+    if (raft.x === RIVER.length) {
+      raft.good = raft.got >= RIVER.good ? raft.good + 1 : 0
+      this.count('rides')
+      this.ashore(robot.id)
+      yield RIVER.land
+    }
+    return shells
+  }
+
+  /** 물 위에서 다른 일을 하려 하면 먼저 부두로 돌아온다. 떠내려간 횟수를 잘못 센 코드도 이어서 돈다. */
+  private *leaveRaft(robot: Bot): Command {
+    const raft = this.rafts[robot.id]
+    if (!raft.x) return
+    raft.good = 0
+    this.ashore(robot.id)
+    robot.doing = 'idle'
+    yield RIVER.land
   }
 
   private *look(robot: Bot, value: () => unknown): Command {
@@ -198,6 +275,55 @@ export class Town implements Island {
     return ms
   }
 
+  private ashore(id: number) { Object.assign(this.rafts[id], { ride: this.rafts[id].ride + 1, x: 0, y: START, got: 0 }) }
+  private sea(id: number) { return makeSea(this.seed, id, this.rafts[id].ride) }
+
+  /** river()가 돌려주는 표. 앞에 남은 칸만 있고, 아직 탈 수 없으면 비어 있다. */
+  private ahead(id: number) {
+    const raft = this.rafts[id]
+    return !raft.x && this.time < raft.next ? [] : this.sea(id).map((lane) => lane.slice(raft.x))
+  }
+
+  private earn(amount: number) {
+    this.coins += amount
+    this.earned += amount
+    this.income.push([this.time, amount])
+    while (this.income[0][0] < this.time - RATE_WINDOW) this.income.shift()
+  }
+
+  /** 편지를 푼 사례. 편지마다 처음 한 번만 준다. 일해서 번 것이 아니라서 분당 조개에는 넣지 않는다. */
+  thank(id: string, amount: number) {
+    if (this.counts[`letter-${id}`]) return 0
+    this.count(`letter-${id}`)
+    this.coins += amount
+    this.earned += amount
+    return amount
+  }
+
+  /** 목표를 확인할 때 쓰는 것들을 센다. 첫 마을의 집은 길이 뻔해서, 길 찾기는 새로 생긴 집에서만 본다. */
+  private notice(robot: Bot, home: Home, parcels: number) {
+    const trip = this.trips[robot.id]
+    if (home.ring) {
+      const wet = this.wet()
+      const short = trip.seen.size - 1 <= (distances(this.map, wet, trip.from).get(key(home.x, home.y)) ?? Infinity)
+      if (!trip.again && this.counts[`gave-${home.name}`]) this.count('direct')
+      if (!trip.again && short) this.count('short')
+      if (!trip.again && short && !trip.swam && this.tide() && this.since[robot.id] < this.tideFrom! + this.tide() * TIDE.every) this.count('ebb')
+    }
+    const before = trip.parcels
+    this.trips[robot.id] = { ...newTrip(robot.x, robot.y), parcels: before + parcels }
+    if (before < 3 && before + parcels >= 3) this.count('full')
+
+    if ((this.shares.get(home.name) ?? robot.id) !== robot.id) this.forgetShares()
+    this.shares.set(home.name, robot.id)
+    if (new Set(this.shares.values()).size > 1) this.count('split')
+  }
+
+  forgetShares() {
+    this.shares.clear()
+    this.counts.split = 0
+  }
+
   private count(name: string, by = 1) { this.counts[name] = (this.counts[name] ?? 0) + by }
   private homeAt({ x, y }: Bot) { return this.map.homes.find((home) => home.x === x && home.y === y) }
   private size() { return RINGS.slice(1).filter(({ id }) => this.owned.has(id)).length }
@@ -205,6 +331,9 @@ export class Town implements Island {
   private addRobot() {
     this.robots.push({ id: this.robots.length, x: 0, y: 0, dir: 's', doing: 'idle', busyUntil: this.time })
     this.held.push([])
+    this.rafts.push(newRaft())
+    this.trips.push(newTrip(0, 0))
+    this.since.push(this.time)
   }
 
   private tide() { return this.tideFrom === null ? 0 : Math.floor((this.time - this.tideFrom) / TIDE.every) }
@@ -230,10 +359,11 @@ export class Town implements Island {
   /** 부두에 있는 소포. 온 순서대로 */
   board(): Parcel[] {
     const between = ([low, high]: number[], ...numbers: number[]) => low + Math.floor(dice(this.seed, ...numbers) * (high - low + 1))
+    const fair = 1 + DECOR * UPGRADES.filter((each) => each.group === 'decor' && this.owned.has(each.id)).length
     return this.slots.map((slot, i) => ({ ...slot, i }))
       .filter(({ ship }) => ship <= this.ship())
       .sort((a, b) => a.order - b.order)
-      .map(({ home, ring, ship, i }) => ({ id: ship * 100 + i + 1, home, price: between(RINGS[ring].price, 17, i, ship), weight: between(WEIGHT, 19, i, ship) }))
+      .map(({ home, ring, ship, i }) => ({ id: ship * 100 + i + 1, home, price: Math.round(between(RINGS[ring].price, 17, i, ship) * fair), weight: between(WEIGHT, 19, i, ship) }))
   }
 
   /** 들고 있던 소포를 부두에 내려놓는다. 못 건넬 소포를 들고 영영 멈춰 있지 않게 한다. 줄의 맨 뒤로 가고, 그새 새 소포가 왔으면 사라진다. */
@@ -315,7 +445,8 @@ export class Town implements Island {
         orders: this.board(),
         held: this.held.map((parcels) => parcels.map(({ out: _, ...parcel }) => parcel)),
         nextShip: SHIP - (this.time % SHIP),
-        nextTide: this.tideFrom === null ? null : TIDE.every - ((this.time - this.tideFrom) % TIDE.every)
+        nextTide: this.tideFrom === null ? null : TIDE.every - ((this.time - this.tideFrom) % TIDE.every),
+        rafts: this.owned.has('raft') ? this.rafts.map(({ x, y, got, next }, id) => ({ riding: x > 0, x, y, got, sea: this.sea(id), next: Math.max(0, next - this.time) })) : null
       }
     }
   }
@@ -334,7 +465,7 @@ export class Town implements Island {
       }),
       robots: this.robots.map(({ busyUntil: _, ...robot }) => ({ ...robot, load: this.held[robot.id].length })),
       buildings,
-      decor: [],
+      decor: ['postbox', 'flowerbridge', 'vane', 'raft', 'belltower'].filter((id) => this.owned.has(id)),
       dayPart: (this.time / DAY + 0.3) % 1
     }
   }

@@ -6,7 +6,7 @@ export { COMMANDS } from './world.ts'
 /** 플레이어 코드를 돌리는 쪽. 지금은 파이썬 하나지만 다른 언어도 이 모양만 맞추면 된다. */
 export type Player = {
   /** 읽을 수 없는 코드면 오류를 담은 JSON */
-  check(code: string): string | null | undefined
+  check(code: string): string | null | undefined | Promise<string | null | undefined>
   play(robot: number, code: string, host: Host): Promise<string | null | undefined>
   update(robot: number, values: Record<string, unknown>): void
 }
@@ -112,7 +112,7 @@ export class Session<I extends Island = Island> {
 
   private async begin(robot: number, code: string) {
     const runner = this.runners[robot]
-    const unreadable = this.player.check(code)
+    const unreadable = await this.player.check(code)
     if (unreadable) {
       runner.problem = JSON.parse(unreadable)
       if (runner.working !== 'running') runner.working = 'error'

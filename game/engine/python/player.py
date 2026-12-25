@@ -115,7 +115,9 @@ def _command(run, name):
     def call(*args):
         if run.stopped:
             raise Stop
-        answer = json.loads(run_sync(run.host.command(run.robot, name, json.dumps([_plain(value) for value in args]), _line(run), run.passed)))
+        answer = run.host.command(run.robot, name, json.dumps([_plain(value) for value in args]), _line(run), run.passed)
+        # JSPI가 없는 브라우저에서는 host가 답이 올 때까지 멈춰 있다가 글자를 바로 준다.
+        answer = json.loads(answer if isinstance(answer, str) else run_sync(answer))
         run.lines = run.passed = 0
         if "stop" in answer:
             run.stopped = True

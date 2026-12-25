@@ -72,6 +72,26 @@ function slide({ ctx, to, at }: Out, from: number, down: number, loud: number, l
   tone.stop(at + length + 0.02)
 }
 
+/**
+ * 종탑의 종. 쇠의 배음은 정수배가 아니라서 건반과 다르게 들립니다.
+ * 높은 배음부터 사라지고, 한 음 아래의 웅웅거림이 끝까지 남습니다. 조금 어긋난 두 소리가 겹쳐 맥놀이가 생깁니다.
+ */
+function bell({ ctx, to, at }: Out, frequency: number, loud: number, length: number) {
+  for (const [ratio, level, life] of [[0.5, 0.5, 1], [1, 1, 0.75], [1.183, 0.55, 0.6], [1.506, 0.3, 0.45], [2, 0.6, 0.4], [2.514, 0.22, 0.22], [2.662, 0.2, 0.2], [3.011, 0.18, 0.16], [4.166, 0.12, 0.1]]) {
+    for (const beat of [-0.6, 0.6]) {
+      const tone = ctx.createOscillator()
+      const gain = ctx.createGain()
+      tone.frequency.value = frequency * ratio + beat
+      gain.gain.setValueAtTime(0, at)
+      gain.gain.linearRampToValueAtTime((loud * level) / 2, at + 0.006)
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + length * life)
+      tone.connect(gain).connect(to)
+      tone.start(at)
+      tone.stop(at + length * life + 0.02)
+    }
+  }
+}
+
 const later = (out: Out, seconds: number): Out => ({ ...out, at: out.at + seconds })
 
 export const voices: Record<SoundName, (out: Out, step: number, loud: number) => void> = {
@@ -108,5 +128,12 @@ export const voices: Record<SoundName, (out: Out, step: number, loud: number) =>
   apply(out) {
     mallet(out, note(0), 0.2, 0.16)
     mallet(later(out, 0.07), note(3), 0.22, 0.26)
+  },
+  bell(out) {
+    // 멀리까지 퍼지게 천천히 세 번. 뒤로 갈수록 작아집니다.
+    ;[0.2, 0.16, 0.12].forEach((loud, i) => {
+      rustle(later(out, i * 1.5), 2600, loud * 0.2, 0.05)
+      bell(later(out, i * 1.5), 233.08, loud, 4.5)
+    })
   }
 }

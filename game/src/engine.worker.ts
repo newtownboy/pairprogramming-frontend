@@ -1,8 +1,10 @@
 import { passGoals, type Island } from '../engine/island.ts'
 import { kindOf, openIsland } from '../engine/islands.ts'
 import { AWAY, COMPARE } from '../engine/numbers.ts'
-import { canPause, pythonPlayer } from '../engine/python-player.ts'
-import { Session } from '../engine/session.ts'
+import { blockingPlayer } from '../engine/blocking-player.ts'
+import { canBlock, canPause, pythonPlayer } from '../engine/python-player.ts'
+import { Session, type Player } from '../engine/session.ts'
+import { Town } from '../engine/town.ts'
 import { World } from '../engine/world.ts'
 import explain from './content/explain.py?raw'
 import player from '../engine/python/player.py?raw'
@@ -16,9 +18,17 @@ const MOST_BEHIND = 3000
 const post = self.postMessage.bind(self)
 const send = (message: FromWorker) => post(message)
 
+/** 친구의 파이썬이 켜질 때까지 기다리는 ready는 파이썬을 친구마다 따로 켤 때만 있다. */
+async function openRunner(): Promise<Player & { ready?(robot: number): Promise<void> }> {
+  if (canPause()) return pythonPlayer(await startPython(), { 'player.py': player, 'explain.py': explain })
+  if (!canBlock()) throw new Error('no-jspi')
+  const runner = blockingPlayer(() => new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' }))
+  await runner.ready(0)
+  return runner
+}
+
 async function start() {
-  if (!canPause()) throw new Error('no-jspi')
-  const runner = pythonPlayer(await startPython(), { 'player.py': player, 'explain.py': explain })
+  const runner = await openRunner()
   let game: Session<Island>
   let kind = kindOf(null)
   let comparing: { robot: number; at: number; before: number } | null = null
@@ -29,6 +39,10 @@ async function start() {
   let visit = 0
 
   async function apply(robot: number, code: string) {
+    // 켜지는 동안에도 섬의 시계는 돌게, 다른 일을 막기 전에 기다린다.
+    const mine = visit
+    await runner.ready?.(robot)
+    if (mine !== visit) return
     // 멈춰 있다가 다시 시작한 것은 코드가 나아진 것이 아니라서 견주지 않는다.
     const before = game.runners[robot].working === 'running' ? game.world.rate(comparing?.at) : 0
     const ok = await game.apply(robot, code)
@@ -46,6 +60,7 @@ async function start() {
       const world = openIsland(message.saved)
       const awayCoins = world.away(message.awayMs, message.codes.some(Boolean))
       game = new Session(world, runner)
+      await Promise.all(message.codes.map((code, robot) => code && game.runners[robot] && runner.ready?.(robot)))
       for (const [robot, code] of message.codes.entries()) if (code && game.runners[robot]) await game.apply(robot, code)
       last = performance.now()
       send({ type: 'ready', awayCoins })
@@ -55,7 +70,7 @@ async function start() {
       for (const robot of game.runners.keys()) await game.stop(robot)
       send({ type: 'left', saved: game.world.save() })
     } else if (message.type === 'apply') await apply(message.robot, message.code)
-    else if (message.type === 'stop') { await game.stop(message.robot); comparing = null }
+    else if (message.type === 'stop') { await runner.ready?.(message.robot); await game.stop(message.robot); comparing = null }
     else if (message.type === 'buy') {
       if (await game.buy(message.id)) {
         // 새 로봇이나 빠른 손 덕분에 는 것을 새 코드 덕분이라고 말하지 않는다.
@@ -66,6 +81,10 @@ async function start() {
     } else if (message.type === 'order-done') {
       const amount = game.world instanceof World ? game.world.finishOrder() : 0
       nextState = 0
+      if (amount) send({ type: 'rewarded', amount })
+    } else if (message.type === 'mail-done') {
+      const amount = game.world instanceof Town ? game.world.thank(message.id, message.amount) : 0
+      nextState = nextSave = 0
       if (amount) send({ type: 'rewarded', amount })
     }
   }

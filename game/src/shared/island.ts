@@ -48,6 +48,8 @@ export type IslandEvent = {
   y?: number
   kind?: string
   amount?: number
+  /** 해류를 탈 때 떠내려간 물길 */
+  lane?: number
   /** 황금 작물이라 값을 몇 배로 받았습니다. */
   lucky?: boolean
   /** 행동을 마쳤을 때 들고 있는 소포의 수 */

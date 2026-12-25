@@ -1,5 +1,5 @@
-import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type CompletionContext } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { autocompletion, closeBrackets, closeBracketsKeymap, insertBracket, completionKeymap, type CompletionContext } from '@codemirror/autocomplete'
+import { defaultKeymap, history, historyKeymap, indentMore, indentWithTab } from '@codemirror/commands'
 import { python } from '@codemirror/lang-python'
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
@@ -76,6 +76,18 @@ export class Editor {
   }
 
   focus() { this.view.focus() }
+
+  /** 단추로 넣는 글자. 자판으로 친 것과 똑같이 짝 괄호를 채우고, 이미 있는 닫는 괄호는 넘어간다. */
+  type(text: string) {
+    const { state } = this.view
+    if (text.trim()) this.view.dispatch(insertBracket(state, text) ?? state.update(state.replaceSelection(text), { userEvent: 'input.type', scrollIntoView: true }))
+    else if (state.selection.main.empty) {
+      const { head } = state.selection.main
+      const used = (head - state.doc.lineAt(head).from) % text.length
+      this.view.dispatch(state.update(state.replaceSelection(text.slice(used)), { userEvent: 'input', scrollIntoView: true }))
+    } else indentMore(this.view)
+    this.view.focus()
+  }
 
   showLine(line: number | null) {
     if (line === this.shownLine) return

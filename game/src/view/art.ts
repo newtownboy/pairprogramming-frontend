@@ -1,6 +1,8 @@
-// 섬 확인 화면. art.html?scene=first|big|night|record|order|max  (&n=5 밭 크기, &p=0.7 시각, &pad=600 오른쪽이 가려진 만큼, &still=1 멈춤)
+// 섬 확인 화면. art.html?scene=first|big|night|record|order|max|town(&size=0|1|2 마을 크기, &tide=1 물때)  (&n=5 밭 크기, &p=0.7 시각, &pad=600 오른쪽이 가려진 만큼, &still=1 멈춤)
 import { createIslandView } from './index.ts'
 import type { Direction, IslandEvent, IslandState, Tile } from '../shared/island.ts'
+import { makeMap, wetSpots } from '../../engine/town-map.ts'
+import { SEED } from '../../engine/numbers.ts'
 
 const q = new URLSearchParams(location.search), scene = q.get('scene') ?? 'big'
 const N = { first: 3, max: 20 }[scene] ?? Number(q.get('n') ?? 8), H = scene === 'first' ? 1 : N
@@ -22,6 +24,18 @@ const state: IslandState = {
   dayPart: Number(q.get('p') ?? (scene === 'night' ? 0.92 : scene === 'first' ? 0.36 : 0.67))
 }
 
+/** 진짜 규칙의 지도로 갈림길 섬을 채웁니다. */
+function toTown(size: number) {
+  const map = makeMap(size, SEED), wet = wetSpots(map, Number(q.get('tide') ?? 0), SEED), key = (x: number, y: number) => `${x},${y}`
+  const spots = [...map.open].map((each) => each.split(',').map(Number)), near = q.has('close') ? 0 : 1
+  state.width = map.width; state.height = map.height
+  state.tiles = Array.from({ length: map.width * map.height }, (_, i) => { const x = i % map.width, y = Math.floor(i / map.width); return { x, y, ground: !map.open.has(key(x, y)) ? 'rock' : wet.has(key(x, y)) ? 'water' : 'path', crop: null } })
+  state.buildings = [{ kind: 'dock', x: 0, y: 0, level: 1 }, ...map.homes.map(({ name, x, y }) => ({ kind: 'home', name, x, y, level: 1 }))]
+  state.decor = (q.get('decor') ?? '').split(',').filter(Boolean)
+  state.robots = [0, 1, 2].slice(0, size + 1).map((id) => { const [x, y] = spots[Math.floor(spots.length * (0.15 + id * 0.3 * near)) + id]; return { id, x, y, dir: 's', doing: 'idle' } })
+}
+if (scene === 'town') toTown(Number(q.get('size') ?? 0))
+
 const host = document.createElement('div')
 host.style.cssText = 'position:fixed;inset:0'
 document.body.append(host)
@@ -42,8 +56,20 @@ view.onLand((n) => { money.landed += n; money.calls++ })
 const bots = state.robots.map((r, i) => ({ id: r.id, x: r.x, y: r.y, step: i, way: 1 }))
 const cell = (x: number, y: number) => state.tiles.find((t) => t.x === x && t.y === y)
 let still = q.has('still')
+// 마을에서는 막히지 않은 옆 칸으로 쉬지 않고 걷습니다.
+function stroll() {
+  const walk = (x: number, y: number) => { const g = cell(x, y)?.ground; return g === 'path' || g === 'water' }
+  view.play(state.robots.map((r) => {
+    const ways = ([[1, 0, 'e'], [0, 1, 's'], [-1, 0, 'w'], [0, -1, 'n']] as const).filter(([dx, dy]) => walk(r.x + dx, r.y + dy))
+    const [dx, dy, dir] = ways.find((w) => w[2] === r.dir && Math.random() < 0.8) ?? ways[Math.floor(Math.random() * ways.length)]
+    r.x += dx; r.y += dy; r.dir = dir
+    return { at: 0, type: 'move', robot: r.id, x: r.x, y: r.y, ms: 420 }
+  }))
+  view.setState(structuredClone(state))
+}
 setInterval(() => {
   if (document.hidden || still) return
+  if (scene === 'town') return stroll()
   const events: IslandEvent[] = []
   for (const b of bots) {
     const t = cell(b.x, b.y)!, e = { at: 0, robot: b.id, x: b.x, y: b.y, ms: 420 }
@@ -74,4 +100,4 @@ function lightUp() {
 }
 const record = () => view.celebrate()
 if (scene === 'record') { setTimeout(record, 900); setInterval(record, 5200) }
-Object.assign(window, { art: { view, state, expand, record, lightUp, money, freeze: () => { still = true }, stats: () => view.stats() } })
+Object.assign(window, { art: { view, state, toTown, expand, record, lightUp, money, freeze: () => { still = true }, stats: () => view.stats() } })
