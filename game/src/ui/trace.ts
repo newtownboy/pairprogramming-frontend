@@ -184,7 +184,7 @@ function touched(steps: Step[], now: number, name: string) {
 function tell({ line, name, deep, kind, gives }: Step, changed: string[]) {
   const depth = deep ? ` (${deep + 1}겹째)` : ''
   if (kind === 'call') return `\`${name}\` 함수를 시작해요${depth}.`
-  if (kind === 'return') return `${line}째 줄: \`${name}\`${depth} 끝. \`${gives}\`를 돌려줘요.`
+  if (kind === 'return') return `${line}째 줄: \`${name}\`${depth} 끝. 돌려준 값은 \`${gives}\`.`
   return `${line}째 줄${depth}: ${changed.length ? `${changed.join(', ')} 바뀜` : '바뀐 값 없음'}`
 }
 
