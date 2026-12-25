@@ -342,7 +342,7 @@ function drawGuide() {
   const owned = status?.owned ?? here.world?.owned ?? []
   guide.set([...words().guide, ...words().syntax].map((each) => ({
     id: each.name, group: GROUPS[each.kind], name: each.call, what: `${each.text} ${each.when}\n${each.more}`, example: each.example,
-    isNew: newCommands.has(each.name), locked: opened(each, owned) ? undefined : `공방에서 ${josa(`"${kind.upgrades.find((up) => up.id === each.needs)!.name}"`, '을', '를')} 사면 열려요.`
+    isNew: newCommands.has(each.name), locked: opened(each, owned) ? undefined : `업그레이드에서 ${josa(`"${kind.upgrades.find((up) => up.id === each.needs)!.name}"`, '을', '를')} 사면 열려요.`
   })))
 }
 
