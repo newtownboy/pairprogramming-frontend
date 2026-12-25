@@ -28,19 +28,19 @@ test('도움은 연습 편지에서만, 낸 답이 맞지 않았을 때만 준�
 
 test('실수가 여럿이면 전에 자주 한 것부터 말하고, 전에 통한 단계까지 열어 둔다', () => {
   const record = openHabits(null, T)
-  assert.deepEqual(advise(record, 'slope-walk', 'wrong', reading('shared-rows', 'one-side')), { verdict: 'wrong', hidden: false, label: 'shared-rows', line: 3, past: null, start: 1 })
+  assert.deepEqual(advise(record, 'slope-walk', 'wrong', reading('shared-rows', 'one-side')), { verdict: 'wrong', hidden: false, label: 'shared-rows', line: 3, wrong: null, past: null, start: 1 })
   mend(record, 'contact-chain', 'one-side', 3, T)
   mend(record, 'office-seats', 'one-side', 2, T + 1)
-  assert.deepEqual(advise(record, 'slope-walk', 'wrong', reading('shared-rows', 'one-side')), { verdict: 'wrong', hidden: false, label: 'one-side', line: 4, past: 'office-seats', start: 2 })
+  assert.deepEqual(advise(record, 'slope-walk', 'wrong', reading('shared-rows', 'one-side')), { verdict: 'wrong', hidden: false, label: 'one-side', line: 4, wrong: null, past: 'office-seats', start: 2 })
   mend(record, 'sign-board', 'one-side', 0, T + 2)
   assert.equal(advise(record, 'slope-walk', 'wrong', reading('one-side'))!.start, 1)
-  assert.deepEqual(advise(record, 'slope-walk', 'slow', reading()), { verdict: 'slow', hidden: false, label: null, line: null, past: null, start: 1 })
+  assert.deepEqual(advise(record, 'slope-walk', 'slow', reading()), { verdict: 'slow', hidden: false, label: null, line: null, wrong: null, past: null, start: 1 })
 })
 
 test('도움말은 세 단계이고, 묻는 말로 시작하고, 고치는 코드를 말하지 않는다', () => {
   const guide = TOWN_SYNTAX.slice(0, 2), titleOf = (id: string) => LETTERS[id]?.title ?? null
   for (const label of [...LABELS, null]) for (const verdict of ['wrong', 'slow', 'error'] as const) for (const hidden of [false, true]) {
-    const steps = helpSteps({ verdict, hidden, label, line: label && 7, past: null, start: 1 }, titleOf, guide)
+    const steps = helpSteps('slope-walk', { verdict, hidden, label, line: label && 7, wrong: null, past: null, start: 1 }, titleOf, guide)
     assert.equal(steps.length, 3)
     assert.match(steps[0], /\?/)
     assert.equal(steps[0].startsWith('7째 줄'), Boolean(label))
@@ -50,13 +50,13 @@ test('도움말은 세 단계이고, 묻는 말로 시작하고, 고치는 코�
     }
     for (const step of steps) assert.equal(step.split('`').length % 2, 1, step)
   }
-  const past = helpSteps({ verdict: 'wrong', hidden: false, label: 'one-side', line: 7, past: 'office-seats', start: 1 }, titleOf, [])
+  const past = helpSteps('slope-walk', { verdict: 'wrong', hidden: false, label: 'one-side', line: 7, wrong: null, past: 'office-seats', start: 1 }, titleOf, [])
   assert.deepEqual([past.length, past[1]], [2, `${MISTAKES['one-side'].why} 전에 "${LETTERS['office-seats'].title}"에서도 같은 실수를 고쳤어요.`])
 })
 
 test('예시를 모두 맞힌 뒤에는 예시를 다시 보라고 하지 않는다', () => {
   for (const verdict of ['wrong', 'error'] as const) {
-    const [shown, hidden] = [false, true].map((each) => helpSteps(advise(openHabits(null, T), 'time-sheet', verdict, reading(), each)!, () => null, []))
+    const [shown, hidden] = [false, true].map((each) => helpSteps('time-sheet', advise(openHabits(null, T), 'time-sheet', verdict, reading(), each)!, () => null, []))
     assert.doesNotMatch(hidden.join(), /한 단계씩 보기|답이 다른 예시/)
     assert.match(hidden[0], /^예시/)
     assert.notDeepEqual(shown, hidden)

@@ -137,7 +137,7 @@ def edge_missed(code):
 
 
 def one_way(code):
-    if not code.says(r"서로|양쪽"):
+    if not code.says(r"서로(?! 다른)|양쪽"):
         return None
     joined = [(ast.unparse(each.func.value.value), ast.unparse(each.func.value.slice), ast.unparse(each.args[0]), each.lineno)
               for each in code.all(ast.Call) if _method(each, "append", "add") and isinstance(each.func.value, ast.Subscript) and each.args]

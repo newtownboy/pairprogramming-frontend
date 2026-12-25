@@ -2,6 +2,7 @@
 import type { Advice, Why } from '../../engine/help.ts'
 import type { Label } from '../../engine/habits.ts'
 import { MISTAKES } from './habits.ts'
+import { KNOWN } from './mistakes.ts'
 import type { Entry } from './types.ts'
 
 /** 첫 단계. 어디를 볼지만 묻는다. */
@@ -21,7 +22,12 @@ const LOOK: Record<Label, string> = {
   'set-drops-twins': '똑같은 것이 두 번 들어오면 여기에 몇 개가 남나요?',
   'stops-before-first': '이 반복이 마지막으로 보는 번호는 몇 번인가요?',
   'late-mark': '같은 곳이 여기에 몇 번이나 들어갈 수 있나요?',
-  'search-again': '입력이 만 개면 이 줄은 모두 몇 번을 살펴보나요?'
+  'search-again': '입력이 만 개면 이 줄은 모두 몇 번을 살펴보나요?',
+  'near-sighted': '지금 가장 좋아 보이는 것을 고르면, 뒤에서도 가장 좋은가요?',
+  'once-only': '같은 일이 두 번 일어나면 답이 어떻게 달라지나요?',
+  'counts-twice': '똑같은 것이 두 번 나오면 몇 번 세나요?',
+  'order-missed': '값이 같은 것이 둘이면 어느 것이 먼저인가요?',
+  'condition-missed': '문제에 적힌 조건이 코드에 하나씩 다 들어 있나요?'
 }
 
 /** 어떤 실수인지 확실하지 않을 때 */
@@ -38,10 +44,11 @@ const HIDDEN: Partial<typeof GENERAL> = {
 }
 
 /** titleOf: 전에 푼 편지의 제목. guide: 함께 볼 도감 글 */
-export function helpSteps({ verdict, hidden, label, line, past }: Advice, titleOf: (id: string) => string | null, guide: Entry[]): string[] {
+export function helpSteps(id: string, { verdict, hidden, label, line, wrong, past }: Advice, titleOf: (id: string) => string | null, guide: Entry[]): string[] {
   const before = past && titleOf(past)
+  const known = wrong && KNOWN[id]?.[wrong - 1]
   const [look, off] = label
-    ? [`${line}째 줄을 보세요. ${LOOK[label]}`, `${MISTAKES[label].why}${before ? ` 전에 "${before}"에서도 같은 실수를 고쳤어요.` : ''}`]
+    ? [`${line ? `${line}째 줄을 보세요. ` : ''}${known ? known.look : LOOK[label]}`, `${known ? known.why : MISTAKES[label].why}${before ? ` 전에 "${before}"에서도 같은 실수를 고쳤어요.` : ''}`]
     : hidden && HIDDEN[verdict] || GENERAL[verdict]
   const concept = guide.map((each) => `\`${each.call}\`: ${each.text} ${each.when}`).join('\n')
   return [look, off, ...concept ? [`도감에서 함께 볼 글이에요.\n${concept}`] : []]

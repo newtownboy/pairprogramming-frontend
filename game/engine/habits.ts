@@ -6,7 +6,9 @@ import type { Kind } from './skill.ts'
 
 export const LABELS = [
   'no-start', 'other-island', 'no-quotes', 'no-call', 'name-not-price', 'shared-rows', 'returns-early', 'edge-missed',
-  'one-way', 'one-side', 'cut-average', 'square-only', 'set-drops-twins', 'stops-before-first', 'late-mark', 'search-again'
+  'one-way', 'one-side', 'cut-average', 'square-only', 'set-drops-twins', 'stops-before-first', 'late-mark', 'search-again',
+  // 아래는 코드의 모양으로 알 수 없어, 흔한 오답과 견주어 붙인다(mistakes.py).
+  'near-sighted', 'once-only', 'counts-twice', 'order-missed', 'condition-missed'
 ] as const
 export type Label = (typeof LABELS)[number]
 
@@ -35,8 +37,10 @@ export type Habits = { notes: Note[]; styles: [string, Habit[]][] }
 export const MOST = { notes: 200, styles: 60, days: 180, found: 3, articles: 2 }
 const DAY = 86400000
 
-/** habits.py의 답 */
-export type Reading = { labels: { label: Label; line: number }[]; habits: Habit[] }
+/** wrong: 그 문제의 몇 번째 흔한 오답과 같은지 */
+export type Found = { label: Label; line: number | null; wrong?: 1 | 2 | null }
+/** habits.py와 mistakes.py의 답 */
+export type Reading = { labels: Found[]; habits: Habit[] }
 export const NO_READING: Reading = { labels: [], habits: [] }
 /** 채점의 답. 섬에서 돌고 있는 코드는 running */
 export type Verdict = 'pass' | 'wrong' | 'slow' | 'error' | 'running'
@@ -114,8 +118,8 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 /** 저장해 둔 이름표를 읽는다. 모르는 것은 버린다. */
 export function openReading(saved: unknown): Reading {
   const { labels, habits } = (saved ?? {}) as Record<string, unknown>
-  const found = list(labels).filter((each): each is Reading['labels'][number] => LABELS.includes((each as Reading['labels'][number])?.label))
-  return { labels: found.map(({ label, line }) => ({ label, line: Number.isInteger(line) ? line : 0 })), habits: HABITS.filter((each) => list(habits).includes(each)) }
+  const found = list(labels).filter((each): each is Found => LABELS.includes((each as Found)?.label))
+  return { labels: found.map(({ label, line }) => ({ label, line: Number.isInteger(line) ? line : null })), habits: HABITS.filter((each) => list(habits).includes(each)) }
 }
 
 /** 저장을 읽는다. 모르는 이름표와 모양이 틀린 것은 버린다. */

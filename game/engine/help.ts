@@ -11,6 +11,8 @@ export type Advice = {
   /** 확실한 실수가 없으면 null */
   label: Label | null
   line: number | null
+  /** 그 문제의 몇 번째 흔한 오답과 같은지 */
+  wrong: 1 | 2 | null
   /** 같은 실수를 고친 적 있는 다른 문제 가운데 가장 최근 것 */
   past: string | null
   /** 처음부터 열어 둘 단계. 전에 같은 실수를 고칠 때 통한 단계다. */
@@ -25,9 +27,9 @@ export function advise(record: Habits, source: string, verdict: Verdict, { label
   if (!helps(source) || verdict === 'pass' || verdict === 'running') return null
   const often = (label: Label) => record.notes.filter((each) => each.label === label && each.source !== source).length
   const [top] = [...labels].sort((a, b) => often(b.label) - often(a.label))
-  if (!top) return { verdict, hidden, label: null, line: null, past: null, start: 1 }
+  if (!top) return { verdict, hidden, label: null, line: null, wrong: null, past: null, start: 1 }
   const mended = record.notes.filter((each) => each.label === top.label && each.fixed).sort((a, b) => b.at - a.at)
-  return { verdict, hidden, ...top, past: mended.find((each) => each.source !== source)?.source ?? null, start: mended[0]?.help || 1 }
+  return { verdict, hidden, label: top.label, line: top.line, wrong: top.wrong ?? null, past: mended.find((each) => each.source !== source)?.source ?? null, start: mended[0]?.help || 1 }
 }
 
 // --- 다음 편지 ---------------------------------------------------------
