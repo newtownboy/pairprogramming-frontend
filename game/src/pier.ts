@@ -69,7 +69,7 @@ export class Pier {
     this.editor = new Editor(this.host, '부두에서 돌려 볼 코드')
     this.el = h('section', { class: 'exam pier', role: 'dialog', 'aria-label': '부두' },
       h('div', { class: 'exam-top' }, this.title, h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => this.close() }, '섬으로 돌아가기')),
-      h('div', { class: 'exam-body' }, this.side, h('div', { class: 'exam-code' }, this.host, createKeys((key) => this.editor.type(key)), this.text, this.output, h('div', { class: 'pier-foot' }, this.go, this.more))))
+      h('div', { class: 'exam-body' }, this.side, h('div', { class: 'exam-code' }, this.host, createKeys((key) => this.editor.type(key)), this.output, h('div', { class: 'pier-foot' }, this.text, this.go, this.more))))
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.close() })
     this.editor.onApply = () => this.run()
     this.show(tab)

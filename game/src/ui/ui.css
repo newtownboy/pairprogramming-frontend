@@ -199,6 +199,7 @@
 .tag-icon { position: absolute; left: 10px; top: 4px; color: var(--paper); }
 .tag-name { font-weight: 600; line-height: 1.35; }
 .tag-name .badge { position: absolute; right: 22px; top: 10px; background: var(--paper); color: var(--ink); }
+.tag-name .is-wanted { display: inline-flex; align-items: center; gap: 3px; background: var(--accent); } .tag-name .is-wanted[hidden] { display: none; }
 .tag-effect { font-size: 13px; line-height: 1.4; color: var(--soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .cost { padding-top: 4px; margin-top: auto !important; }
 .cost { display: flex; gap: 10px; margin-top: 4px; }
