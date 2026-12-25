@@ -30,6 +30,8 @@ export const ASSUME = {
   slope: 1.6,
   /** 문제마다 난이도가 눈금에서 벗어나는 정도 */
   spread: 0.6,
+  /** 게임 문제가 통째로 시험보다 쉽거나 어려울 수 있는 정도. 기록만으로는 알 수 없어서, 많이 풀어도 이만큼은 범위가 좁아지지 않는다. */
+  doubt: 0.5,
   /** 처음 실력 [평균, 퍼짐]과 유형마다의 차이. 어떤 사람인지 모르므로 넓게 잡는다. */
   start: [-1.3, 1.3], uneven: 0.6,
   /** 끝까지 늘 수 있는 폭 [평균, 퍼짐], 느는 데 드는 문제 수, 다른 유형으로 옮겨 쓰는 몫, 시간이 지나도 남는 몫 */
@@ -227,8 +229,9 @@ export function passChance(skills: ArrayLike<number>, exam: Exam) {
   return total
 }
 
-let crowd: Person[] | null = null
-const people = () => { const roll = rolls(SEED); return (crowd ??= Array.from({ length: PEOPLE }, () => makePerson(roll))) }
+/** offset: 이 사람이 푼 게임 문제들의 실제 난이도 */
+let crowd: (Person & { offset: number })[] | null = null
+const people = () => { const roll = rolls(SEED); return (crowd ??= Array.from({ length: PEOPLE }, () => ({ ...makePerson(roll), offset: roll.bell(0, ASSUME.doubt) }))) }
 
 /** 무게를 준 값에서 아래로 shares만큼 되는 자리들. shares는 작은 것부터 */
 function quantiles(values: number[], weights: number[], shares: number[]) {
@@ -248,7 +251,7 @@ export type Estimate = {
   chance: Range
   /** 가운데 값. 검증에만 쓰고 화면에는 내지 않는다. */
   middle: number
-  /** 유형마다 Lv2쯤의 처음 보는 문제를 정한 시간 안에 첫 제출로 풀 확률. count: 근거가 된 기록 수. 없으면 range가 null */
+  /** 유형마다 이 게임의 처음 보는 문제를 정한 시간 안에 첫 제출로 풀 확률. count: 근거가 된 기록 수. 없으면 range가 null */
   kinds: { kind: Kind; count: number; range: Range | null }[]
   /** 모든 유형을 고르게 풀 때 합격선까지의 문제 수와 주. high가 null이면 PLAN의 끝보다 많을 수 있다. */
   plan: { problems: { low: number; high: number | null }; weeks: { low: number; high: number | null } } | null
@@ -260,11 +263,11 @@ export function estimate(list: Sample[], exam: Exam, planned = true): Estimate {
   const size = KINDS.length, steps = list.map(({ kind, right }) => ({ k: KINDS.indexOf(kind), right })), logs = new Float64Array(PEOPLE)
   const from = freshStart(), done = new Float64Array(size), own = new Float64Array(size)
   for (let p = 0; p < PEOPLE; p++) {
-    const { base, gain, pace, carry, keep } = all[p], full = gain * keep
+    const { base, gain, pace, carry, keep, offset } = all[p], full = gain * keep
     let sum = 0, log = 0
     for (let k = 0; k < size; k++) { done[k] = from[k]; sum += own[k] = full * (1 - Math.exp(-from[k] / pace)) }
     for (const { k, right } of steps) {
-      const chance = chanceOf(base[k] + Math.max(own[k], (carry * sum) / size), 0)
+      const chance = chanceOf(base[k] + Math.max(own[k], (carry * sum) / size), offset)
       log += Math.log(right ? chance : 1 - chance)
       sum -= own[k]
       sum += own[k] = full * (1 - Math.exp(-++done[k] / pace))
@@ -273,13 +276,13 @@ export function estimate(list: Sample[], exam: Exam, planned = true): Estimate {
   }
   // 이 기록을 남겼을 리 거의 없는 사람은 답에 영향을 주지 않아 뺀다.
   const best = logs.reduce((most, log) => Math.max(most, log), -Infinity)
-  const who: Person[] = [], weights: number[] = []
+  const who: typeof all = [], weights: number[] = []
   all.forEach((person, p) => { if (logs[p] > best - 9) { who.push(person); weights.push(Math.exp(logs[p] - best)) } })
   const start = from.map((each, k) => each + counts[k]), now = who.map((person) => ability(person, start))
   const passes = now.map((skills) => passChance(skills, exam))
   return {
     chance: rounded(range(passes, weights)), middle: quantiles(passes, weights, [0.5])[0],
-    kinds: KINDS.map((kind, k) => ({ kind, count: counts[k], range: counts[k] ? rounded(range(now.map((skills) => chanceOf(skills[k], 0)), weights)) : null })),
+    kinds: KINDS.map((kind, k) => ({ kind, count: counts[k], range: counts[k] ? rounded(range(now.map((skills, p) => chanceOf(skills[k], who[p].offset)), weights)) : null })),
     plan: planned ? plan(who, weights, counts, exam) : null
   }
 }
