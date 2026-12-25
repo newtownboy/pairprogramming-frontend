@@ -34,3 +34,14 @@ html, body { margin: 0; height: 100%; }
 /* 휴대폰에서는 설명이 길어도 단추와 결과가 늘 아래에 보인다. */
 @media (max-width: 760px) and (min-height: 500px) { .pier .exam-code { display: contents; } .pier .exam-code .editor { height: 240px; } .pier-foot { position: sticky; bottom: 0; z-index: 2; padding-bottom: 12px; border-top: 1px solid var(--ink-3); } .pier-foot .exam-say { max-height: 100px; min-height: 0; overflow: auto; } }
 .pier-more .btn { display: inline-flex; align-items: center; gap: 6px; color: var(--paper); }
+
+/* 모의고사 창. 부두 창과 같은 틀이다. */
+.mock .exam-top { flex-wrap: wrap; } .mock .exam-top h2 { flex: 1; }
+.mock-clock { font: 400 20px/1.2 var(--title); font-variant-numeric: tabular-nums; } .mock-clock.is-short { color: #ffb39f; }
+.mock-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; background: var(--ink-3); } .mock-sure .btn { color: var(--paper); }
+.mock .exam-text .exam-text { padding: 0; overflow: visible; display: block; } .mock .exam-text > .exam-text { width: 100%; }
+.mock .exam-text .exam-text h3 { margin: 18px 0 6px; } .mock .exam-text .exam-text :is(p, ul, ol) { margin: 0 0 10px; }
+.mock-host { flex: 1; min-height: 0; display: flex; flex-direction: column; } .mock-host .editor { flex: 1; min-height: 0; overflow: auto; }
+.mock .pier-foot .btn-quiet { color: var(--paper); }
+.mock .is-result { display: block; background: var(--paper); overflow: auto; } .mock .mock-result { max-width: 640px; margin: 0 auto; align-items: stretch; outline: none; }
+.mock-result .is-right { color: var(--good); font-weight: 600; }

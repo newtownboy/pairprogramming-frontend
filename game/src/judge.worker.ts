@@ -23,7 +23,7 @@ startPython().then((python) => {
     const files = await filesOf(data.id).catch(() => null)
     if (!files) return post({ type: 'broken', message: '채점 파일을 읽지 못함' })
     const begin = (index: number, total: number, limit: number) => post({ type: 'case', index, total, limitMs: limit * 1000 })
-    post({ type: 'result', ...JSON.parse(run(data.code, data.function, JSON.stringify(data.examples), files, begin)) })
+    post({ type: 'result', ...JSON.parse(run(data.code, data.function, JSON.stringify(data.examples), files, begin, data.only)) })
   }
   post({ type: 'ready' })
 }).catch((error) => post({ type: 'broken', message: String(error) }))

@@ -2,19 +2,19 @@ import problem from '../problems/coupon-use/problem.json'
 import statement from '../problems/coupon-use/statement.md?raw'
 import { button, el } from './dom.ts'
 import { Editor } from './editor.ts'
+import { Judge, type Verdict } from './judge.ts'
 import type { Paper } from './papers.ts'
+import { firstCode, paperText } from './statement.ts'
 import { exampleTexts, TraceRun } from './trace.ts'
 import { rich } from './ui/dom.ts'
 import { createKeys } from './ui/keys.ts'
 import { createTrace } from './ui/trace.ts'
+import { watch } from './watch.ts'
 
 /** 첫 섬의 급한 주문. 갈림길 섬의 편지는 papers.ts에서 읽어 넘긴다. */
 const COUPON: Paper = { problem, statement, label: '급한 주문' }
 
-const start = ({ function: name, params, returns }: Paper['problem']) =>
-  `def ${name}(${params.map((each) => each.name).join(', ')}):\n    answer = ${returns.endsWith('[]') ? '[]' : '0'}\n    return answer\n`
-
-/** 급한 주문 편지를 푸는 창. 채점용 파이썬은 편지를 연 동안에만 켜서 섬을 멈추지 않고 메모리도 아낀다. */
+/** 급한 주문 편지를 푸는 창 */
 export class Letter {
   onPass = () => {}
   /** 제출할 때마다 */
@@ -34,50 +34,51 @@ export class Letter {
   /** 창을 연 때의 코드. 예시를 바꿔도 같은 코드를 본다. */
   private traced = ''
   private editor: Editor
-  private worker: Worker | null = null
-  private ready = false
+  private judge = new Judge()
   private passed = false
   private leaving = 0
-  private waiting: string | null = null
   private paper: Paper
-  private timer = 0
   private watch: { stop: () => void; look: () => void } | null = null
-  /** 채점용 파이썬을 잇따라 켜지 못한 횟수 */
-  private fails = 0
 
   constructor(draft: string | null, paper = COUPON) {
     this.paper = paper
-    const { problem, statement, label } = paper
+    const { problem, label } = paper
     const editor = el('div', 'editor')
     this.text.setAttribute('role', 'status')
     this.el = el('section', 'exam',
       el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
-      el('div', 'exam-body', el('article', 'exam-text', ...render(statement), ...examples(problem)), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, el('div', 'exam-foot', this.button, this.peek))))
+      el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, el('div', 'exam-foot', this.button, this.peek))))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })
     this.el.setAttribute('aria-label', label)
     this.editor = new Editor(editor, '편지 답 코드', false)
-    this.editor.value = draft ?? start(problem)
+    this.editor.value = draft ?? firstCode(problem)
     this.editor.onChange = (code) => this.onDraft(code)
     this.editor.onApply = () => this.submit()
+    this.judge.onNews = (text) => this.say(text)
+    this.judge.onResult = (result) => this.finish(result)
+    this.judge.onBroken = () => {
+      this.button.disabled = false
+      this.say('채점하는 파이썬을 켜지 못했어요. 연결을 보고 다시 제출해 주세요.', 'bad')
+    }
   }
 
   /** fresh: 아직 한 번도 내지 않은 문제인지 */
   open(fresh: boolean) {
     this.say(`못 풀어도 손해는 없어요. 섬은 계속 일해요. 여기서는 시험처럼 자동완성이 꺼져 있어요.${fresh ? ' 실력은 첫 제출로만 재니, 내기 전에 "한 단계씩 보기"로 예시를 돌려 보세요.' : ''}`)
-    this.spawn()
+    this.judge.open()
     this.watch = watch((ms, idle) => this.onLook(ms, idle))
     queueMicrotask(() => this.editor.focus())
   }
 
   private leave() {
-    this.close()
+    this.judge.close()
     this.watch?.look()
     this.watch?.stop()
     this.watch = null
     this.tracing.close()
     this.trace.el.remove()
-    this.done()
+    this.button.disabled = false
     this.el.remove()
     this.onClose()
     if (!this.leaving) return
@@ -113,64 +114,17 @@ export class Letter {
     this.text.replaceChildren(rich(message))
   }
 
-  private spawn() {
-    this.close()
-    const worker = (this.worker = new Worker(new URL('./judge.worker.ts', import.meta.url), { type: 'module' }))
-    worker.onmessage = ({ data }) => {
-      if (worker !== this.worker) return
-      if (data.type === 'ready') { this.ready = true; if (this.waiting !== null) this.send() }
-      if (data.type === 'case') {
-        this.limit(data.limitMs + 2000)
-        if (data.total) this.say(`확인하는 중이에요. ${data.index}/${data.total}`)
-      }
-      if (data.type === 'result') this.finish(data)
-      if (data.type === 'broken') this.fail()
-    }
-    worker.onerror = (event) => { event.preventDefault(); if (worker === this.worker) this.fail() }
-  }
-
-  private fail() {
-    this.close()
-    // 연결이 잠깐 끊긴 것일 수 있어 두 번은 저절로 다시 켠다. 낸 답은 그대로 들고 있는다.
-    if (this.fails++ < 2) {
-      if (this.waiting !== null) this.say('연결을 다시 해 보고 있어요.')
-      setTimeout(() => { if (!this.worker && this.el.isConnected) this.spawn() }, this.fails * 800)
-      return
-    }
-    this.done()
-    this.say('채점하는 파이썬을 켜지 못했어요. 연결을 보고 다시 제출해 주세요.', 'bad')
-  }
-
   private submit() {
-    if (this.waiting !== null || this.passed) return
-    this.waiting = this.editor.value
+    if (this.judge.busy || this.passed) return
     this.watch?.look()
     this.onTry()
-    this.fails = 0
     this.button.disabled = true
     this.editor.showProblem(null)
-    this.say('확인할 준비를 하는 중이에요.')
-    if (!this.worker) this.spawn()
-    if (this.ready) this.send()
+    this.judge.run(this.editor.value, this.paper.problem)
   }
 
-  private send() {
-    const { id, function: name, examples } = this.paper.problem
-    this.worker!.postMessage({ code: this.waiting, id, function: name, examples })
-  }
-
-  private limit(ms: number) {
-    clearTimeout(this.timer)
-    this.timer = window.setTimeout(() => {
-      this.done()
-      this.onJudged(false)
-      this.spawn()
-      this.say('시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.', 'bad')
-    }, ms)
-  }
-
-  private finish({ verdict, line, message }: { verdict: string; line: number | null; message: string }) {
-    this.done()
+  private finish({ verdict, line, message }: Verdict) {
+    this.button.disabled = false
     this.onJudged(verdict === 'pass')
     this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
@@ -180,56 +134,4 @@ export class Letter {
     // 보상과 깃발은 섬에서 봐야 하니 잠깐 뒤 창을 닫는다.
     this.leaving = window.setTimeout(() => this.leave(), 1400)
   }
-
-  private done() {
-    clearTimeout(this.timer)
-    this.waiting = null
-    this.button.disabled = false
-  }
-
-  private close() {
-    this.worker?.terminate()
-    this.worker = null
-    this.ready = false
-    clearTimeout(this.timer)
-  }
-}
-
-const LOOK_MS = 5000
-
-/** 문제를 보고 있는 시간을 잰다. 화면이 가려진 동안은 세지 않는다. */
-function watch(tell: (ms: number, idle: number) => void) {
-  let last = performance.now(), touched = last
-  const over = new AbortController()
-  const touch = () => { touched = performance.now() }
-  for (const kind of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'scroll']) document.addEventListener(kind, touch, { capture: true, passive: true, signal: over.signal })
-  const look = () => {
-    const now = performance.now()
-    if (!document.hidden) tell(Math.round(now - last), now - touched)
-    last = now
-  }
-  document.addEventListener('visibilitychange', () => { last = performance.now() }, { signal: over.signal })
-  const timer = setInterval(look, LOOK_MS)
-  return { look, stop() { clearInterval(timer); over.abort() } }
-}
-
-/** 문제 설명에 쓰는 만큼만 읽는 작은 마크다운(제목, 목록, 문단, 굵게, 코드) */
-function render(source: string) {
-  const inline = (line: string) => line.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part) =>
-    part.startsWith('`') ? el('code', '', part.slice(1, -1))
-      : part.startsWith('**') ? el('strong', '', part.slice(2, -2)) : part)
-  return source.replaceAll('\r', '').split(/\n\n+/).slice(1).map((block) => {
-    if (block.startsWith('## ')) return el('h3', '', block.slice(3))
-    if (block.startsWith('- ')) return el('ul', '', ...block.trim().split('\n').map((line) => el('li', '', ...inline(line.slice(2)))))
-    if (/^1\. /.test(block)) return el('ol', '', ...block.trim().split('\n').map((line) => el('li', '', ...inline(line.replace(/^\d+\. /, '')))))
-    return el('p', '', ...inline(block.trim()))
-  })
-}
-
-function examples(problem: Paper['problem']) {
-  return problem.examples.flatMap(({ args, expected, explain }, i) => [
-    el('h3', '', `예시 ${i + 1}`),
-    el('pre', '', args.map((value, j) => `${problem.params[j].name} = ${JSON.stringify(value)}`).join('\n') + `\n답: ${JSON.stringify(expected)}`),
-    el('p', '', explain)
-  ])
 }

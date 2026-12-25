@@ -16,7 +16,8 @@ export const PROBLEMS: Record<string, [Kind, Purpose]> = {
   'drone-battery': ['dp', 'day0'], 'trip-dinner': ['dp', 'day7'], 'snow-slope': ['dp', 'practice'], 'bundle-price': ['dp', 'practice'],
   'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'],
   'bike-rental': ['stack', 'day0'], 'market-tags': ['stack', 'day7'], 'roof-lights': ['stack', 'practice'], 'jam-jars': ['stack', 'practice'],
-  'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice']
+  'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice'],
+  'quiz-score': ['code', 'mock'], 'seesaw-line': ['hash', 'mock'], 'clay-balls': ['stack', 'mock'], 'hall-booking': ['dp', 'mock']
 }
 
 // --- 가정 --------------------------------------------------------------
