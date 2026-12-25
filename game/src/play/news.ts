@@ -119,12 +119,14 @@ export function changed(state: EngineState) {
   if (state === 'retrying' || state === 'restarting') game.going = null
   drawCode()
 }
+
 export function stuck(robot: number) {
   game.going = null
   game.here.running[robot] = null
   game.sending = false
   toasts.show('한 줄에서 끝나지 않는 계산이 있어 섬을 다시 켰어요. 너무 큰 수를 쓰는 곳이 있는지 봐 주세요.', { kind: 'bad', seconds: 10 })
 }
+
 export function broken(robot: number) {
   game.here.running[robot] = null
   game.sending = false
