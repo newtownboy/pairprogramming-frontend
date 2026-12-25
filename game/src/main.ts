@@ -1,10 +1,7 @@
 import type { Saved } from '../engine/island.ts'
-import { shipHere } from '../engine/daily.ts'
 import { ISLANDS, openIsland } from '../engine/islands.ts'
 import { josa } from '../engine/josa.ts'
-import { AWAY, CROPS, DAY, type Kind } from '../engine/numbers.ts'
-import { RIVER } from '../engine/town-numbers.ts'
-import type { TownStatus } from '../engine/town.ts'
+import { AWAY, CROPS, DAY } from '../engine/numbers.ts'
 import type { FarmSaved } from '../engine/world.ts'
 import { LARGEST, pack, unpack } from './backup.ts'
 import { again } from './again.ts'
@@ -21,175 +18,23 @@ import { Letter } from './letter.ts'
 import { MockExam } from './mock.ts'
 import { openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
-import { Pier, record, type PierTab } from './pier.ts'
+import { record } from './pier.ts'
 import { loadPaper } from './papers.ts'
 import { lostSaves, wrapLost } from './rescue.ts'
 import type { IslandEvent } from './shared/island.ts'
 import { clear, emptyIsland, save } from './store.ts'
-import type { CodeState, IconName, ToriMood } from './ui/index.ts'
+import type { IconName, ToriMood } from './ui/index.ts'
 import { lost, store, returning, mail, skill, habits, daily, freshIsland, game, words, engine, nextIsland } from './play/game.ts'
 import { act, view, sound, hud, goalBox, shop, panel, guide, envelope, bubble, river, welcome, settings, skillView, toasts, layout, editor } from './play/screen.ts'
 import { keep, stopKeeping, protect } from './play/keep.ts'
 import { money, coin, count, drawMoney } from './play/money.ts'
+import { pier, holdShip, drawPier, openPier, lostTry } from './play/pier.ts'
+import { drift, drawRiver } from './play/ride.ts'
+import { homes, drawHud, landCoin } from './play/top.ts'
+import { show, apply, stop, revert, typed, drawCode } from './play/code.ts'
 import './play.css'
 
 const letter = new Letter(store.letter)
-
-let problemShown = ''
-
-// --- 코드 -----------------------------------------------------------------
-
-function show(robot: number) {
-  game.tab = robot
-  game.here.drafts[robot] ??= game.here.running[0] ?? game.here.drafts[0]
-  editor.value = game.here.drafts[robot]
-  problemShown = ''
-  drawCode()
-}
-
-function apply() {
-  const code = editor.value
-  if (engine.state !== 'ready') {
-    // 아직 깨우는 중이면 깨어나자마자 이 코드로 시작한다.
-    game.here.running[game.tab] = engine.codes[game.tab] = code
-    drawCode()
-    return
-  }
-  game.before[game.tab] = game.here.running[game.tab] ?? null
-  if (game.before[game.tab] && game.before[game.tab] !== code) game.previous[game.tab] = game.before[game.tab]
-  game.here.running[game.tab] = code
-  engine.apply(game.tab, code)
-  game.compared = null
-  game.flagged = game.sending = true
-  problemShown = ''
-  sound.play('apply')
-  game.tipSteps = 0
-  drawCode()
-  keep()
-}
-
-function stop() {
-  game.here.running[game.tab] = null
-  engine.stop(game.tab)
-}
-
-function revert() {
-  if (!game.previous[game.tab]) return
-  editor.value = game.previous[game.tab]!
-  apply()
-}
-
-function typed(code: string) {
-  game.here.drafts[game.tab] = code
-  editor.showLine(null)
-  drawCode()
-}
-
-const WAITING: Record<EngineState, string> = {
-  loading: '토리를 깨우고 있어요', ready: '', restarting: '섬을 다시 켜고 있어요. 진행은 그대로예요', retrying: '연결을 다시 해 보고 있어요. 진행은 그대로예요', unsupported: '이 브라우저에서는 섬을 켤 수 없어요. 크롬이나 엣지 최신 버전으로 열어 주세요'
-}
-
-function drawCode() {
-  const robots = game.status?.robots ?? [{ name: game.kind.friends[0], working: 'empty' as const, problem: null, line: null, output: [] }]
-  const { name, working, line, output, ...rest } = robots[game.tab] ?? robots[0]
-  // 지난번에 멈춘 이유는 코드를 고치거나 다시 넣을 때까지 보여 준다.
-  const last = working === 'empty' ? game.here.stopped[game.tab] : null
-  const problem = rest.problem ?? (last?.code === game.here.drafts[game.tab] ? last.problem : null)
-  const clean = game.here.drafts[game.tab] === game.here.running[game.tab]
-  const live = engine.state === 'ready'
-  editor.showLine(live && clean && working === 'running' ? line : null)
-  const key = JSON.stringify([game.tab, problem])
-  if (key !== problemShown) {
-    problemShown = key
-    editor.showProblem(problem)
-  }
-  // 깨우는 중에도 적용을 눌러 예약할 수 있어야 한다.
-  let state: CodeState = !live ? (engine.state === 'loading' && !clean ? 'edited' : 'loading') : game.sending ? 'sending' : problem ? 'stopped' : clean && working === 'running' ? 'same' : 'edited'
-  let message: string | undefined
-  if (!live) message = game.going ? '배를 타고 건너가고 있어요' : game.here.running[game.tab] && clean && engine.state === 'loading' ? '깨어나면 바로 시작해요' : WAITING[engine.state]
-  else if (problem) message = working === 'running' ? `고칠 때까지 ${name}는 이전 코드로 일해요` : `${name}가 멈춰서 기다려요`
-  else if (clean && working === 'done') message = `${name}가 코드를 끝까지 하고 쉬고 있어요`
-  else if (working !== 'running') message = '적용을 누르면 시작해요'
-  else if (clean && game.status?.town?.rafts?.[game.tab]?.next && game.here.running[game.tab]?.includes('drift(') && game.status.time - (game.acted[game.tab] ?? 0) > 2500) message = `${name}가 물살을 기다려요. ${Math.ceil(game.status.town.rafts[game.tab].next / 1000)}초 뒤에 탈 수 있어요`
-  else if (clean && game.status?.town && !game.status.town.held[game.tab]?.length && game.status.time - (game.acted[game.tab] ?? 0) > 2500 && shipNews(game.status.town).out.length) message = `${name}가 다음 배를 기다려요. ${Math.ceil(game.status.town.nextShip / 1000)}초 뒤에 와요`
-  else if (clean) message = `${name}가 이 코드로 일하고 있어요`
-  if (engine.state === 'unsupported') state = 'stopped'
-  panel.set({
-    tabs: robots.map((each, i) => ({ id: String(i), name: each.name, edited: game.here.running[i] != null && game.here.drafts[i] !== game.here.running[i] })),
-    active: String(game.tab), state, message, error: problem && { line: problem.line, text: game.kind.id === 'town' ? problem.message.replace('`harvest()`나 `wait(1)`', '`step(1, 0)`이나 `sign()`') : problem.message },
-    output: output.slice(-12).join('\n'), canStop: live && working === 'running', canRevert: Boolean(game.previous[game.tab]) && game.previous[game.tab] !== editor.value
-  })
-}
-
-/** 부두의 소포를 집마다 모은 것. 이름 순서 */
-const homes = ({ homes, orders }: TownStatus) => homes.map((name) => [name, orders.filter((each) => each.home === name)] as const)
-
-/** 소포가 다 나간 집과 다음 배가 올 때까지 남은 시간. 기다리는 토리가 고장 난 것처럼 보이지 않게 한다. */
-function shipNews(town: TownStatus) {
-  const out = homes(town).filter(([, parcels]) => !parcels.length).map(([name]) => name)
-  const left = `${Math.ceil(town.nextShip / 1000)}초 뒤`
-  return { out, text: out.length ? `${out.length > 3 ? `${out[0]} 등 집 ${out.length}곳` : out.join(', ')}의 소포가 다 나갔어요. 다음 배는 ${left}` : `다음 배는 ${left}에 소포를 싣고 와요` }
-}
-
-/** 지금 탭의 친구가 다시 해류를 탈 때까지 */
-function riverNews({ rafts }: TownStatus) {
-  const raft = rafts?.[game.tab]
-  return !raft ? '' : raft.riding ? ' · 해류 타는 중' : raft.next ? ` · 물살 ${Math.ceil(raft.next / 1000)}초 뒤` : ' · 물살이 세요'
-}
-
-function drift(robot: number, lane: number, amount: number) {
-  let ride = game.rides[robot]
-  if (!ride || ride.ended) ride = game.rides[robot] = { sea: null, path: [], got: 0, ended: null }
-  ride.path.push(lane)
-  ride.got += amount
-  if (ride.path.length !== RIVER.length) return
-  ride.ended = performance.now() + 2500
-  if (game.here.hints.daily) return
-  game.here.hints.daily = 1
-  toasts.show('부두에 오늘의 물길도 열렸어요. 이 코드를 그대로 써 볼 수 있어요.', { icon: 'boat', action: { name: '보기', act: () => openPier('river') } })
-}
-
-function drawRiver(next: Status) {
-  const now = performance.now()
-  next.town?.rafts?.forEach(({ riding, x, y, got, sea }, i) => {
-    let ride = game.rides[i]
-    if (riding) {
-      // 물 위에서 저장한 섬을 다시 열면 지나온 물길을 모른다. 지금 물길로 채운다.
-      if (!ride || ride.path.length < x) ride = game.rides[i] = { sea, path: Array(x).fill(y), got, ended: null }
-      ride.sea = sea
-    } else if (ride && !ride.ended) ride.ended = now + 2500
-    if (ride?.ended && now > ride.ended) game.rides[i] = undefined
-  })
-  view.setAway(game.rides.flatMap((ride, i) => ride && !ride.ended ? [i] : []))
-  const who = game.rides[game.tab] ? game.tab : game.rides.findIndex(Boolean), ride = game.rides[who]
-  river.set(ride?.sea ? {
-    name: game.kind.friends[who], face: ([undefined, 'bori', 'nari'] as const)[who], sea: ride.sea, path: ride.path, x: ride.path.length - 1, y: ride.path.at(-1)!,
-    got: ride.got, need: RIVER.good, done: Boolean(ride.ended)
-  } : null)
-}
-
-function drawHud(next: Status) {
-  const { prices = {}, fullPrices = {}, feast } = next.farm ?? {}
-  hud.set({
-    names: next.town && { rate: '분당 조개', prices: '소포' }, news: next.town ? { icon: 'boat', text: shipNews(next.town).text + riverNews(next.town) } : null,
-    resources: [coin(Math.max(0, next.coins - game.flying))], perMinute: next.rate || null, resting: !next.robots.some((each) => each.working === 'running'), history: game.history, compare: game.compared && { before: game.compared.before, after: game.compared.after },
-    prices: next.town ? homes(next.town).map(([name, parcels]) => ({
-      icon: 'letter', name: `${name}×${parcels.length}`, price: parcels.length ? Math.max(...parcels.map((each) => each.price)) : null,
-      hint: `부두에 집 ${name}의 소포가 ${parcels.length}개 있어요. 숫자는 그 가운데 가장 비싼 값이에요.`
-    })) : Object.keys(prices).map((crop) => ({
-      icon: crop as Kind, name: cropName(crop), price: prices[crop], low: prices[crop] < fullPrices[crop] * 0.6,
-      high: feast?.kind === crop ? { left: Math.ceil(feast.left / 1000) } : undefined,
-      hint: `코드에서는 "${crop}". 많이 팔면 값이 떨어지고, 쉬면 돌아와요.`
-    }))
-  })
-}
-
-/** 코인 그림이 닿을 때 숫자를 올린다. */
-function landCoin(amount: number) {
-  game.flying = Math.max(0, game.flying - amount)
-  if (game.status) drawHud(game.status)
-  hud.land()
-}
 
 /** 목표에 필요한 물건이 아직 가게에 없으면, 이것을 사야 나온다고 알린다. */
 function wantedText(id: string, needed: ReturnType<typeof wanted>) {
@@ -405,56 +250,6 @@ async function openMockExam(what: 'start' | 'go' | 'result') {
     toasts.show('모의고사를 펴지 못했어요. 연결을 보고 새로 고친 뒤 다시 열어 주세요.', { kind: 'bad', action: { name: '새로 고침', act: () => location.reload() } })
   }
 }
-
-// --- 부두: 오늘의 물길과 교역 배 ------------------------------------------------
-
-let pier: Pier | null = null
-/** 다녀온 사이에 번 것을 먼저 읽도록, 배 알림은 이때부터 한다. */
-let shipFrom = 0
-const holdShip = (seconds: number) => { shipFrom = performance.now() + seconds * 1000 }
-
-/** 첫 섬의 작은 물길은 목표 row를 끝낸 뒤, 물길은 뗏목을 산 뒤, 배는 목표 full을 끝낸 뒤에 열린다. */
-function pierTabs(): PierTab[] {
-  if (!game.status) return []
-  if (game.kind.id === 'farm') return game.status.goal > game.kind.goals.findIndex((each) => each.id === 'row') ? ['small'] : []
-  if (game.kind.id !== 'town') return []
-  const full = game.kind.goals.findIndex((each) => each.id === 'full')
-  return [...game.status.owned.includes('raft') ? ['river' as const] : [], ...game.status.goal > full ? ['ship' as const] : []]
-}
-
-function drawPier() {
-  const tabs = pierTabs(), ship = tabs.includes('ship') && shipHere(daily, Date.now())
-  panel.setPier(tabs.length > 0, ship)
-  if (tabs[0] === 'small' && game.started && !game.here.hints.small) {
-    game.here.hints.small = 1
-    toasts.show(DAILY_TEXTS.smallOpen, { icon: 'boat', action: { name: '보기', act: () => openPier('small') } })
-  }
-  // 배마다 한 번만 알린다.
-  if (!ship || !game.started || performance.now() < shipFrom || game.here.hints.ship === daily.ship.number + 1) return
-  game.here.hints.ship = daily.ship.number + 1
-  toasts.show('교역 배가 부두에 왔어요. 바쁘면 그냥 두어도 기다려 줘요.', { icon: 'boat', action: { name: '보기', act: () => openPier('ship') } })
-}
-
-function openPier(tab?: PierTab) {
-  const tabs = pierTabs()
-  if (pier || game.reading || !tabs.length) return
-  bubble.hide()
-  pier = new Pier(daily, tab ?? tabs[0], {
-    run: (message) => engine.try(message), open: pierTabs, keep,
-    islandCode: () => [...game.here.running, ...game.here.drafts].find((code) => code?.includes('drift(')) ?? null,
-    send(sent) {
-      if (engine.state !== 'ready') return false
-      store.owed = sent
-      engine.tell({ type: 'mail-done', ...sent })
-      return true
-    },
-    close: () => { pier = null; editor.focus() }
-  })
-  document.body.append(pier.el)
-  pier.focus()
-}
-
-const lostTry = () => pier ? pier.lost() : toasts.show('부두에서 돌리던 코드가 끝나지 않아 섬을 다시 켰어요.', { kind: 'bad' })
 
 // --- 섬에서 온 소식 -----------------------------------------------------------
 

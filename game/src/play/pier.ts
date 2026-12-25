@@ -51,4 +51,5 @@ export function openPier(tab?: PierTab) {
   document.body.append(pier.el)
   pier.focus()
 }
+
 export const lostTry = () => pier ? pier.lost() : toasts.show('부두에서 돌리던 코드가 끝나지 않아 섬을 다시 켰어요.', { kind: 'bad' })

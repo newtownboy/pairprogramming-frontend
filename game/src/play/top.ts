@@ -33,6 +33,7 @@ export function drawHud(next: Status) {
     }))
   })
 }
+
 /** 코인 그림이 닿을 때 숫자를 올린다. */
 export function landCoin(amount: number) {
   game.flying = Math.max(0, game.flying - amount)
