@@ -159,7 +159,7 @@ test('이름을 빠뜨린 plant()에서 멈춘 줄과 이유를 알려 주고, �
 test('명령에 이상한 값을 넣어도 섬이 멈추지 않는다', async () => {
   const game = await taught()
   const refused: [string, RegExp][] = [
-    ['plant()', /씨앗 이름/], ['plant("grape")', /공방에서/], ['plant(["grape"])', /씨앗 이름/], ['goto("a", 1)', /정수/], ['goto()', /정수/],
+    ['plant()', /씨앗 이름/], ['plant("grape")', /업그레이드에서/], ['plant(["grape"])', /씨앗 이름/], ['goto("a", 1)', /정수/], ['goto()', /정수/],
     ['wait("1")', /초를/], ['wait(-1)', /초를/], ['wait({1, 2})', /초를/], ['wait(float("nan"))', /초를/], ['wait(None)', /초를/]
   ]
   for (const [code, message] of refused) {

@@ -69,6 +69,8 @@ export class World implements Island {
   events: IslandEvent[] = []
   seedTimes: Partial<Record<Kind, number>> = {}
   private plots: Plot[] = []
+  /** 값을 물어본 뒤 아직 심지 않은 친구 */
+  private asked = new Set<number>()
   private demand: FarmSaved['demand'] = {}
   private income: [number, number][] = []
   private random: number
@@ -110,7 +112,7 @@ export class World implements Island {
 
   command(id: number, name: string, args: unknown[]): Command {
     const locked = UPGRADES.find((each) => each.commands?.includes(name) && !this.owned.has(each.id))
-    if (locked) throw new Refused(`${name}()는 아직 배우지 않았어요. 아래 공방에서 ${josa(`"${locked.name}"`, '을', '를')} 사면 쓸 수 있어요.`)
+    if (locked) throw new Refused(`${name}()는 아직 배우지 않았어요. 아래 업그레이드에서 ${josa(`"${locked.name}"`, '을', '를')} 사면 쓸 수 있어요.`)
     const robot = this.robots[id]
     switch (name) {
       case 'harvest': return this.harvest(robot)
@@ -120,7 +122,7 @@ export class World implements Island {
       case 'ripe': return this.look(robot, MS.ripe, () => this.isRipe(this.plotAt(robot.x, robot.y)))
       case 'ripe_list': return this.look(robot, MS.ripeList, () => new Tuples(this.ripeTiles()))
       case 'prices':
-        this.count('used-prices')
+        this.asked.add(robot.id)
         return this.look(robot, MS.prices, () => this.prices())
     }
     throw new Refused(`${name}이라는 명령은 없어요.`)
@@ -173,7 +175,7 @@ export class World implements Island {
     if (!known.includes(kind as Kind)) {
       const later = typeof kind === 'string' && Object.keys(CROPS).includes(kind)
       throw new Refused(later
-        ? `${CROPS[kind as Kind].name} 씨앗이 아직 없어요. 공방에서 살 수 있어요.`
+        ? `${CROPS[kind as Kind].name} 씨앗이 아직 없어요. 업그레이드에서 살 수 있어요.`
         : `plant()에는 씨앗 이름을 따옴표로 넣어요. 지금 있는 씨앗: ${known.map((each) => `"${each}"`).join(', ')}`)
     }
     const index = robot.y * this.width + robot.x
@@ -185,8 +187,18 @@ export class World implements Island {
     }
     this.plots[index] = this.grow(kind as Kind, false)
     this.count('plants')
+    this.notePick(robot, kind as Kind)
     yield this.act(robot, 'plant', this.handMs(MS.plant), { kind: kind as Kind })
     return true
+  }
+
+  /** 값을 본 뒤 심은 것이 그때 가장 비싼 작물이었는지. 두 배로 덜어 내서, 아무거나 심는 코드는 횟수가 쌓이지 않는다. */
+  private notePick(robot: Bot, kind: Kind) {
+    if (!this.asked.delete(robot.id)) return
+    const prices = this.prices()
+    // 값을 보고 걸어가는 사이에 조금 바뀐 것은 봐준다.
+    if (prices[kind] < Math.max(...Object.values(prices)) * 0.95) this.counts['picked-best'] = Math.max(0, (this.counts['picked-best'] ?? 0) - 2)
+    else { this.count('picked-best'); this.count(`best-${kind}`) }
   }
 
   private *wait(robot: Bot, seconds: unknown = 1): Command {

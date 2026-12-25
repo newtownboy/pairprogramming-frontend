@@ -147,7 +147,7 @@ export class Town implements Island {
   command(id: number, name: string, args: unknown[]): Command {
     if (!this.commands.includes(name)) throw new Refused(`${name}이라는 명령은 없어요.`)
     const locked = UPGRADES.find((each) => each.commands?.includes(name) && !this.owned.has(each.id))
-    if (locked) throw new Refused(`${name}()는 아직 배우지 않았어요. 아래 공방에서 ${josa(`"${locked.name}"`, '을', '를')} 사면 쓸 수 있어요.`)
+    if (locked) throw new Refused(`${name}()는 아직 배우지 않았어요. 아래 업그레이드에서 ${josa(`"${locked.name}"`, '을', '를')} 사면 쓸 수 있어요.`)
     if (NO_VALUE.includes(name) && args.length) throw new Refused(`${name}()는 괄호 안을 비워 두고 써요.`)
     const robot = this.robots[id]
     switch (name) {
@@ -472,7 +472,8 @@ export class Town implements Island {
 }
 
 /** 부두의 소포를 보고 한 걸음만 뗀다. 배달은 스스로 짠다. */
-const FIRST_CODE = `for order in orders():
+const FIRST_CODE = `# 소포 하나는 (번호, 집, 값, 무게)예요.
+for order in orders():
     print(order)
 step(1, 0)
 `

@@ -3,6 +3,8 @@
 왜 그런지 한 문장, 고치는 법 한 가지. 몇 째 줄인지는 화면이 따로 보여 준다.
 글 속의 `코드`는 화면에서 코드 글자로 보인다.
 """
+import ast
+import builtins
 import difflib
 import re
 
@@ -11,7 +13,23 @@ KEYWORDS = ("while", "for", "if", "elif", "else", "def", "return", "break", "con
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 OTHER_LANGUAGES = {"true": "True", "false": "False", "none": "None", "null": "None"}
 
-STUCK = "명령 없이 계속 돌기만 해서 멈췄어요. 반복 안에 `harvest()`나 `wait(1)` 같은 명령을 넣어 주세요."
+# 다른 섬에서 쓰던 말을 그대로 쓰는 일이 많다.
+FARM = ("harvest", "goto", "plant", "wait", "ripe", "ripe_list", "prices")
+TOWN = ("orders", "pick", "give", "step", "paths")
+
+
+def stuck(names):
+    example = "`harvest()`나 `wait(1)`" if "harvest" in names else f"`{names[0]}()`"
+    return f"명령 없이 계속 돌기만 해서 멈췄어요. 반복 안에 {example} 같은 명령을 넣어 주세요."
+
+
+def bare_command(source, names):
+    """괄호 없이 이름만 적은 명령의 (줄, 설명). 없으면 None"""
+    for each in ast.walk(ast.parse(source)):
+        if isinstance(each, ast.Expr) and isinstance(each.value, ast.Name) and each.value.id in names:
+            name = each.value.id
+            return each.lineno, f"`{name}`라고 이름만 적으면 토리가 움직이지 않아요. 뒤에 괄호를 붙여 `{name}()`로 고쳐 주세요."
+    return None
 
 
 def syntax(error):
@@ -114,7 +132,7 @@ def runtime(error, names):
     if isinstance(error, TypeError):
         return _type(str(error))
     if isinstance(error, ValueError):
-        return _value(str(error))
+        return _value(str(error), names)
     return "이 줄을 하다가 문제가 생겼어요. 이 줄을 잠시 지우고 다시 적용해 주세요."
 
 
@@ -124,15 +142,35 @@ def _name(error, names):
         return f"파이썬에서는 첫 글자를 크게 써요. `{name}`를 `{OTHER_LANGUAGES[name]}`로 바꿔 주세요."
     if name in SEEDS:
         return f"씨앗 이름은 글자라서 따옴표가 필요해요. `\"{name}\"`로 바꿔 주세요."
-    close = difflib.get_close_matches(name, [each for each in names if each != name], 1, 0.6)
+    if "orders" in names and len(name) == 1 and name.isupper():
+        return f"집 이름은 글자라서 따옴표가 필요해요. `\"{name}\"`로 바꿔 주세요."
+    if "step" in names and name == "goto":
+        return "이 섬에서는 한 칸씩 걸어요. `goto()` 대신 `step(1, 0)`처럼 옆 칸의 번호를 넣어 주세요."
+    if "step" in names and name in FARM or "harvest" in names and name in TOWN:
+        return f"`{name}()`는 다른 섬에서 쓰는 명령이에요. 이 섬에서 쓰는 명령을 도감에서 찾아 바꿔 주세요."
+    close = _close_name(name, names)
     if close:
-        return f"`{name}`라는 이름을 몰라요. `{close[0]}`로 고쳐 주세요."
+        return f"`{name}`라는 이름을 몰라요. `{close}`로 고쳐 주세요."
+    if len(name) <= 2:
+        return f"`{name}`에 아직 값이 없어요. 되풀이하는 줄보다 위에 `{name} = 0`처럼 값을 먼저 담아 주세요."
     return f"`{name}`라는 이름을 몰라요. 철자가 맞다면, 쓰기 전에 `{name} = 0`처럼 값을 먼저 담아 주세요."
 
 
+def _close_name(name, names):
+    """i나 n처럼 짧은 이름은 오타가 아니라 값을 안 담은 것이다. 파이썬에 원래 있는 이름은 많이 닮았을 때만 권한다."""
+    if len(name) <= 2:
+        return None
+    for each in difflib.get_close_matches(name, [each for each in names if each != name], 5, 0.6):
+        if not hasattr(builtins, each) or sorted(each) == sorted(name) or difflib.SequenceMatcher(None, name, each).ratio() >= 0.75:
+            return each
+    return None
+
+
 def _attribute(error):
-    name = getattr(error, "name", None)
-    if isinstance(getattr(error, "obj", None), list) and name in ("add", "push"):
+    name, owner = getattr(error, "name", None), getattr(error, "obj", None)
+    if callable(owner) and getattr(owner, "__name__", None) and name in ("get", "keys", "values", "items"):
+        return f"`{owner.__name__}`는 명령이라 바로 `.{name}`을 쓸 수 없어요. 먼저 `table = {owner.__name__}()`로 담고 `table.{name}`이라고 써 주세요."
+    if isinstance(owner, list) and name in ("add", "push"):
         return f"목록에는 `.{name}()`가 없어요. `.append()`로 바꿔 주세요."
     if "NoneType" in str(error):
         return "점(`.`) 앞의 값이 비어 있어요. 그 값을 담는 줄을 확인해 주세요."
@@ -159,7 +197,9 @@ def _type(text):
     return "여기에 맞지 않는 종류의 값을 넣었어요. 숫자 자리에 글자나 목록을 넣지 않았는지 확인해 주세요."
 
 
-def _value(text):
+def _value(text, names):
+    if "unpack" in text and "orders" in names:
+        return "꺼낸 값의 개수와 이름의 개수가 달라요. 소포를 꺼낼 때는 `for number, home, price, weight in orders():`처럼 이름 네 개를 써 주세요."
     if "unpack" in text:
         return "꺼낸 값의 개수와 이름의 개수가 달라요. 칸을 꺼낼 때는 `for x, y in ripe_list():`처럼 이름 두 개를 써 주세요."
     if "invalid literal for int" in text or "could not convert" in text:

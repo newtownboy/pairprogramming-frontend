@@ -27,6 +27,10 @@ export class Coach {
   private doneSince: number[] = []
   /** 이미 익은 칸만 골라 다니는 코드인지 */
   private picks = false
+  /** 친구마다 값을 보고 심는 코드인지 */
+  private asks: boolean[] = []
+  /** 최근 1분에 값을 보고 심은 것. cheap: 그때 훨씬 비싼 작물이 따로 있었다. */
+  private planted: { at: number; cheap: boolean }[] = []
   private spot: Record<number, string> = {}
   private meets: number[] = []
   private grown: { at: number; x: number; y: number } | null = null
@@ -40,6 +44,8 @@ export class Coach {
   /** 새 코드를 넣었다. */
   applied(time: number, codes: (string | null | undefined)[] = []) {
     this.picks = codes.some((each) => each?.includes('ripe_list'))
+    this.asks = codes.map((each) => Boolean(each?.includes('prices(')))
+    this.planted = []
     this.events = []
     this.meets = []
     this.doneSince = []
@@ -69,13 +75,16 @@ export class Coach {
     }
     const seeds = Object.keys(status.prices).length
     if (seeds > this.seeds) { this.seeds = seeds; this.seedAt = time }
+    const best = Math.max(...Object.values(status.prices))
     for (const event of events) {
       const { robot = 0, x = 0, y = 0, type } = event
       this.spot[robot] = `${x},${y}`
       if (type === 'move' && Object.entries(this.spot).some(([id, spot]) => Number(id) !== robot && spot === this.spot[robot])) this.meets.push(event.at)
+      if (type === 'plant' && this.asks[robot]) this.planted.push({ at: event.at, cheap: status.prices[event.kind ?? ''] < best * 0.8 })
       if (type === 'harvest' && this.grown && (x >= this.grown.x || y >= this.grown.y)) this.grown = null
     }
     while (this.meets[0] < time - MINUTE) this.meets.shift()
+    while (this.planted[0]?.at < time - MINUTE) this.planted.shift()
     this.watch(events, status, () => this.look(status))
   }
 
@@ -138,6 +147,7 @@ export class Coach {
       ['onlyBerry', this.seeds > 1 && time - this.seedAt > 90000 && harvests.length >= 5 && sold.size === 1 && sold.has('berry')],
       ['unripe', has('field2') && fails('unripe') >= 5 && fails('unripe') > harvests.length],
       ['sameTile', robots.length > 1 && this.meets.length >= 5],
+      ['notBest', this.planted.length >= 5 && this.planted.filter((each) => each.cheap).length > this.planted.length / 2],
       ['cheap', this.seeds > 2 && prices[most] < fullPrices[most] * 0.6],
       ['longWalk', has('field4') && !this.picks && spent('move') > 2 * spent('harvest', 'plant')]
     ]
