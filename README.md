@@ -1,39 +1,109 @@
-# pairprogramming
+# 토리의 섬
 
-This template should help get you started developing with Vue 3 in Vite.
+파이썬 코드로 해달 토리에게 일을 시켜 섬을 키우는 브라우저 게임입니다.
+섬을 키우다 보면 코딩 테스트에 나오는 탐색, 탐욕, 동적 계획을 차례로 쓰게 됩니다.
 
-## Recommended IDE Setup
+![바다 위의 두 섬과 두 팔을 든 해달 토리](docs/images/cover.jpg)
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+## 왜 만들었나
 
-## Type Support for `.vue` Imports in TS
+코딩 테스트를 연습할 때 어려운 것은 문법보다, 내가 쓴 알고리즘이 어떻게 움직이는지 그려 보는 일이었습니다. 답을 제출하면 "틀렸습니다"나 "시간 초과"만 돌아옵니다. 어디서 길을 잘못 들었는지, 무엇을 두 번 계산했는지는 머릿속으로 따라가야 합니다.
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+이 게임에서는 코드가 도는 동안 결과가 섬에 그대로 나타납니다.
 
-## Customize configuration
+![오른쪽 코드의 23번째 줄이 도는 동안 왼쪽 해류 표에 토리가 지나온 길이 노란 칸으로 보이는 화면](docs/images/current.jpg)
 
-See [Vite Configuration Reference](https://vitejs.dev/config/).
+위 화면에서 `plan()`은 해류를 오른쪽 끝부터 거꾸로 계산하는 동적 계획 코드입니다. 지금 도는 23번째 줄에 불이 들어와 있고, 그 코드가 고른 길은 왼쪽 표에 노란 칸으로 남습니다. 눈앞의 큰 수만 따라가는 코드로 바꾸면 노란 길이 달라지고, 줍는 조개 수도 달라집니다.
 
-## Project Setup
+## 코드를 고치면 얼마나 달라지나
+
+두 번째 섬에서는 토리가 갈림길을 지나 집집마다 소포를 나릅니다. 같은 마을에서 코드만 바꿔 30분씩 돌린 결과입니다.
+
+| 코드가 하는 일 | 쓰이는 개념 | 분당 조개 |
+| --- | --- | ---: |
+| 헤매며 집을 찾는다 | 깊이 우선 탐색 | 23 |
+| 한 번 찾은 길을 적어 둔다 | 딕셔너리 | 34 |
+| 가장 짧은 길로 간다 | 너비 우선 탐색 | 161 |
+| 걸음에 비해 이득이 큰 소포부터 나른다 | 정렬, 탐욕 | 220 |
+| 여러 개를 골라 담고 가까운 집부터 돈다 | 위의 것을 함께 | 348 |
+
+지도 하나에서 토리 혼자 일한 값입니다. `game/`에서 `node scripts/play-town.ts 1 30 1`로 다시 잴 수 있습니다.
+
+## 어떻게 노나
+
+1. **일을 시킵니다.** 처음에는 `harvest()` 한 줄이면 됩니다. 반복문을 쓰면 토리가 쉬지 않고 일합니다.
+2. **번 것으로 섬을 키웁니다.** 밭이 넓어지고 친구가 오면 전에 쓴 코드로는 손이 모자랍니다.
+3. **코드를 고칩니다.** 섬은 멈추지 않습니다. "적용"을 누르면 새 코드로 이어서 일합니다.
+4. **편지를 받습니다.** 섬에서 쓴 개념을 코딩 테스트와 같은 모양의 문제로 풀어 봅니다. 7일 뒤에는 같은 개념의 다른 문제가 옵니다.
+
+![첫 섬에서 토리와 보리가 해바라기를 거두고, 코드의 goto 줄에 불이 들어온 화면](docs/images/first-island.jpg)
+
+편지의 문제는 숨은 사례로 채점합니다. 답이 맞아도 느리면 통과하지 못하고, 어디를 살펴볼지 알려 줍니다.
+
+![이중 반복문으로 푼 답에 시간이 넘었다고 알려 주는 편지 문제 화면](docs/images/letter.jpg)
+
+일하는 친구는 하늘다람쥐 보리, 해달 토리, 레서판다 나리입니다.
+
+![왼쪽부터 보리, 토리, 나리](docs/images/friends.png)
+
+## 실행
+
+Node 22.18 이상이 필요합니다.
 
 ```sh
-npm install
+cd game
+npm ci
+npm start
 ```
 
-### Compile and Hot-Reload for Development
+http://127.0.0.1:5288 을 크롬이나 엣지로 엽니다. 파이썬을 따로 설치하지 않아도 됩니다.
 
-```sh
-npm run dev
+## 구조
+
+서버가 없습니다. 파이썬도 브라우저 안에서 돌고, 진행은 그 브라우저에만 저장합니다.
+
+```mermaid
+flowchart LR
+  subgraph page[화면]
+    ui[코드 편집기와 단추<br/>src/ui]
+    main[잇는 곳<br/>src/main.ts]
+    view[섬 그림, three.js<br/>src/view]
+    save[(브라우저 저장소)]
+  end
+  subgraph worker[섬 Worker]
+    session[섬의 시계<br/>engine/session.ts]
+    rules[섬의 규칙<br/>engine/world.ts, town.ts]
+    python[파이썬 실행기<br/>Pyodide]
+  end
+  judge[채점 Worker<br/>src/judge.worker.ts]
+
+  ui -- 코드 --> main
+  main -- 적용 --> session
+  session -- 차례로 깨움 --> python
+  python -- "harvest(), step()" --> session
+  session --> rules
+  session -- 일어난 일 --> main
+  main --> view
+  main <--> save
+  main -- 편지 답안 --> judge
 ```
 
-### Type-Check, Compile and Minify for Production
+- **규칙은 화면을 모릅니다.** `engine/`은 브라우저 없이도 돌아서, 화면을 띄우지 않고 테스트와 수입 측정을 합니다.
+- **섬은 정해진 모양만 맞추면 늘릴 수 있습니다.** `engine/island.ts`가 그 모양이고, 시계와 화면은 어느 섬인지 모릅니다.
+- **플레이어 코드는 Worker 안에서만 돕니다.** 끝나지 않는 반복은 멈추고 마지막 저장에서 이어 갑니다. 파이썬이 켜진 뒤에는 네트워크와 저장소를 쓰는 기능을 지웁니다.
 
-```sh
-npm run build
-```
+`while True:`가 화면을 멈추지 않고 명령마다 쉬었다 이어지는 방법과, 써 보고 버린 방법은 [game/README.md](game/README.md)에 적었습니다. 문제를 만들고 검사하는 기준은 [game/problems/README.md](game/problems/README.md)에 있습니다.
 
-### Lint with [ESLint](https://eslint.org/)
+## 지금 되는 것과 안 되는 것
 
-```sh
-npm run lint
-```
+- 섬 두 개와 편지 문제 20개(2차원 배열, 해시, 너비 우선 탐색, 탐욕, 동적 계획)를 할 수 있습니다.
+- 편지 문제는 아직 글로만 나옵니다. 답안이 도는 모습을 그림으로 보여 주는 것이 다음 할 일입니다.
+- 스택과 힙, 이분 탐색, 문자열 구현 문제는 아직 없습니다.
+- 크롬에서만 확인했습니다. 사파리, 파이어폭스, 실제 휴대폰에서는 확인하지 못했습니다.
+- 이 게임으로 코딩 테스트 실력이 얼마나 느는지는 아직 재지 못했습니다.
+
+## 만든 방법
+
+기획과 설계 결정, 검수는 직접 하고 코드는 AI 도구로 작성했습니다. 캐릭터와 섬의 모델, 효과음, 문제의 이야기는 이 게임을 위해 새로 만들었습니다.
+
+함께 쓰는 글꼴과 라이브러리의 출처와 라이선스는 [THIRD_PARTY.txt](game/public/THIRD_PARTY.txt)에 있습니다. 이 저장소의 코드와 그림에는 아직 라이선스를 정하지 않았습니다.
