@@ -138,7 +138,11 @@ test('가짜 사람의 실제 합격 비율이 범위에 든다', () => {
 // --- 모의고사와 글 --------------------------------------------------------
 
 test('모의고사는 열어 본 적 없는 모의고사 문제로만, 유형이 겹치지 않게 낸다', () => {
-  assert.deepEqual(mockExam({}, 1)!.sort(), ['clay-balls', 'hall-booking', 'quiz-score', 'village-humming'])
+  const first = mockExam({}, 1)!
+  assert.equal(first.length, MOCK.problems)
+  const seen: Skill = {}
+  openProblem(seen, first[0], T)
+  assert.equal(mockExam(seen, 1), null, '하나라도 열어 봤으면 모자란다')
   const all: typeof PROBLEMS = { ...PROBLEMS, ...Object.fromEntries(KINDS.flatMap((kind) => [1, 2].map((n) => [`${kind}-${n}`, [kind, 'mock']]))) }
   for (let seed = 0; seed < 50; seed++) {
     const skill: Skill = {}

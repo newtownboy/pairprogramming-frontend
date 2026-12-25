@@ -9,8 +9,8 @@ def _space(source, name):
     return space
 
 
-def judge(source, function, examples, files, begin):
-    """begin(번호, 전체, 제한 초)을 케이스마다 부른다. 바깥에서 그 시간이 지나면 Worker를 끝낸다."""
+def judge(source, function, examples, files, begin, only_examples=False):
+    """begin(번호, 전체, 제한 초)을 케이스마다 부른다. 바깥에서 그 시간이 지나면 Worker를 끝낸다. only_examples면 예시까지만 본다."""
     import explain
     files, examples = json.loads(files), json.loads(examples)
     cases = _space(files["cases.py"], "cases")
@@ -30,6 +30,8 @@ def judge(source, function, examples, files, begin):
             got = cases["call"](solve, each["args"])
             if not cases["same_answer"](got, each["expected"]):
                 return _answer("wrong", message=f"예시 {i}의 답이 달라요. 나온 답: {repr(got)[:80]}, 맞는 답: {json.dumps(each['expected'], ensure_ascii=False)}")
+        if only_examples:
+            return _answer("pass", message=f"예시 {len(examples)}개가 모두 맞아요.")
         inputs = cases["build_cases"](_space(files["generate.py"], "generate"))
         for i, (name, args) in enumerate(inputs, 1):
             began = time.perf_counter()
