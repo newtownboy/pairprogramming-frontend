@@ -173,6 +173,12 @@ def check(source):
         return _problem(None, "읽을 수 없는 코드예요. 이상한 글자나 너무 깊은 괄호가 있는지 봐 주세요.", str(error))
 
 
+def _bare(source, names):
+    """괄호를 빼서 아무 일도 하지 않은 명령. 없으면 None"""
+    found = explain.bare_command(source, names)
+    return found and _problem(*found)
+
+
 def play(robot, source, commands, values, seed, line_limit, host):
     """끝나면 None(다 돌았음), "stop", 또는 오류를 담은 JSON을 돌려준다. check를 통과한 코드만 받는다."""
     run = Run(robot, host, line_limit)
@@ -189,8 +195,7 @@ def play(robot, source, commands, values, seed, line_limit, host):
     except Stop:
         return "stop"
     except Stuck as error:
-        return _problem(_error_line(error, run.file),
-                        explain.STUCK)
+        return _bare(source, names) or _problem(_error_line(error, run.file), explain.stuck(names))
     except Refused as error:
         return _problem(_error_line(error, run.file), str(error))
     except BaseException as error:
@@ -198,4 +203,4 @@ def play(robot, source, commands, values, seed, line_limit, host):
             return "stop"
         return _problem(_error_line(error, run.file), explain.runtime(error, [*names, *run.given, *run.space, *vars(builtins)]),
                         f"{type(error).__name__}: {error}"[:300])
-    return "stop" if run.stopped else None
+    return "stop" if run.stopped else _bare(source, names)

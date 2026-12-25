@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 
 test('단계를 끝낸 날 첫날 문제가 오고, 그 문제를 푼 7일 뒤에 다음 문제가 온다', () => {
   const pairs = POSTS.filter((each) => each.days === 7)
-  assert.equal(pairs.length, 5)
+  assert.equal(pairs.length, 8)
   for (const { id: later, after } of pairs) {
     const first = (after as { solved: string }).solved
     const begin = POSTS.find((each) => each.id === first)!.after
@@ -58,7 +58,18 @@ test('heapq는 선물 상자에서 먼저 배우고, 그 문제를 푼 뒤에 �
 
   assert.match(LETTERS['gift-wrap'].body, /heapq/)
   for (const { id } of POSTS.filter((each) => each.kind === 'bottle'))
-    assert.doesNotMatch(Object.values(LETTERS[id]).join() + read(`../problems/${id}/statement.md`) + read(`../problems/${id}/problem.json`), /heap|힙/i, id)
+    assert.doesNotMatch(Object.values(LETTERS[id]).join() + read(`../problems/${id}/statement.md`) + read(`../problems/${id}/problem.json`), /heap|힙(?!니)/i, id)
+})
+
+test('섬에서 배우지 않은 도구는 연습 편지에서 알려 준 뒤에 측정 문제가 온다', () => {
+  for (const [goal, first, tool, bottle] of [['three', 'time-sheet', 'split', 'notice-board'], ['split', 'jam-jars', 'heapq', 'bike-rental'], ['belltower', 'ferry-wait', 'bisect_left', 'stage-carpets']]) {
+    const mail = openMail(null, START)
+    passGoals(mail, [goal], START)
+    assert.deepEqual(ids(mail, START), [first])
+    assert.ok(LETTERS[first].body.includes(tool), first)
+    solvePost(mail, first, START)
+    assert.deepEqual(ids(mail, START), [bottle])
+  }
 })
 
 test('같은 일을 다시 알려도 날을 새로 세지 않는다', () => {
@@ -105,7 +116,7 @@ test('편지마다 용도와 유형이 맞는 문제가 있고, 모든 문제를
     if ('solved' in after) assert.equal(hidden(id).type, hidden(after.solved).type, id)
   }
   // 한 단계에서 오는 편지는 모두 같은 유형
-  for (const goal of ['memo', 'map', 'short', 'full', 'drift']) assert.equal(new Set(POSTS.filter((each) => 'goal' in each.after && each.after.goal === goal).map((each) => hidden(each.id).type)).size, 1, goal)
+  for (const goal of ['three', 'memo', 'map', 'short', 'full', 'split', 'drift', 'belltower']) assert.equal(new Set(POSTS.filter((each) => 'goal' in each.after && each.after.goal === goal).map((each) => hidden(each.id).type)).size, 1, goal)
 })
 
 test('편지 글에 유형이 보이지 않는다', () => {

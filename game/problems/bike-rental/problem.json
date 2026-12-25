@@ -1,0 +1,13 @@
+{
+  "id": "bike-rental",
+  "version": 1,
+  "title": "강변 자전거 대여소",
+  "function": "solution",
+  "params": [{"name": "bikes", "type": "int"}, {"name": "visits", "type": "int[][]"}],
+  "returns": "int[]",
+  "solve_minutes": 30,
+  "examples": [
+    {"args": [2, [[0, 10], [3, 4], [5, 9], [7, 1], [10, 5]]], "expected": [1, 2, 0, 2, 1], "explain": "5에는 두 대가 모두 나가 있습니다. 2번은 7에, 1번은 10에 돌아와 바로 다시 나갑니다."},
+    {"args": [3, [[1, 9], [2, 3], [4, 8], [11, 2]]], "expected": [1, 2, 3, 1], "explain": "11에는 2번이 먼저 돌아와 있지만 번호가 더 작은 1번을 빌려줍니다."}
+  ]
+}

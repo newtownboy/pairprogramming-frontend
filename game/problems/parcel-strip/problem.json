@@ -1,0 +1,13 @@
+{
+  "id": "parcel-strip",
+  "version": 1,
+  "title": "긴 띠에 적힌 쪽지",
+  "function": "solution",
+  "params": [{"name": "strip", "type": "string"}],
+  "returns": "string[]",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": ["5:hello2<ih"], "expected": ["hello", "hi"], "explain": "둘째 쪽지는 뒤집혀 적혀 있어 ih를 hi로 읽습니다."},
+    {"args": ["4:2:ab0:3<c1x5:abc"], "expected": ["2:ab", "", "x1c"], "explain": "첫 쪽지의 내용은 2:ab입니다. 마지막 쪽지는 5글자여야 하는데 3글자뿐이라 버립니다."}
+  ]
+}

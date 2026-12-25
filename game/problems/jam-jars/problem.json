@@ -1,0 +1,13 @@
+{
+  "id": "jam-jars",
+  "version": 1,
+  "title": "잼 병 덜어 내기",
+  "function": "solution",
+  "params": [{"name": "jars", "type": "int[]"}, {"name": "guests", "type": "int"}],
+  "returns": "int[]",
+  "solve_minutes": 20,
+  "examples": [
+    {"args": [[7, 10, 4], 3], "expected": [4, 3, 4], "explain": "10에서 5, 7에서 3, 5에서 2를 덜어 줍니다."},
+    {"args": [[6, 6], 1], "expected": [3, 6], "explain": "양이 같으면 앞에 놓인 병을 고릅니다."}
+  ]
+}

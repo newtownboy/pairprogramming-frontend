@@ -20,13 +20,17 @@ const pair = (after: string | { solved: string }, first: string, later: string):
 
 /** 갈림길 섬의 편지. 첫 섬의 쿠폰 주문은 배와 함께 오므로 여기에 없다. */
 export const POSTS: Post[] = [
+  // 새로 더한 세 유형은 섬에서 배우지 않은 도구를 쓴다. 연습 편지에서 도구를 알려 주고, 그 문제를 푼 뒤에 첫날 문제가 온다.
+  order('time-sheet', 'three'), ...pair({ solved: 'time-sheet' }, 'notice-board', 'parcel-strip'), order('light-sign', 'three', 3),
   ...pair('memo', 'repeat-call', 'card-trade'), order('stamp-rally', 'memo'),
   ...pair('map', 'room-heat', 'strong-rival'), order('office-seats', 'map'), order('sign-board', 'map', 3),
   ...pair('short', 'exit-guide', 'meeting-spot'), order('slope-walk', 'short'), order('contact-chain', 'short', 3),
   order('fridge-repair', 'choose'),
   // 이 유형의 측정 문제는 heapq를 쓴다. 선물 상자에서 처음 배우므로, 그 문제를 푼 뒤에 첫날 문제가 온다.
   order('gift-wrap', 'full'), ...pair({ solved: 'gift-wrap' }, 'day-work', 'photo-order'),
-  ...pair('drift', 'drone-battery', 'trip-dinner'), order('snow-slope', 'drift'), order('bundle-price', 'drift', 3)
+  order('jam-jars', 'split'), ...pair({ solved: 'jam-jars' }, 'bike-rental', 'market-tags'), order('roof-lights', 'split', 3),
+  ...pair('drift', 'drone-battery', 'trip-dinner'), order('snow-slope', 'drift'), order('bundle-price', 'drift', 3),
+  order('ferry-wait', 'belltower'), ...pair({ solved: 'ferry-wait' }, 'stage-carpets', 'lantern-oil'), order('radio-songs', 'belltower', 3)
 ]
 
 /** 저장하는 것. 때는 모두 1970년부터의 ms */

@@ -1,0 +1,13 @@
+{
+  "id": "roof-lights",
+  "version": 1,
+  "title": "지붕 사이의 전구 줄",
+  "function": "solution",
+  "params": [{"name": "heights", "type": "int[]"}],
+  "returns": "int",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": [[5, 2, 3, 2, 6]], "expected": 8, "explain": "높이 5는 6까지 4, 첫 번째 2는 3까지 1, 3은 6까지 2, 두 번째 2는 6까지 1입니다. 6은 걸지 않습니다."},
+    {"args": [[4, 4, 1]], "expected": 1, "explain": "첫 집은 높이가 같은 바로 옆집에 겁니다. 나머지 두 집은 걸 곳이 없습니다."}
+  ]
+}

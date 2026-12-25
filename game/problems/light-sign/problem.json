@@ -1,0 +1,13 @@
+{
+  "id": "light-sign",
+  "version": 1,
+  "title": "전광판 글자 바꾸기",
+  "function": "solution",
+  "params": [{"name": "text", "type": "string"}, {"name": "buttons", "type": "string[]"}],
+  "returns": "string",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": ["Bread", ["L 2", "C", "F"]], "expected": "RbDAE", "explain": "Bread를 왼쪽으로 두 칸 밀면 eadBr, 대문자와 소문자를 바꾸면 EADbR, 뒤집으면 RbDAE입니다."},
+    {"args": ["abc", ["R 4"]], "expected": "cab", "explain": "세 칸을 밀면 제자리이므로 한 칸 민 것과 같습니다."}
+  ]
+}

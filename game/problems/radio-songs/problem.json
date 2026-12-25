@@ -1,0 +1,13 @@
+{
+  "id": "radio-songs",
+  "version": 1,
+  "title": "라디오에 틀 노래",
+  "function": "solution",
+  "params": [{"name": "songs", "type": "int[]"}, {"name": "talk", "type": "int"}, {"name": "limit", "type": "int"}],
+  "returns": "int[]",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": [[200, 90, 100, 120, 300], 10, 330], "expected": [2, 3], "explain": "2번째부터 세 곡은 90 + 100 + 120에 소개 두 번을 더해 꼭 330초입니다."},
+    {"args": [[50, 60, 40], 5, 30], "expected": [0, 0], "explain": "30초 안에 끝나는 노래가 없습니다."}
+  ]
+}

@@ -19,6 +19,10 @@ export class Letter {
   onPass = () => {}
   /** 제출할 때마다 */
   onTry = () => {}
+  /** 채점이 끝났을 때만. 채점기를 못 켠 것은 알리지 않는다. */
+  onJudged: (right: boolean) => void = () => {}
+  /** 창이 보이는 동안 몇 초마다. ms: 앞서 알린 뒤 지난 시간, idle: 마지막으로 누르거나 움직인 뒤 지난 시간 */
+  onLook: (ms: number, idle: number) => void = () => {}
   onDraft: (code: string) => void = () => {}
   el: HTMLElement
   onClose = () => {}
@@ -37,6 +41,7 @@ export class Letter {
   private waiting: string | null = null
   private paper: Paper
   private timer = 0
+  private watch: { stop: () => void; look: () => void } | null = null
   /** 채점용 파이썬을 잇따라 켜지 못한 횟수 */
   private fails = 0
 
@@ -57,14 +62,19 @@ export class Letter {
     this.editor.onApply = () => this.submit()
   }
 
-  open() {
-    this.say('못 풀어도 손해는 없어요. 섬은 그동안에도 계속 일해요. 여기서는 시험처럼 자동완성이 꺼져 있어요.')
+  /** fresh: 아직 한 번도 내지 않은 문제인지 */
+  open(fresh: boolean) {
+    this.say(`못 풀어도 손해는 없어요. 섬은 계속 일해요. 여기서는 시험처럼 자동완성이 꺼져 있어요.${fresh ? ' 실력은 첫 제출로만 재니, 내기 전에 "한 단계씩 보기"로 예시를 돌려 보세요.' : ''}`)
     this.spawn()
+    this.watch = watch((ms, idle) => this.onLook(ms, idle))
     queueMicrotask(() => this.editor.focus())
   }
 
   private leave() {
     this.close()
+    this.watch?.look()
+    this.watch?.stop()
+    this.watch = null
     this.tracing.close()
     this.trace.el.remove()
     this.done()
@@ -134,6 +144,7 @@ export class Letter {
   private submit() {
     if (this.waiting !== null || this.passed) return
     this.waiting = this.editor.value
+    this.watch?.look()
     this.onTry()
     this.fails = 0
     this.button.disabled = true
@@ -152,6 +163,7 @@ export class Letter {
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
       this.done()
+      this.onJudged(false)
       this.spawn()
       this.say('시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.', 'bad')
     }, ms)
@@ -159,6 +171,7 @@ export class Letter {
 
   private finish({ verdict, line, message }: { verdict: string; line: number | null; message: string }) {
     this.done()
+    this.onJudged(verdict === 'pass')
     this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
     if (verdict !== 'pass') return
@@ -182,6 +195,24 @@ export class Letter {
   }
 }
 
+const LOOK_MS = 5000
+
+/** 문제를 보고 있는 시간을 잰다. 화면이 가려진 동안은 세지 않는다. */
+function watch(tell: (ms: number, idle: number) => void) {
+  let last = performance.now(), touched = last
+  const over = new AbortController()
+  const touch = () => { touched = performance.now() }
+  for (const kind of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'scroll']) document.addEventListener(kind, touch, { capture: true, passive: true, signal: over.signal })
+  const look = () => {
+    const now = performance.now()
+    if (!document.hidden) tell(Math.round(now - last), now - touched)
+    last = now
+  }
+  document.addEventListener('visibilitychange', () => { last = performance.now() }, { signal: over.signal })
+  const timer = setInterval(look, LOOK_MS)
+  return { look, stop() { clearInterval(timer); over.abort() } }
+}
+
 /** 문제 설명에 쓰는 만큼만 읽는 작은 마크다운(제목, 목록, 문단, 굵게, 코드) */
 function render(source: string) {
   const inline = (line: string) => line.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part) =>
@@ -190,6 +221,7 @@ function render(source: string) {
   return source.replaceAll('\r', '').split(/\n\n+/).slice(1).map((block) => {
     if (block.startsWith('## ')) return el('h3', '', block.slice(3))
     if (block.startsWith('- ')) return el('ul', '', ...block.trim().split('\n').map((line) => el('li', '', ...inline(line.slice(2)))))
+    if (/^1\. /.test(block)) return el('ol', '', ...block.trim().split('\n').map((line) => el('li', '', ...inline(line.replace(/^\d+\. /, '')))))
     return el('p', '', ...inline(block.trim()))
   })
 }

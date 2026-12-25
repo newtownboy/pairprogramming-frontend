@@ -26,7 +26,7 @@ export type Backup = {
   use: () => boolean
 }
 
-export function createSettings(on: { change: (value: Settings) => void; /** 소리를 바꾼 뒤 한 번 들려주기 */ tryVolume?: () => void; reset?: () => void; backup?: Backup }) {
+export function createSettings(on: { change: (value: Settings) => void; /** 소리를 바꾼 뒤 한 번 들려주기 */ tryVolume?: () => void; reset?: () => void; backup?: Backup; skill?: () => void }) {
   let now = { ...defaultSettings }
   const change = (part: Partial<Settings>) => {
     now = { ...now, ...part }
@@ -75,6 +75,7 @@ export function createSettings(on: { change: (value: Settings) => void; /** 소�
     h('div', { class: 'volume' }, h('label', { for: 'set-volume' }, '소리'), speaker, volume, level),
     size.el,
     motion.el,
+    on.skill && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => (el.close(), on.skill!()) }, '내 실력 보기'),
     backup,
     on.reset && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => (el.close(), on.reset!()) }, '섬을 처음부터 다시')
   )

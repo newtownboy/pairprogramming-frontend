@@ -595,3 +595,12 @@
 .backup .backup-say:empty { display: none; }
 .backup [hidden] { display: none; }
 .backup-row { display: flex; gap: 8px; } .backup-say + .backup-row { margin-top: 8px; }
+
+/* 내 실력. 설정 창과 같은 틀에 글이 길어 조금 넓다. */
+.skill { box-sizing: border-box; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
+.skill h3 { margin: 22px 0 8px; font-size: 16px; } .skill h3:first-child { margin-top: 0; }
+.skill p { margin: 8px 0; } .skill .skill-soft { font-size: 13px; color: var(--soft); }
+.skill .skill-chance { margin: 12px 0 4px; font: 400 32px/1.2 var(--title); }
+.skill summary { font-weight: 600; cursor: pointer; } .skill ul { margin: 8px 0; padding-left: 20px; } .skill li { margin: 4px 0; }
+.skill-rows { margin: 8px 0; } .skill-rows div { display: grid; grid-template-columns: 9.5em 1fr; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.skill-rows dt { font-weight: 600; } .skill-rows dd { margin: 0; }

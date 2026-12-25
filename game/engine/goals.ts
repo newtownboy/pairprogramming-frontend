@@ -6,6 +6,9 @@ const has = (id: string) => (world: World) => world.owned.has(id)
 const visited = (world: World) => Math.max(...world.visited.map((each) => each.size))
 const kinds = (world: World) => new Set(world.recentKinds.filter(([at]) => at > world.time - 60000).map(([, kind]) => kind)).size
 
+/** 값을 보고 가장 비싼 것을 심은 횟수. 한 작물만 심었으면 값을 본 것인지 알 수 없어 마지막 하나를 남겨 둔다. */
+const picks = ({ counts }: World) => Math.min(counts['picked-best'] ?? 0, Object.keys(counts).filter((each) => each.startsWith('best-')).length > 1 ? 10 : 9)
+
 const counted = (id: string, now: (world: World) => number, need: number): Goal<World> => ({ id, done: (world) => now(world) >= need, count: (world) => [now(world), need] })
 /** 사면 끝나는 목표는 모은 코인을 센다. */
 const saving = (id: string) => ({ id, count: (world: World): [number, number] => [world.coins, UPGRADES.find((each) => each.id === id)!.cost] })
@@ -21,7 +24,7 @@ export const GOALS: Goal<World>[] = [
   counted('wheat', (world) => world.counts['sold-wheat'] ?? 0, 5),
   { ...counted('field3', visited, 25), done: (world) => world.owned.has('field3') && visited(world) >= 25 },
   counted('mix', kinds, 3),
-  counted('prices', (world) => world.counts['used-prices'] ?? 0, 10),
+  counted('prices', picks, 10),
   // 손님 배 목표는 그 목표가 나온 뒤에 판 것만 센다.
   { ...counted('feast', (world) => world.counts['sold-feast'] ?? 0, 5), begin: (world) => { world.counts['sold-feast'] = 0 } },
   counted('rich', (world) => world.rate(), 3000),

@@ -152,7 +152,7 @@ export const TOWN_SYNTAX: Entry[] = [
 export const TOWN_GOAL_TEXTS: Record<string, GoalText> = {
   parcel: {
     title: '첫 소포 건네기', text: '부두의 소포를 들고 그 집까지 걸어가 건네요. A는 부두에서 옆으로 곧장 가면 있어요.',
-    hint: { ask: '`orders()`에서 집이 "A"인 소포를 찾으면 번호를 알 수 있어요. 그 번호로 무엇을 할까요?', way: '들고(`pick`), 한 칸씩 걷고(`step`), 건네요(`give`).', example: 'for number, home, price, weight in orders():\n    if home == "A":\n        print(number)' }
+    hint: { ask: '`orders()`의 소포는 (번호, 집, 값, 무게)예요. 집이 "A"인 소포는 몇 번인가요?', way: '들고(`pick`), 한 칸씩 걷고(`step`), 건네요(`give`).', example: 'for number, home, price, weight in orders():\n    if home == "A":\n        print(number)' }
   },
   again: {
     title: '여섯 번 건네기', text: '한 번으로 끝내지 말고 계속 다녀오게 해 보세요.',
@@ -160,10 +160,10 @@ export const TOWN_GOAL_TEXTS: Record<string, GoalText> = {
   },
   three: {
     title: '서로 다른 세 집에 배달하기', text: '집마다 가는 길이 달라요. 갈림길에서 어디로 갈지 정해야 해요.',
-    hint: { ask: '집마다 걸음을 따로 적을 수도 있고, 길을 찾아다니게 할 수도 있어요. 막다른 길에서는 어떻게 할까요?', way: '지나온 칸을 목록에 쌓아 두면 막혔을 때 하나씩 꺼내며 되돌아올 수 있어요.', example: 'trail = [(0, 0)]\ntrail.append((1, 0))\nprint(trail.pop())' }
+    hint: { ask: '섬의 칸을 누르면 번호가 나와요. 부두에서 B까지 가는 칸을 차례로 적어 볼까요?', way: '적은 칸을 하나씩 `step()`으로 걷고, 올 때는 거꾸로 걸어요. 토리가 스스로 길을 찾게 하고 싶으면, 도감의 `trail.pop()`처럼 지나온 칸을 쌓아 두고 되돌아와요.', example: 'way = [(1, 0), (2, 0)]\nfor x, y in way:\n    print("다음 칸", x, y)' }
   },
   town2: {
-    title: '마을 넓히기', text: '먼 집은 소포 값이 더 비싸요. 200조개를 모아 공방에서 마을을 넓혀요.',
+    title: '마을 넓히기', text: '먼 집은 소포 값이 더 비싸요. 200조개를 모아 업그레이드에서 마을을 넓혀요.',
     hint: { ask: '부두에 남아 있는 소포는 어느 집 것인가요? 토리가 안 가는 집이 있는지 보세요.', way: '`if`를 하나 더 두면 다른 집의 소포도 나를 수 있어요. 가까운 A, B, C만 다녀도 금방 모여요.', example: 'for number, home, price, weight in orders():\n    if home == "B":\n        print("B의 소포", number)' }
   },
   memo: {
@@ -171,7 +171,7 @@ export const TOWN_GOAL_TEXTS: Record<string, GoalText> = {
     hint: { ask: '토리가 아까 찾은 집을 또 처음부터 찾고 있지는 않나요?', way: '집을 찾으면 온 길을 딕셔너리에 적어요. 막다른 길에 다녀온 칸은 빼요. 이미 아는 A, B, C의 길은 처음부터 적어 둬도 돼요.', example: 'way = {}\nway["E"] = [(1, 0), (2, 0)]\nif "E" in way:\n    print(way["E"])' }
   },
   map: {
-    title: '지도 사기', text: '지도가 있으면 걷기 전에 길을 알 수 있어요. 250조개를 모아 공방에서 사요.',
+    title: '지도 사기', text: '지도가 있으면 걷기 전에 길을 알 수 있어요. 250조개를 모아 업그레이드에서 사요.',
     hint: { ask: '바로 옆집인데 섬을 한 바퀴 돌아서 가고 있지는 않나요? 지도를 사면 떠나기 전에 더 짧은 길을 고를 수 있어요.' }
   },
   short: {
