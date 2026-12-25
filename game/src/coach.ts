@@ -101,13 +101,16 @@ export class Coach {
     robots.forEach(({ working }, i) => { this.doneSince[i] = working !== 'done' ? Infinity : this.doneSince[i] < Infinity ? this.doneSince[i] : time })
 
     if (this.tip || time < this.restUntil) return
-    if (this.doneSince.some((at) => time - at > 20000)) return this.tell('finished', time)
+    if (this.doneSince.some((at) => time - at > 20000)) return this.tell(this.misstep(2) ?? 'finished', time)
     if (time - this.since < SETTLE || !robots.some((each) => each.working === 'running')) return
     const found = look()
     if (found) this.tell(found, time)
   }
 
   private fails(kind: string) { return this.events.filter((each) => each.type === 'fail' && each.kind === kind).length }
+
+  /** 갈림길 섬에서 최근 1분에 times번 이상 잘못 디딘 까닭 */
+  private misstep(times: number) { return this.fails('far') >= times ? 'lost' : this.fails('rock') >= times ? 'rock' : undefined }
 
   /** 앞에서부터 먼저 맞고, 요즘 꺼내지 않은 것 */
   private first(checks: [string, boolean][], time: number) {
