@@ -9,7 +9,7 @@ export type Paper = { problem: Problem; statement: string; label: string }
 const problems = import.meta.glob<Problem>('../problems/*/problem.json', { import: 'default' })
 const statements = import.meta.glob<string>('../problems/*/statement.md', { query: '?raw', import: 'default' })
 
-export async function loadPaper(id: string, kind: 'order' | 'bottle'): Promise<Paper> {
+export async function loadPaper(id: string, kind: 'order' | 'bottle' | 'mock'): Promise<Paper> {
   const [problem, statement] = await again(() => Promise.all([problems[`../problems/${id}/problem.json`](), statements[`../problems/${id}/statement.md`]()]))
-  return { problem, statement, label: kind === 'order' ? '급한 주문' : '유리병 편지' }
+  return { problem, statement, label: { order: '급한 주문', bottle: '유리병 편지', mock: '모의고사' }[kind] }
 }

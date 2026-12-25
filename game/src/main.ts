@@ -14,9 +14,11 @@ import { Editor } from './editor.ts'
 import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
 import { isolate } from './isolate.ts'
-import { judged, look, openProblem, openSkill } from '../engine/skill.ts'
+import { openMock, startMock } from '../engine/mock.ts'
+import { judged, look, mockExam, openProblem, openSkill } from '../engine/skill.ts'
 import { wanted } from '../engine/wanted.ts'
 import { Letter } from './letter.ts'
+import { MockExam } from './mock.ts'
 import { openMail, openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
 import { Pier, record, type PierTab } from './pier.ts'
@@ -40,6 +42,7 @@ const returning = Boolean(lost || Object.keys(store.islands).length > 1 || (stor
 if (!returning) Object.assign(store, { now: 'farm', islands: { farm: emptyIsland() } })
 const mail = store.mail = openMail(store.mail, Date.now())
 const skill = store.skill = openSkill(store.skill, store.mail, Date.now())
+store.mock = openMock(store.mock)
 const daily = store.daily = openDaily(store.daily, Date.now())
 /** 지금 있는 섬의 저장과 규칙 */
 let here = store.islands[store.now]
@@ -61,8 +64,8 @@ const envelope = createLetter({ accept: () => kind.id === 'farm' ? openLetter() 
 const bubble = createBubble()
 const river = createRiver()
 const welcome = createWelcome({ motion: () => { store.settings.motion = 'full'; settings.set(store.settings); keep() }, start: enter, fresh: startOver, back: enter })
-const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, skill: () => skillView.open(skill), backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
-const skillView = createSkill()
+const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, skill: () => openSkillView(), backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
+const skillView = createSkill({ mock: (what) => void openMockExam(what) })
 const toasts = createToasts()
 const layout = createLayout({
   hud: hud.el, goal: goalBox.el, shop: shop.el, code: panel.el, guide: guide.el, letter: envelope.el, envelope: envelope.notice,
@@ -428,6 +431,30 @@ function checkMail() {
   for (const id of Object.keys(mail.solved)) if (POSTS.some((each) => each.id === id)) thank(id)
 }
 
+// --- 내 실력과 모의고사 ---------------------------------------------------------
+
+function openSkillView() {
+  const { mock } = store
+  skillView.open(skill, { fresh: mockExam(skill, 0) !== null, left: mock && !mock.over ? Math.ceil(mock.left / 60000) : null, seen: Boolean(mock?.over) })
+}
+
+async function openMockExam(what: 'start' | 'go' | 'result') {
+  if (reading || pier) return
+  const mock = what === 'start' ? startMock(skill, Date.now()) : store.mock
+  if (!mock) return
+  reading = true
+  try {
+    const papers = await Promise.all(mock.ids.map((id) => loadPaper(id, 'mock')))
+    store.mock = mock
+    const exam = new MockExam(mock, skill, papers, { keep, close: () => { reading = false; editor.focus() } })
+    document.body.append(exam.el)
+    exam.open()
+  } catch {
+    reading = false
+    toasts.show('모의고사를 펴지 못했어요. 연결을 보고 새로 고친 뒤 다시 열어 주세요.', { kind: 'bad', action: { name: '새로 고침', act: () => location.reload() } })
+  }
+}
+
 // --- 부두: 오늘의 물길과 교역 배 ------------------------------------------------
 
 let pier: Pier | null = null
@@ -522,7 +549,7 @@ function hear(message: FromWorker) {
   } else if (message.type === 'compared') compare(message)
   else if (message.type === 'rewarded') {
     const farm = kind.id === 'farm', ship = message.id?.startsWith('ship-')
-    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : ship ? `${DAILY_TEXTS.sent} ${count(message.amount)}조개를 받았어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm || ship ? 'boat' : 'letter', ...!farm && !ship && { action: { name: '내 실력', act: () => skillView.open(skill) } } })
+    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : ship ? `${DAILY_TEXTS.sent} ${count(message.amount)}조개를 받았어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm || ship ? 'boat' : 'letter', ...!farm && !ship && { action: { name: '내 실력', act: () => openSkillView() } } })
     sound.play('record')
     if (farm) talk('letterDone', { must: true, mood: 'happy' })
     else view.celebrate()

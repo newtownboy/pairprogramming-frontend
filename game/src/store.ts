@@ -2,6 +2,7 @@ import type { Saved } from '../engine/island.ts'
 import { ISLANDS, openSaved } from '../engine/islands.ts'
 import type { Daily } from '../engine/daily.ts'
 import type { Problem } from '../engine/session.ts'
+import type { Mock } from '../engine/mock.ts'
 import type { Skill } from '../engine/skill.ts'
 import type { Mail } from './mail.ts'
 import { defaultSettings, type Settings } from './ui/settings.ts'
@@ -30,6 +31,8 @@ export type Store = {
   mail?: Mail
   /** 문제마다의 첫 제출 기록 */
   skill?: Skill
+  /** 보고 있거나 마지막으로 본 모의고사 */
+  mock?: Mock
   /** 오늘의 물길 기록과 교역 배 */
   daily?: Daily
   /** 배를 보내고 아직 섬에 닿지 않은 사례 */
