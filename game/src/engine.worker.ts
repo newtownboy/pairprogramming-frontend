@@ -3,8 +3,10 @@ import { kindOf, openIsland } from '../engine/islands.ts'
 import { AWAY, COMPARE } from '../engine/numbers.ts'
 import { blockingPlayer } from '../engine/blocking-player.ts'
 import { canBlock, canPause, pythonPlayer } from '../engine/python-player.ts'
+import { riverOf, riverTrial, shipOrder, shipTrial } from '../engine/daily.ts'
 import { Session, type Player } from '../engine/session.ts'
 import { Town } from '../engine/town.ts'
+import { runTrial } from '../engine/trial.ts'
 import { World } from '../engine/world.ts'
 import explain from './content/explain.py?raw'
 import player from '../engine/python/player.py?raw'
@@ -85,7 +87,11 @@ async function start() {
     } else if (message.type === 'mail-done') {
       const amount = game.world instanceof Town ? game.world.thank(message.id, message.amount) : 0
       nextState = nextSave = 0
-      if (amount) send({ type: 'rewarded', amount })
+      if (amount) send({ type: 'rewarded', amount, id: message.id })
+    } else if (message.type === 'try') {
+      const { of, day, number, code } = message
+      const result = of === 'river' ? await runTrial(runner, riverTrial(riverOf(day)), code) : await runTrial(runner, shipTrial(shipOrder(number)), code)
+      send({ type: 'tried', of, day, number, result })
     }
   }
 

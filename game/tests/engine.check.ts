@@ -64,3 +64,25 @@ test('같은 코드에서 연달아 깨지면 그 코드를 빼고 켠다', asyn
   assert.equal(engine.state, 'ready')
   assert.ok(!states.includes('retrying'))
 })
+
+test('부두에서 돌려 본 코드가 섬을 멈추면 친구들의 코드는 빼지 않는다', async () => {
+  const { engine, made, wake } = fake()
+  const stuck: number[] = []
+  let lost = 0
+  engine.onStuck = (robot) => stuck.push(robot)
+  engine.onLost = () => lost++
+  const river = { type: 'try', of: 'river', day: '2026-12-25', code: 'x' } as const
+  assert.equal(engine.try(river), false)
+  engine.start(null, ['a', 'b'], 0)
+  wake(made[0])
+  assert.equal(engine.try(river), true)
+  assert.equal(engine.try(river), false, '답이 오기 전에는 하나만')
+  made[0].onmessage({ data: { type: 'beat', saved: { time: 5 } } })
+  await sleep(900)
+  assert.deepEqual([lost, stuck], [1, []])
+  wake(made[1])
+  assert.deepEqual(made[1].sent[0], { type: 'open', saved: { time: 5 }, codes: ['a', 'b'], awayMs: 0 })
+  assert.equal(engine.try(river), true)
+  made[1].onmessage({ data: { type: 'tried' } })
+  assert.equal(engine.try(river), true)
+})

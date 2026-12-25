@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { openDaily, recordRiver, recordShip } from '../engine/daily.ts'
 import { Town } from '../engine/town.ts'
 import { World } from '../engine/world.ts'
 import { again, bytes } from '../src/again.ts'
@@ -70,4 +71,20 @@ test('파일 받기는 잠깐 끊긴 것만 다시 한다', async (t) => {
   assert.equal(calls, 3)
   let tried = 0
   assert.equal(await again(async () => { if (tried++ < 1) throw new Error('x'); return 'y' }, [1, 1]), 'y')
+})
+
+test('오늘의 물길 기록과 교역 배도 함께 옮기고, 이상한 값은 뺀다', () => {
+  const store = played(), daily = store.daily = openDaily(null, Date.now())
+  recordRiver(daily, '2026-12-25', { score: 210 })
+  recordShip(daily, { score: 5 })
+  daily.riverCode = 'drift(0)'
+  store.owed = { id: 'ship-0-2026-12-25', amount: 830 }
+  const back = unpack(pack(store))!
+  assert.deepEqual(back.daily, daily)
+  assert.deepEqual(back.owed, store.owed)
+  const odd = (change: (file: any) => void) => { const file = JSON.parse(pack(store)); change(file); return unpack(JSON.stringify(file))! }
+  assert.deepEqual(odd((f) => { delete f.daily }).daily, openDaily(null, Date.now()))
+  assert.deepEqual(odd((f) => { f.daily = 'x' }).daily, openDaily(null, Date.now()))
+  assert.equal(odd((f) => { f.daily.riverCode = 'x'.repeat(200_000) }).daily!.riverCode, null)
+  for (const owed of [{ id: 'ship-0-2026-12-25', amount: 1e9 }, { id: 'repeat-call', amount: 5 }, 3, null]) assert.equal(odd((f) => { f.owed = owed }).owed, undefined)
 })

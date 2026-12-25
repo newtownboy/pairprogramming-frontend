@@ -1,5 +1,6 @@
 import type { Saved } from '../engine/island.ts'
-import { ISLANDS } from '../engine/islands.ts'
+import { ISLANDS, openSaved } from '../engine/islands.ts'
+import type { Daily } from '../engine/daily.ts'
 import type { Problem } from '../engine/session.ts'
 import type { Mail } from './mail.ts'
 import { defaultSettings, type Settings } from './ui/settings.ts'
@@ -26,6 +27,10 @@ export type Store = {
   letter: string | null
   /** 갈림길 섬의 편지함 */
   mail?: Mail
+  /** 오늘의 물길 기록과 교역 배 */
+  daily?: Daily
+  /** 배를 보내고 아직 섬에 닿지 않은 사례 */
+  owed?: { id: string; amount: number }
   settings: Settings
 }
 
@@ -36,7 +41,8 @@ const OLD_KEY = 'living-island'
 export const emptyIsland = (kind = ISLANDS.farm): IslandStore => ({ at: Date.now(), world: null, running: [], drafts: [kind.firstCode], hints: {}, stopped: [] })
 export const empty = (): Store => ({ version: 3, now: 'farm', islands: { farm: emptyIsland() }, letter: null, settings: defaultSettings })
 
-const read = (key: string) => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null } }
+const text = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
+const parse = (text: string | null) => { try { return JSON.parse(text ?? 'null') } catch { return null } }
 const whole = (island: any) => Array.isArray(island?.drafts) && Array.isArray(island.running)
 
 /** 옛 저장은 첫 섬으로 옮긴다. */
@@ -47,11 +53,32 @@ export function upgrade(old: any): Store | null {
   return { ...empty(), islands: { farm }, letter: letter ?? null, settings: { ...defaultSettings, ...settings } }
 }
 
-export function load(): Store {
-  const saved = read(KEY)
-  if (saved?.version !== 3 || !whole(saved.islands?.farm)) return upgrade(read(OLD_KEY)) ?? empty()
-  const islands = Object.fromEntries(Object.entries(saved.islands).filter(([, each]) => whole(each)).map(([id, each]) => [id, { ...emptyIsland(), ...each as IslandStore }]))
-  return { ...empty(), ...saved, now: islands[saved.now] ? saved.now : 'farm', islands, settings: { ...defaultSettings, ...saved.settings } }
+const opens = (id: string, world: Saved | null) => { try { if (world) openSaved(id, world); return true } catch { return false } }
+
+/** 섬 하나를 연다. 못 여는 섬은 새로 시작하되, 읽을 수 있는 코드는 남긴다. */
+function openOne(id: string, each: any, lose: (id: string) => void): IslandStore {
+  const kind = ISLANDS[id]
+  if (whole(each) && opens(id, each.world ?? null)) return { ...emptyIsland(kind), ...each }
+  lose(id)
+  const drafts = Array.isArray(each?.drafts) ? each.drafts.filter((code: unknown) => typeof code === 'string') : []
+  return { ...emptyIsland(kind), ...drafts.length && { drafts }, world: id === 'farm' ? null : kind.create().save() }
+}
+
+/** 열지 못한 것이 있으면 lost로 그 섬들과 원래 저장을 알린다. 섬이 비어 있으면 저장 전체를 못 읽은 것이다. */
+export function load(lost: (ids: string[], text: string) => void = () => {}): Store {
+  const current = text(KEY), saved = parse(current), ids: string[] = []
+  if (saved?.version !== 3 || !saved.islands?.farm) {
+    if (current) lost([], current)
+    const old = text(OLD_KEY), store = upgrade(parse(old))
+    if (!store) return empty()
+    store.islands.farm = openOne('farm', store.islands.farm, (id) => ids.push(id))
+    if (ids.length) lost(ids, old!)
+    return store
+  }
+  // 모르는 섬은 더 새 판에서 만든 것일 수 있어 그대로 둔다.
+  const islands = Object.fromEntries(Object.entries(saved.islands).map(([id, each]) => [id, ISLANDS[id] ? openOne(id, each, (id) => ids.push(id)) : each as IslandStore]))
+  if (ids.length) lost(ids, current!)
+  return { ...empty(), ...saved, now: islands[saved.now] && ISLANDS[saved.now] ? saved.now : 'farm', islands, settings: { ...defaultSettings, ...saved.settings } }
 }
 
 export function save(store: Store) {

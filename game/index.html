@@ -2,16 +2,37 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:*; worker-src 'self' blob:" />
     <meta name="description" content="파이썬 코드로 해달 토리에게 일을 부탁해 섬을 키우는 게임" />
-    <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#0f4c5c" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="토리의 섬" />
+    <meta property="og:title" content="토리의 섬" />
+    <meta property="og:description" content="파이썬 몇 줄로 섬을 키우는 게임" />
+    <meta property="og:locale" content="ko_KR" />
+    <!-- 주소가 정해지면 og:url과 og:image를 전체 주소로 넣습니다. 그림은 share.jpg입니다. -->
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="두 팔을 든 해달 토리와 바다 위의 두 섬" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="/src/view/world.glb" as="fetch" crossorigin />
     <link rel="preload" href="/src/view/tori.glb" as="fetch" crossorigin />
     <style>
       body { margin: 0; background: #0f4c5c; }
       #wait { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #f7f6ea; font: 600 18px/1.6 system-ui, sans-serif; animation: wait .3s .5s both; }
       #wait button { padding: 10px 24px; border: 0; border-radius: 12px; background: #ffc72c; color: #0e2f38; font: inherit; cursor: pointer; }
+      /* 노치와 아래 막대: 섬은 화면 끝까지, 누르는 것은 안쪽에 둡니다. */
+      :root { --up: env(safe-area-inset-top, 0px); --down: env(safe-area-inset-bottom, 0px); --west: env(safe-area-inset-left, 0px); --east: env(safe-area-inset-right, 0px); }
+      body .ui { inset: var(--up) var(--east) var(--down) var(--west); overflow: clip; overflow-clip-margin: 80px; }
+      body .welcome:is(.is-start, .is-back) { inset: calc(0px - var(--up)) calc(0px - var(--east)) calc(0px - var(--down)) calc(0px - var(--west)); }
+      body .welcome.is-start { padding-left: max(6vw, var(--west) + 16px); }
+      @media (max-width: 760px), (max-height: 560px) { body .drawer { margin: var(--up) var(--east) var(--down) var(--west); } }
       @keyframes wait { from { opacity: 0 } }
     </style>
     <title>토리의 섬</title>

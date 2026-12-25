@@ -18,6 +18,8 @@ export function applySettings(value: Settings, root = document.documentElement) 
 
 export type Backup = {
   save: () => void
+  /** 열지 못해 따로 남겨 둔 저장이 있을 때만 */
+  saveLost?: () => void
   /** 고른 파일을 살펴본다. 쓸 수 있으면 무엇이 들었는지 한 줄, 아니면 null */
   look: (file: File) => Promise<string | null>
   /** 살펴본 것으로 바꾼다. 못 바꾸면 false */
@@ -63,6 +65,7 @@ export function createSettings(on: { change: (value: Settings) => void; /** 소�
     h('div', { class: 'backup-row' },
       h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { swap.hidden = true; on.backup!.save(); say(told, '파일로 내보냈어요.') } }, '내보내기'),
       h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => file.click() }, '가져오기'), file),
+    on.backup.saveLost && h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { swap.hidden = true; on.backup!.saveLost!(); say(told, '열지 못한 저장을 파일로 내보냈어요.') } }, '열지 못한 저장 내보내기'),
     told, swap)
 
   const el = h(

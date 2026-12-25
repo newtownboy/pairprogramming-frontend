@@ -12,7 +12,7 @@ function offline(): Plugin {
     apply: 'build',
     closeBundle() {
       const files = readdirSync('dist', { recursive: true }).map((each) => String(each).replaceAll('\\', '/'))
-        .filter((each) => each !== 'sw.js' && statSync(join('dist', each)).isFile()).sort()
+        .filter((each) => !['sw.js', 'share.jpg'].includes(each) && statSync(join('dist', each)).isFile()).sort()
       const hash = createHash('sha256')
       for (const file of files) hash.update(file).update(readFileSync(join('dist', file)))
       const text = readFileSync('src/sw.js', 'utf8')
