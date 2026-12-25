@@ -1,6 +1,5 @@
 // 실수 이름표와 버릇의 글. 이름표를 붙이는 규칙은 engine/python/habits.py에 있다.
-import type { Habit, Label } from '../../engine/habits.ts'
-import type { Kind } from '../../engine/skill.ts'
+import type { Habit, Label, Shelf } from '../../engine/habits.ts'
 
 /** 실수의 이름과 까닭. 고치는 코드는 적지 않는다. */
 export const MISTAKES: Record<Label, { title: string; why: string }> = {
@@ -44,13 +43,16 @@ export const HABIT_TEXTS = {
   used: (problems: number, count: number) => `맞힌 문제 ${problems}개 가운데 ${count}개에서 썼어요.`
 }
 
-/** 함께 볼 도감 글의 이름. 앞에 있는 것부터 권한다. */
-export const SHELF: { labels: Record<Label, string[]>; kinds: Record<Kind, string[]> } = {
+/** 함께 볼 도감 글의 이름. 막힌 까닭을 푸는 데 쓰이는 글만 둔다. 맞는 글이 없으면 비운다. */
+export const SHELF: Shelf = {
   labels: {
-    'no-start': ['variable', 'while'], 'other-island': [], 'no-quotes': ['variable'], 'no-call': [], 'name-not-price': ['prices', 'dict'],
-    'shared-rows': ['list'], 'returns-early': ['def', 'for'], 'edge-missed': ['if'], 'one-way': ['dict'], 'one-side': ['if'], 'cut-average': [],
-    'square-only': ['for'], 'set-drops-twins': ['dict', 'set'], 'stops-before-first': ['for'], 'late-mark': ['deque', 'set'], 'search-again': ['dict', 'set'],
+    'no-start': ['variable'], 'other-island': [], 'no-quotes': ['variable'], 'no-call': [], 'name-not-price': ['prices', 'dict'],
+    'shared-rows': [], 'returns-early': ['def'], 'edge-missed': [], 'one-way': [], 'one-side': [], 'cut-average': [],
+    'square-only': [], 'set-drops-twins': ['dict'], 'stops-before-first': ['for'], 'late-mark': ['set'], 'search-again': ['dict', 'set'],
     'near-sighted': [], 'once-only': [], 'counts-twice': ['set'], 'order-missed': [], 'condition-missed': []
   },
-  kinds: { hash: ['dict', 'set'], grid: ['for', 'list'], bfs: ['deque', 'set'], greedy: ['sorted', 'heapq'], dp: ['dict', 'list'], code: ['for', 'if'], stack: ['stack'], search: ['def', 'for'] }
+  kinds: {
+    hash: [{ name: 'dict', habit: 'dict' }, { name: 'set', habit: 'set' }], bfs: [{ name: 'deque', habit: 'queue' }],
+    greedy: [{ name: 'sorted', habit: 'sort' }, { name: 'heapq', habit: 'heap' }], grid: [], dp: [], code: [], stack: [], search: []
+  }
 }

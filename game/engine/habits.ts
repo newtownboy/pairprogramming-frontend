@@ -81,11 +81,17 @@ export function similar(record: Habits, source: string, labels: Label[]): Note[]
     .sort((a, b) => near(b) - near(a) || b.at - a.at).slice(0, MOST.found)
 }
 
-/** 도감에서 볼 글의 이름. 실수를 알면 그 실수의 글만, 모르면 유형에 맞는 글. exists: 지금 도감에 있는지 */
-export function articles(source: string, labels: Label[], shelf: { labels: Record<Label, string[]>; kinds: Record<Kind, string[]> }, exists: (name: string) => boolean): string[] {
-  const kind = kindOf(source)
-  const names = labels.length ? labels.flatMap((each) => shelf.labels[each]) : kind ? shelf.kinds[kind] : []
-  return [...new Set(names)].filter(exists).slice(0, MOST.articles)
+type Tool = { name: string; habit: Habit }
+export type Shelf = { labels: Record<Label, string[]>; kinds: Record<Kind, Tool[]> }
+
+/**
+ * 도감에서 볼 글의 이름. 실수를 알면 그 실수의 글만 준다. 모르면 유형에 맞는 도구의 글을 주되,
+ * 이미 그런 도구를 썼거나 오류로 멈췄으면 막힌 까닭이 아니므로 주지 않는다. exists: 지금 도감에 있는지
+ */
+export function articles(source: string, label: Label | null, verdict: Verdict, used: Habit[], shelf: Shelf, exists: (name: string) => boolean): string[] {
+  const kind = kindOf(source), tools = kind && verdict !== 'error' ? shelf.kinds[kind] : []
+  const names = label ? shelf.labels[label] : tools.some((each) => used.includes(each.habit)) ? [] : tools.map((each) => each.name)
+  return names.filter(exists).slice(0, MOST.articles)
 }
 
 /** 맞힌 문제 가운데 그 버릇이 나온 문제의 수 */

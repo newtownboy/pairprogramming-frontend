@@ -151,20 +151,24 @@ test('닮은 기록: 같은 실수, 같은 유형, 최근 차례로 3개까지. 
   assert.equal(found('slope-walk', 'late-mark')[0], 'slope-walk')
 })
 
-test('도감 글은 실수를 알면 그 글만, 모르면 유형의 글을 2개까지, 지금 도감에 있는 것만 준다', () => {
-  const all = () => true
-  assert.deepEqual(articles('exit-guide', ['set-drops-twins'], SHELF, all), ['dict', 'set'])
-  assert.deepEqual(articles('exit-guide', ['edge-missed'], SHELF, all), ['if'])
-  assert.deepEqual(articles('exit-guide', [], SHELF, all), ['deque', 'set'])
-  assert.deepEqual(articles('exit-guide', [], SHELF, (name) => name !== 'deque'), ['set'])
-  assert.deepEqual(articles('wheat', [], SHELF, all), [])
+test('도감 글은 막힌 까닭에 맞는 것만, 지금 도감에 있는 것만 준다', () => {
+  const pick = (id: string, label: Label | null, verdict: 'wrong' | 'slow' | 'error', used: Habit[] = [], hidden = '') => articles(id, label, verdict, used, SHELF, (name) => name !== hidden)
+  assert.deepEqual(pick('coupon-use', 'search-again', 'slow'), ['dict', 'set'])
+  assert.deepEqual(pick('coupon-use', 'search-again', 'slow', [], 'dict'), ['set'])
+  assert.deepEqual(pick('time-sheet', 'edge-missed', 'wrong'), [])
+  // 실수를 모르면 아직 쓰지 않은 유형의 도구만
+  assert.deepEqual(pick('slope-walk', null, 'wrong'), ['deque'])
+  assert.deepEqual(pick('slope-walk', null, 'wrong', ['queue']), [])
+  assert.deepEqual(pick('gift-wrap', null, 'wrong', ['sort']), [])
+  assert.deepEqual(pick('slope-walk', null, 'error'), [])
+  for (const id of ['time-sheet', 'ferry-wait', 'office-seats', 'wheat']) assert.deepEqual(pick(id, null, 'wrong'), [])
 })
 
 test('이름표마다 글이 있고, 적힌 도감 글이 정말 있고, 고치는 코드를 말하지 않는다', () => {
   assert.deepEqual(Object.keys(MISTAKES).sort(), [...LABELS].sort())
   assert.deepEqual(Object.keys(HABIT_NAMES).sort(), [...HABITS].sort())
   const names = new Set([...GUIDE, ...SYNTAX, ...TOWN_GUIDE, ...TOWN_SYNTAX].map((each) => each.name))
-  for (const name of [...Object.values(SHELF.labels), ...Object.values(SHELF.kinds)].flat()) assert.ok(names.has(name), name)
+  for (const name of [...Object.values(SHELF.labels), ...Object.values(SHELF.kinds).map((tools) => tools.map((each) => each.name))].flat()) assert.ok(names.has(name), name)
   for (const { title, why } of Object.values(MISTAKES)) {
     assert.ok(title.length <= 20 && why.length <= 60, title)
     assert.equal(why.split('`').length % 2, 1)

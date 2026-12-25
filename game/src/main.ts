@@ -377,7 +377,7 @@ function aidFor(id: string, verdict: Verdict, reading: Reading, hidden: boolean)
   const advice = advise(habits, id, verdict, reading, hidden)
   if (!advice) return null
   const { guide, syntax } = words(), shelf = [...guide, ...syntax]
-  const names = articles(id, advice.label ? [advice.label] : [], SHELF, (name) => shelf.some((each) => each.name === name))
+  const names = articles(id, advice.label, verdict, reading.habits, SHELF, (name) => shelf.some((each) => each.name === name))
   return {
     steps: helpSteps(id, advice, (past) => LETTERS[past]?.title ?? null, names.map((name) => shelf.find((each) => each.name === name)!)), start: advice.start,
     onOpen(step: number) { if (advice.label) { helped(habits, id, advice.label, step as 1 | 2 | 3); keep() } }
