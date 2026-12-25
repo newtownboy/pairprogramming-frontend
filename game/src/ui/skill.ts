@@ -1,0 +1,49 @@
+import { firstMeets, forecast, growth, KINDS, samples, type Exam, type Skill } from '../../engine/skill.ts'
+import { CHANGE_TEXTS, EXAM_TEXTS, forecastText, growthText, KIND_NAMES, rangeText, SKILL_TEXTS } from '../content/skill.ts'
+import { h } from './dom.ts'
+import { icon } from './icons.ts'
+
+/** 푼 기록으로 늘었는지와 합격 어림을 보여 주는 창. 계산에 0.1~0.3초가 걸려 열 때와 시험을 바꿀 때만 센다. */
+export function createSkill() {
+  let exam: Exam = 'normal', skill: Skill = {}
+  const body = h('div', { class: 'skill-body' })
+  const exams = h('div', { class: 'choices', role: 'radiogroup', 'aria-label': '시험' }, ...(Object.keys(EXAM_TEXTS) as Exam[]).map((id) =>
+    h('label', {}, h('input', { type: 'radio', name: 'skill-exam', value: id, checked: id === exam, onchange: () => { exam = id; draw() } }), h('span', {}, EXAM_TEXTS[id].title))))
+  const el = h('dialog', { class: 'settings panel skill', 'aria-label': SKILL_TEXTS.title },
+    h('div', { class: 'drawer-head' }, h('h2', {}, SKILL_TEXTS.title), h('button', { class: 'tool', type: 'button', 'aria-label': '내 실력 닫기', title: '닫기 (Esc)', onclick: () => el.close() }, icon('close', 20))),
+    body)
+  el.addEventListener('click', (event) => event.target === el && el.close())
+
+  function draw() {
+    const list = samples(skill), told = forecast(list, exam), { chance, note, plan } = forecastText(told), grown = growth(list)
+    // 유형은 힌트가 된다. 냈지만 아직 못 푼 문제의 유형은 어디에도 적지 않는다.
+    const solved = list.filter((each) => skill[each.id].solved !== null), seen = new Set(solved.map((each) => each.id))
+    const pairs = grown.pairs.filter(({ before, after }) => seen.has(before.id) && seen.has(after.id))
+    const meets = firstMeets(list).filter((each) => seen.has(each.id))
+    const old = Object.values(skill).some((each) => each.solved !== null && each.spent === null)
+    const picked = document.activeElement instanceof HTMLInputElement && exams.contains(document.activeElement) ? document.activeElement : null
+    body.replaceChildren(h('div', {},
+      h('h3', {}, SKILL_TEXTS.forecast), exams, h('p', { class: 'skill-soft' }, EXAM_TEXTS[exam].text),
+      chance && h('p', { class: 'skill-chance' }, chance), h('p', {}, note), plan && h('p', {}, plan), old && h('p', { class: 'skill-soft' }, SKILL_TEXTS.old),
+      h('details', {}, h('summary', {}, '어떻게 어림했나요?'), h('ul', {}, ...SKILL_TEXTS.how.map((each) => h('li', {}, each)))),
+      h('h3', {}, SKILL_TEXTS.growth), h('p', {}, growthText(grown)),
+      pairs.length > 0 && rows(pairs.map(({ kind, change }) => [KIND_NAMES[kind], CHANGE_TEXTS[change]])),
+      told.ready && h('h3', {}, SKILL_TEXTS.kinds),
+      told.ready && rows(told.kinds.map(({ kind, range }) => [KIND_NAMES[kind], range && solved.some((each) => each.kind === kind) ? rangeText(range) : SKILL_TEXTS.noRange])),
+      meets.length > 0 && h('h3', {}, SKILL_TEXTS.meets),
+      meets.length > 0 && rows(KINDS.flatMap((kind) => meets.filter((each) => each.kind === kind)).map(({ kind, right, taught }) => [KIND_NAMES[kind], `${right ? SKILL_TEXTS.meetRight : SKILL_TEXTS.meetNot}${taught ? '' : ` ${SKILL_TEXTS.untaught}`}`]))
+    ))
+    picked?.focus()
+  }
+
+  return {
+    el,
+    open(value: Skill) {
+      skill = value
+      draw()
+      el.showModal()
+    }
+  }
+}
+
+const rows = (list: [string, string][]) => h('dl', { class: 'skill-rows' }, ...list.map(([name, text]) => h('div', {}, h('dt', {}, name), h('dd', {}, text))))

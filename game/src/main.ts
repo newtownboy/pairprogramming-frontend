@@ -14,6 +14,7 @@ import { Editor } from './editor.ts'
 import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
 import { isolate } from './isolate.ts'
+import { judged, look, openProblem, openSkill } from '../engine/skill.ts'
 import { Letter } from './letter.ts'
 import { openMail, openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
@@ -24,7 +25,7 @@ import type { IslandEvent } from './shared/island.ts'
 import { createSound } from './sound/index.ts'
 import { clear, emptyIsland, load, save } from './store.ts'
 import {
-  createBubble, createRiver, icon, createCodePanel, createGoal, createGuide, createHud, createLayout, createLetter, createSettings, createShop, createToasts, createWelcome,
+  createBubble, createRiver, icon, createCodePanel, createGoal, createGuide, createHud, createLayout, createLetter, createSettings, createShop, createSkill, createToasts, createWelcome,
   type CodeState, type IconName, type ToriMood
 } from './ui/index.ts'
 import { createIslandView } from './view/index.ts'
@@ -37,6 +38,7 @@ const store = load((ids, text) => { lost = { ids, text, kept: keepAside(text) } 
 const returning = Boolean(lost || Object.keys(store.islands).length > 1 || (store.islands.farm.world as FarmSaved | null)?.counts?.harvests)
 if (!returning) Object.assign(store, { now: 'farm', islands: { farm: emptyIsland() } })
 const mail = store.mail = openMail(store.mail, Date.now())
+const skill = store.skill = openSkill(store.skill, store.mail, Date.now())
 const daily = store.daily = openDaily(store.daily, Date.now())
 /** 지금 있는 섬의 저장과 규칙 */
 let here = store.islands[store.now]
@@ -58,13 +60,14 @@ const envelope = createLetter({ accept: () => kind.id === 'farm' ? openLetter() 
 const bubble = createBubble()
 const river = createRiver()
 const welcome = createWelcome({ motion: () => { store.settings.motion = 'full'; settings.set(store.settings); keep() }, start: enter, fresh: startOver, back: enter })
-const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
+const settings = createSettings({ change(value) { store.settings = value; sound.setVolume(value.volume); keep() }, tryVolume: () => sound.play('harvest'), reset: startOver, skill: () => skillView.open(skill), backup: { save: saveFile, saveLost: lost || lostSaves().length ? saveLost : undefined, look: lookFile, use: useFile } })
+const skillView = createSkill()
 const toasts = createToasts()
 const layout = createLayout({
   hud: hud.el, goal: goalBox.el, shop: shop.el, code: panel.el, guide: guide.el, letter: envelope.el, envelope: envelope.notice,
   river: river.el, bubble: bubble.el, welcome: welcome.el, settings: settings.el, toasts: toasts.el
 })
-document.body.append(layout.el)
+document.body.append(layout.el, skillView.el)
 panel.editor.classList.add('editor')
 
 const editor = new Editor(panel.editor, '토리에게 줄 코드 쪽지')
@@ -345,8 +348,15 @@ function drawGuide() {
 
 function openLetter() {
   envelope.close()
+  measure(letter, 'coupon-use')
   document.body.append(letter.el)
-  letter.open()
+  letter.open(skill['coupon-use'].sent === null)
+}
+/** 실력은 처음 보는 문제의 첫 제출로만 잰다. */
+function measure(paper: Letter, id: string) {
+  openProblem(skill, id, Date.now())
+  paper.onLook = (ms, idle) => look(skill, id, ms, idle)
+  paper.onJudged = (right) => { judged(skill, id, right, Date.now()); keep() }
 }
 letter.onDraft = (code) => { store.letter = code }
 letter.onPass = () => engine.tell({ type: 'order-done' })
@@ -386,12 +396,13 @@ async function openPaper() {
     const paper = new Letter(mail.drafts[id] ?? null, await loadPaper(id, sort))
     envelope.close()
     openPost(mail, id, Date.now())
+    measure(paper, id)
     paper.onDraft = (code) => { mail.drafts[id] = code }
     paper.onTry = () => { tryPost(mail, id); keep() }
     paper.onPass = () => { solvePost(mail, id, Date.now()); keep(); drawMail(); thank(id) }
     paper.onClose = () => { reading = false; keep() }
     document.body.append(paper.el)
-    paper.open()
+    paper.open(skill[id].sent === null)
     keep()
   } catch {
     reading = false
@@ -497,7 +508,7 @@ function hear(message: FromWorker) {
   } else if (message.type === 'compared') compare(message)
   else if (message.type === 'rewarded') {
     const farm = kind.id === 'farm', ship = message.id?.startsWith('ship-')
-    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : ship ? `${DAILY_TEXTS.sent} ${count(message.amount)}조개를 받았어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm || ship ? 'boat' : 'letter' })
+    toasts.show(farm ? `선장이 ${count(message.amount)}코인과 깃발을 두고 갔어요.` : ship ? `${DAILY_TEXTS.sent} ${count(message.amount)}조개를 받았어요.` : `편지에 답했어요! 사례로 ${count(message.amount)}조개를 받았어요.`, { kind: 'good', icon: farm || ship ? 'boat' : 'letter', ...!farm && !ship && { action: { name: '내 실력', act: () => skillView.open(skill) } } })
     sound.play('record')
     if (farm) talk('letterDone', { must: true, mood: 'happy' })
     else view.celebrate()

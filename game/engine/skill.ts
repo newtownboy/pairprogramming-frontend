@@ -102,13 +102,13 @@ const time = (value: unknown, now: number) => (Number.isFinite(value) && (value 
 export function openSkill(saved: unknown, mail: { opened?: Record<string, number>; tries?: Record<string, number>; solved?: Record<string, number> } | null | undefined, now: number): Skill {
   const skill: Skill = {}
   for (const [id, each] of Object.entries((saved ?? {}) as Skill)) {
-    if (!PROBLEMS[id] || typeof each !== 'object' || !each) continue
+    if (!Object.hasOwn(PROBLEMS, id) || typeof each !== 'object' || !each) continue
     const spent = Number.isFinite(each.spent) && each.spent! >= 0 ? each.spent : null
     const sent = time(each.sent, now), first = typeof each.first === 'boolean' ? each.first : null
     skill[id] = { opened: time(each.opened, now), spent: first !== null && sent === null ? null : spent, first, sent, solved: time(each.solved, now) }
   }
   for (const id of new Set([...Object.keys(mail?.opened ?? {}), ...Object.keys(mail?.solved ?? {})])) {
-    if (skill[id] || !PROBLEMS[id]) continue
+    if (!Object.hasOwn(PROBLEMS, id) || skill[id]) continue
     const solved = time(mail!.solved?.[id], now)
     skill[id] = { opened: time(mail!.opened?.[id], now), spent: null, first: solved !== null && mail!.tries?.[id] === 1 ? true : null, sent: null, solved }
   }

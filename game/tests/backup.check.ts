@@ -88,3 +88,12 @@ test('오늘의 물길 기록과 교역 배도 함께 옮기고, 이상한 값�
   assert.equal(odd((f) => { f.daily.riverCode = 'x'.repeat(200_000) }).daily!.riverCode, null)
   for (const owed of [{ id: 'ship-0-2026-12-25', amount: 1e9 }, { id: 'repeat-call', amount: 5 }, 3, null]) assert.equal(odd((f) => { f.owed = owed }).owed, undefined)
 })
+
+test('첫 제출 기록도 파일에 담기고, 이상한 값은 버린다', () => {
+  const store = played(), at = Date.now() - 60000
+  store.skill = { 'room-heat': { opened: at, spent: 5000, first: false, sent: at + 5000, solved: at + 9000 } }
+  assert.deepEqual(unpack(pack(store))!.skill!['room-heat'], store.skill['room-heat'])
+  const odd = changed((file) => { file.skill = { constructor: store.skill!['room-heat'], 'room-heat': 3, 'day-work': { opened: 'x', spent: -1, first: 1 } } })!
+  assert.deepEqual(Object.keys(odd.skill!).filter((id) => !odd.mail!.opened[id] && !odd.mail!.solved[id]), ['day-work'])
+  assert.deepEqual(odd.skill!['day-work'], { opened: null, spent: null, first: null, sent: null, solved: null })
+})
