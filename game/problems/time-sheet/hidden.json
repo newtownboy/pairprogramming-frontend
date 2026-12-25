@@ -1,5 +1,5 @@
 {
-  "type": "string",
+  "type": "code",
   "purpose": "practice",
   "hints": [
     "시각을 그대로 빼기는 어렵습니다. 모두 0시부터 몇 분이 지났는지로 바꾸면 뺄셈 하나로 끝납니다.",

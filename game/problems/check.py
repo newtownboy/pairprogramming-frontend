@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noqa: E402
 
-TYPES = ("grid", "hash", "bfs", "greedy", "dp", "string", "queue", "search")
+TYPES = ("grid", "hash", "bfs", "greedy", "dp", "code", "stack", "search")
 PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
 CODE_FILES = ("solution.py", "slow.py") + WRONG_FILES
