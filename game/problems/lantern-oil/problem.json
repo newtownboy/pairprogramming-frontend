@@ -1,0 +1,13 @@
+{
+  "id": "lantern-oil",
+  "version": 1,
+  "title": "산길 등불",
+  "function": "solution",
+  "params": [{"name": "lanterns", "type": "int[][]"}, {"name": "spare", "type": "int"}],
+  "returns": "int",
+  "solve_minutes": 30,
+  "examples": [
+    {"args": [[[10, 3], [4, 2], [50, 5]], 7], "expected": 4, "explain": "네 밤에는 12, 8, 20이 필요해 2와 4를 붓습니다. 다섯 밤에는 5와 6이 모자라 11을 부어야 하는데 7뿐입니다."},
+    {"args": [[[1, 4], [9, 1]], 2], "expected": 0, "explain": "첫 등불은 하룻밤에 3이 모자랍니다. 둘째 등불의 기름은 옮길 수 없습니다."}
+  ]
+}

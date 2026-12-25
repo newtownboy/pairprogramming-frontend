@@ -1,0 +1,13 @@
+{
+  "id": "ferry-wait",
+  "version": 1,
+  "title": "섬으로 가는 배",
+  "function": "solution",
+  "params": [{"name": "ferries", "type": "int[]"}, {"name": "people", "type": "int[][]"}],
+  "returns": "int[]",
+  "solve_minutes": 20,
+  "examples": [
+    {"args": [[10, 25, 40], [[20, 8], [3, 7], [35, 6]]], "expected": [12, 1], "explain": "28에 도착한 사람은 40까지 12를 기다립니다. 10에 도착한 사람은 바로 탑니다. 41에 도착한 사람은 놓칩니다."},
+    {"args": [[5, 9], [[0, 0], [6, 1]]], "expected": [7, 0], "explain": "0에 도착해 5를 기다리고, 7에 도착해 2를 기다립니다."}
+  ]
+}

@@ -98,6 +98,7 @@ test('시계가 앞서 있던 때의 기록 때문에 편지가 영영 안 오�
 const WAITING = [
   'time-sheet', 'light-sign', 'notice-board', 'parcel-strip',
   'roof-lights', 'jam-jars', 'bike-rental', 'market-tags',
+  'ferry-wait', 'radio-songs', 'stage-carpets', 'lantern-oil',
 ]
 
 test('편지마다 용도와 유형이 맞는 문제가 있고, 모든 문제를 한 번씩 쓴다', () => {
