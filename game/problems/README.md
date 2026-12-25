@@ -84,6 +84,7 @@ CI 기계는 속도를 알 수 없습니다. 이 PC보다 빠르면 느린 풀�
 | `village-humming` | hash | 모의고사(보통) | 554배 | 250배 |
 | `clay-balls` | stack | 모의고사(보통) | 1444배 | 5329배 |
 | `hall-booking` | dp | 모의고사(어려움) | 380배 | 328배 |
+| `blink-path` | bfs | 모의고사(보통) | 125배 | 200배 |
 | `class-photo` | grid | 모의고사(쉬움) | 3780배 | 4946배 |
 
 greedy부터 아래는 2026-12-25에 쟀습니다. greedy는 정렬과 탐욕, dp는 동적 계획, code는 구현과 문자열, stack은 스택·큐·힙, search는 이분 탐색과 투 포인터입니다.
