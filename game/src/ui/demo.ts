@@ -4,7 +4,10 @@ import {
   createBubble, createCodePanel, createGoal, createGuide, createHud, createLayout, createLetter, createSettings, createShop, createToasts, createWelcome, defaultSettings,
   type CodeValue, type HudValue, type LetterValue, type ShopItem
 } from './index.ts'
+import { loadPaper } from '../papers.ts'
+import { exampleTexts, TraceRun } from '../trace.ts'
 import { icon, iconNames, toriFace } from './icons.ts'
+import { createTrace } from './trace.ts'
 
 const sound = createSound()
 const toasts = createToasts()
@@ -146,6 +149,92 @@ const shows: Record<string, () => void> = {
   icons: () => { const box = document.createElement('div'); box.style.cssText = 'position:fixed;z-index:30;left:16px;top:280px;width:680px;display:flex;flex-wrap:wrap;gap:14px;background:#f3f6e9;padding:14px;color:#0e2f38'; for (const name of iconNames) box.append(icon(name, 48)); for (const mood of ['calm', 'happy', 'puzzled', 'hurt'] as const) box.append(toriFace(mood, 72)); document.body.append(box) },
   loading: () => showCode({ state: 'loading' })
 }
+// 한 단계씩 보기. 여기만 진짜 파이썬으로 돌립니다. 답은 확인하려고 직접 쓴 것입니다.
+const answers: Record<string, [paper: string, code: string]> = {
+  '격자 좋은 답': ['office-seats', `def solution(seats, k):
+    rows = [0] * len(seats)
+    cols = [0] * len(seats[0])
+    for y in range(len(seats)):
+        for x in range(len(seats[0])):
+            if seats[y][x] == 1:
+                rows[y] += 1
+                cols[x] += 1
+    answer = 0
+    for y in range(len(seats)):
+        for x in range(len(seats[0])):
+            if seats[y][x] == 0 and rows[y] + cols[x] >= k:
+                answer += 1
+    return answer`],
+  '격자 틀린 답': ['office-seats', `def solution(seats, k):
+    answer = 0
+    for y in range(len(seats)):
+        for x in range(len(seats[0])):
+            people = 0
+            for i in range(len(seats[0])):
+                people += seats[y][i]
+                people += seats[i][x]
+            if seats[y][x] == 0 and people >= k:
+                answer += 1
+    return answer`],
+  '탐색 좋은 답': ['exit-guide', `from collections import deque
+
+def solution(floor, t):
+    h, w = len(floor), len(floor[0])
+    dist = [[-1] * w for _ in range(h)]
+    queue = deque()
+    for y in range(h):
+        for x in range(w):
+            if floor[y][x] == "E":
+                dist[y][x] = 0
+                queue.append((y, x))
+    answer = 0
+    while queue:
+        y, x = queue.popleft()
+        if floor[y][x] == "P" and dist[y][x] <= t:
+            answer += 1
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h and 0 <= nx < w and floor[ny][nx] != "#" and dist[ny][nx] == -1:
+                dist[ny][nx] = dist[y][x] + 1
+                queue.append((ny, nx))
+    return answer`],
+  '탐색 틀린 답': ['exit-guide', `from collections import deque
+
+def solution(floor, t):
+    h, w = len(floor), len(floor[0])
+    queue = deque()
+    seen = set()
+    for y in range(h):
+        for x in range(w):
+            if floor[y][x] == "E":
+                queue.append((y, x, 0))
+    answer = 0
+    while queue:
+        y, x, far = queue.popleft()
+        if floor[y][x] == "P" and far <= t:
+            answer += 1
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h and 0 <= nx < w and floor[ny][nx] != "#":
+                if (ny, nx) not in seen:
+                    queue.append((ny, nx, far + 1))
+    return answer`]
+}
+const tracing = new TraceRun()
+const trace = createTrace({ close: () => tracing.close(), example: (index) => void showTrace(traced, index) })
+document.body.append(trace.el)
+let traced = ''
+async function showTrace(name: string, example = 0) {
+  traced = name
+  const [id, code] = answers[name], { problem } = await loadPaper(id, 'bottle')
+  const value = { title: problem.title, code, examples: exampleTexts(problem), example }
+  trace.set({ ...value, steps: null })
+  trace.open()
+  tracing.onDone = (made) => trace.set({ ...value, ...made })
+  tracing.run(code, problem, example)
+}
+Object.keys(answers).forEach((name, i) => (shows[`trace${i + 1}`] = () => void showTrace(name)))
+
 const panel = document.getElementById('check')!
 const add = (name: string, act: () => void) => {
   const button = document.createElement('button')
