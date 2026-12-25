@@ -49,16 +49,20 @@ function trim(record: Habits, now: number) {
 }
 
 /** 코드를 낼 때마다 부른다. 이름표는 채점 결과에 따라 달리 붙어서, 안 보인다고 고친 것은 아니다. 통과해야 고친 것으로 적는다. */
-export function submitted(record: Habits, source: string, reading: Reading, verdict: Verdict, help: Help, now: number) {
+export function submitted(record: Habits, source: string, reading: Reading, verdict: Verdict, now: number) {
   const open = record.notes.filter((each) => each.source === source && !each.fixed)
   const found = new Set(reading.labels.map((each) => each.label))
   for (const note of open) {
-    note.help = Math.max(note.help, help) as Help
     if (found.has(note.label)) { note.times++; note.at = now } else if (verdict === 'pass') note.fixed = true
   }
-  for (const label of found) if (!open.some((each) => each.label === label)) record.notes.push({ source, label, at: now, times: 1, help, fixed: false })
+  for (const label of found) if (!open.some((each) => each.label === label)) record.notes.push({ source, label, at: now, times: 1, help: 0, fixed: false })
   if (verdict === 'pass') record.styles = [...record.styles.filter(([id]) => id !== source), [source, reading.habits]]
   trim(record, now)
+}
+
+/** 도움을 연 단계를 적는다. 고친 뒤에 어느 단계가 통했는지 알 수 있다. */
+export function helped(record: Habits, source: string, label: Label, step: Help) {
+  for (const note of record.notes) if (note.source === source && note.label === label && !note.fixed) note.help = Math.max(note.help, step) as Help
 }
 
 /**
@@ -72,10 +76,10 @@ export function similar(record: Habits, source: string, labels: Label[]): Note[]
     .sort((a, b) => near(b) - near(a) || b.at - a.at).slice(0, MOST.found)
 }
 
-/** 도감에서 볼 글의 이름. 실수에 맞는 글을 앞에, 모자라면 유형에 맞는 글. exists: 지금 도감에 있는지 */
+/** 도감에서 볼 글의 이름. 실수를 알면 그 실수의 글만, 모르면 유형에 맞는 글. exists: 지금 도감에 있는지 */
 export function articles(source: string, labels: Label[], shelf: { labels: Record<Label, string[]>; kinds: Record<Kind, string[]> }, exists: (name: string) => boolean): string[] {
   const kind = kindOf(source)
-  const names = [...labels.flatMap((each) => shelf.labels[each]), ...(kind ? shelf.kinds[kind] : [])]
+  const names = labels.length ? labels.flatMap((each) => shelf.labels[each]) : kind ? shelf.kinds[kind] : []
   return [...new Set(names)].filter(exists).slice(0, MOST.articles)
 }
 

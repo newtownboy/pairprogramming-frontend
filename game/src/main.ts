@@ -9,12 +9,13 @@ import type { FarmSaved } from '../engine/world.ts'
 import { LARGEST, pack, unpack } from './backup.ts'
 import { again } from './again.ts'
 import { Coach } from './coach.ts'
-import { DAILY_TEXTS, GOAL_TEXTS, GUIDE, hintSteps, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_FIRSTS, TOWN_GOAL_TEXTS, TOWN_GUIDE, TOWN_SITUATIONS, TOWN_SYNTAX, type Entry, type Hint, type ToriMoment } from './content/index.ts'
+import { DAILY_TEXTS, GOAL_TEXTS, GUIDE, helpSteps, hintSteps, LETTERS, SHELF, SITUATIONS, SYNTAX, toriSays, TOWN_FAILS, TOWN_FIRSTS, TOWN_GOAL_TEXTS, TOWN_GUIDE, TOWN_SITUATIONS, TOWN_SYNTAX, WHY_TEXTS, type Entry, type Hint, type ToriMoment } from './content/index.ts'
 import { Editor } from './editor.ts'
 import { Engine, type EngineState } from './engine.ts'
 import { cropName, opened } from './guide.ts'
 import { isolate } from './isolate.ts'
-import { forgetHabits, openHabits, submitted } from '../engine/habits.ts'
+import { articles, forgetHabits, helped, openHabits, submitted, type Reading, type Verdict } from '../engine/habits.ts'
+import { advise, nextLetters } from '../engine/help.ts'
 import { forgetSkill, judged, look, openProblem, openSkill } from '../engine/skill.ts'
 import { wanted } from '../engine/wanted.ts'
 import { Letter } from './letter.ts'
@@ -366,7 +367,18 @@ function openLetter() {
 function measure(paper: Letter, id: string) {
   openProblem(skill, id, Date.now())
   paper.onLook = (ms, idle) => look(skill, id, ms, idle)
-  paper.onJudged = (verdict, reading) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, 0, Date.now()); keep() }
+  paper.onJudged = (verdict, reading) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, Date.now()); keep(); return aidFor(id, verdict, reading) }
+}
+/** 연습 편지에서 막혔을 때 하나씩 여는 도움말 */
+function aidFor(id: string, verdict: Verdict, reading: Reading) {
+  const advice = advise(habits, id, verdict, reading)
+  if (!advice) return null
+  const { guide, syntax } = words(), shelf = [...guide, ...syntax]
+  const names = articles(id, advice.label ? [advice.label] : [], SHELF, (name) => shelf.some((each) => each.name === name))
+  return {
+    steps: helpSteps(advice, (past) => LETTERS[past]?.title ?? null, names.map((name) => shelf.find((each) => each.name === name)!)), start: advice.start,
+    onOpen(step: number) { if (advice.label) { helped(habits, id, advice.label, step as 1 | 2 | 3); keep() } }
+  }
 }
 letter.onDraft = (code) => { store.letter = code }
 letter.onPass = () => engine.tell({ type: 'order-done' })
@@ -384,10 +396,11 @@ let reading = false
 /** 온 편지는 여럿이어도 한 통만 보인다. */
 function drawMail() {
   const all = waiting(mail, Date.now())
-  post = [...all].sort((a, b) => putOffs.indexOf(a.id) - putOffs.indexOf(b.id))[0] ?? null
+  const next = nextLetters(all, skill, putOffs, Date.now())[0]
+  post = next?.post ?? null
   envelope.set(post && {
     label: post.kind === 'order' ? '급한 주문' : '유리병 편지', note: all.length > 1 ? `온 편지 ${all.length}통` : undefined,
-    from: post.from, title: post.title, body: post.body, state: 'reading', reward: [coin(THANKS[post.kind])]
+    from: post.from, title: post.title, body: next.why ? `${WHY_TEXTS[next.why]}\n\n${post.body}` : post.body, state: 'reading', reward: [coin(THANKS[post.kind])]
   })
 }
 

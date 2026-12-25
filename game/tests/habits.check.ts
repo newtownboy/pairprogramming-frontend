@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { loadPyodide } from 'pyodide'
-import { articles, forgetHabits, HABITS, LABELS, mended, MOST, openHabits, similar, submitted, tally, type Habit, type Label, type Reading } from '../engine/habits.ts'
+import { articles, forgetHabits, HABITS, helped, LABELS, mended, MOST, openHabits, similar, submitted, tally, type Habit, type Label, type Reading } from '../engine/habits.ts'
 import { forgetSkill, judged, openProblem, openSkill, PROBLEMS, samples } from '../engine/skill.ts'
 import { GUIDE, HABIT_NAMES, MISTAKES, SHELF, SYNTAX, TOWN_GUIDE, TOWN_SYNTAX } from '../src/content/index.ts'
 
@@ -68,27 +68,30 @@ test('코드 버릇을 모양으로 센다', () => {
 
 test('같은 실수는 한 줄로 모으고, 통과해야 고친 것으로 적는다', () => {
   const record = openHabits(null, T)
-  submitted(record, 'exit-guide', reading(['late-mark']), 'slow', 0, T)
-  submitted(record, 'exit-guide', reading([]), 'wrong', 1, T + 1)
-  submitted(record, 'exit-guide', reading(['late-mark']), 'slow', 0, T + 2)
-  assert.deepEqual(record.notes, [{ source: 'exit-guide', label: 'late-mark', at: T + 2, times: 2, help: 1, fixed: false }])
-  submitted(record, 'exit-guide', reading([], ['queue']), 'pass', 0, T + 3)
+  submitted(record, 'exit-guide', reading(['late-mark']), 'slow', T)
+  submitted(record, 'exit-guide', reading([]), 'wrong', T + 1)
+  helped(record, 'exit-guide', 'late-mark', 2)
+  helped(record, 'exit-guide', 'late-mark', 1)
+  helped(record, 'exit-guide', 'one-way', 3)
+  submitted(record, 'exit-guide', reading(['late-mark']), 'slow', T + 2)
+  assert.deepEqual(record.notes, [{ source: 'exit-guide', label: 'late-mark', at: T + 2, times: 2, help: 2, fixed: false }])
+  submitted(record, 'exit-guide', reading([], ['queue']), 'pass', T + 3)
   assert.equal(record.notes[0].fixed, true)
   assert.deepEqual(record.styles, [['exit-guide', ['queue']]])
-  submitted(record, 'exit-guide', reading(['late-mark']), 'slow', 0, T + 4)
+  submitted(record, 'exit-guide', reading(['late-mark']), 'slow', T + 4)
   assert.equal(record.notes.length, 2)
-  submitted(record, 'exit-guide', reading([], ['set']), 'pass', 0, T + 5)
-  submitted(record, 'day-work', reading([], ['set']), 'pass', 0, T + 6)
+  submitted(record, 'exit-guide', reading([], ['set']), 'pass', T + 5)
+  submitted(record, 'day-work', reading([], ['set']), 'pass', T + 6)
   assert.deepEqual([tally(record).problems, tally(record).used.set, tally(record).used.queue], [2, 2, 0])
 })
 
 test('기록은 정한 수를 넘지 않고, 오래된 것부터 지운다', () => {
   const record = openHabits(null, T)
-  submitted(record, '옛것', reading(['one-way']), 'wrong', 0, T - MOST.days * DAY)
-  for (let i = 0; i < MOST.notes + 50; i++) submitted(record, `s${i}`, reading(['no-call'], ['dict']), 'wrong', 0, T + i)
+  submitted(record, '옛것', reading(['one-way']), 'wrong', T - MOST.days * DAY)
+  for (let i = 0; i < MOST.notes + 50; i++) submitted(record, `s${i}`, reading(['no-call'], ['dict']), 'wrong', T + i)
   assert.equal(record.notes.length, MOST.notes)
   assert.equal(record.notes[0].source, 's50')
-  for (let i = 0; i < MOST.styles + 5; i++) submitted(record, `s${i}`, reading([], [...HABITS]), 'pass', 0, T + 1000 + i)
+  for (let i = 0; i < MOST.styles + 5; i++) submitted(record, `s${i}`, reading([], [...HABITS]), 'pass', T + 1000 + i)
   assert.equal(record.styles.length, MOST.styles)
   assert.equal(record.styles[0][0], 's5')
   assert.ok(JSON.stringify(record).length < 40000, `${JSON.stringify(record).length}자`)
@@ -96,8 +99,8 @@ test('기록은 정한 수를 넘지 않고, 오래된 것부터 지운다', () 
 
 test('저장했다 열어도 같고, 망가진 저장은 그 줄만 버린다', () => {
   const record = openHabits(null, T)
-  submitted(record, 'day-work', reading(['cut-average']), 'wrong', 2, T)
-  submitted(record, 'day-work', reading([], ['heap']), 'pass', 0, T)
+  submitted(record, 'day-work', reading(['cut-average']), 'wrong', T)
+  submitted(record, 'day-work', reading([], ['heap']), 'pass', T)
   assert.deepEqual(openHabits(JSON.parse(JSON.stringify(record)), T), record)
   const good = record.notes[0]
   assert.deepEqual(openHabits({ notes: [null, 3, { ...good, label: 'toString' }, { ...good, at: 'x' }, { ...good, code: 'print(1)' }], styles: [null, ['없는 문제', []], ['day-work', ['heap', '<b>']]] }, T), record)
@@ -107,10 +110,10 @@ test('저장했다 열어도 같고, 망가진 저장은 그 줄만 버린다', 
 test('고친 실수를 모아 보여 주고, 지우면 남지 않는다', () => {
   const record = openHabits(null, T)
   for (const [i, id] of ['day-work', 'room-heat', 'exit-guide'].entries()) {
-    submitted(record, id, reading(i < 2 ? ['shared-rows'] : ['late-mark']), 'wrong', 0, T)
-    submitted(record, id, reading([], ['dict']), 'pass', 0, T)
+    submitted(record, id, reading(i < 2 ? ['shared-rows'] : ['late-mark']), 'wrong', T)
+    submitted(record, id, reading([], ['dict']), 'pass', T)
   }
-  submitted(record, 'day-work', reading(['one-way']), 'wrong', 0, T)
+  submitted(record, 'day-work', reading(['one-way']), 'wrong', T)
   assert.deepEqual(mended(record), [{ label: 'shared-rows', times: 2 }, { label: 'late-mark', times: 1 }])
   forgetHabits(record)
   assert.deepEqual(record, openHabits(null, T))
@@ -130,7 +133,7 @@ test('실력 기록을 지워도 푼 문제가 새 문제로 다시 재어지지
 
 test('닮은 기록: 같은 실수, 같은 유형, 최근 차례로 3개까지. 닮은 것이 없으면 비운다', () => {
   const record = openHabits(null, T)
-  const add = (source: string, label: Label, at: number) => submitted(record, source, reading([label]), 'wrong', 0, at)
+  const add = (source: string, label: Label, at: number) => submitted(record, source, reading([label]), 'wrong', at)
   add('exit-guide', 'late-mark', T - 9)
   add('day-work', 'late-mark', T - 8)
   add('meeting-spot', 'edge-missed', T - 7)
@@ -142,15 +145,16 @@ test('닮은 기록: 같은 실수, 같은 유형, 최근 차례로 3개까지. 
   assert.deepEqual(found('slope-walk'), ['contact-chain', 'meeting-spot', 'exit-guide'])
   assert.deepEqual(found('coupon-use', 'cut-average'), [])
   assert.deepEqual(found('mix', 'shared-rows'), ['bundle-price'])
-  submitted(record, 'slope-walk', reading([]), 'pass', 0, T + 1)
+  submitted(record, 'slope-walk', reading([]), 'pass', T + 1)
   assert.equal(found('slope-walk', 'late-mark')[0], 'slope-walk')
 })
 
-test('도감 글은 실수에 맞는 것을 앞에 두고 2개까지, 지금 도감에 있는 것만 준다', () => {
+test('도감 글은 실수를 알면 그 글만, 모르면 유형의 글을 2개까지, 지금 도감에 있는 것만 준다', () => {
   const all = () => true
   assert.deepEqual(articles('exit-guide', ['set-drops-twins'], SHELF, all), ['dict', 'set'])
-  assert.deepEqual(articles('exit-guide', ['edge-missed'], SHELF, all), ['if', 'deque'])
-  assert.deepEqual(articles('exit-guide', ['edge-missed'], SHELF, (name) => name !== 'deque'), ['if', 'set'])
+  assert.deepEqual(articles('exit-guide', ['edge-missed'], SHELF, all), ['if'])
+  assert.deepEqual(articles('exit-guide', [], SHELF, all), ['deque', 'set'])
+  assert.deepEqual(articles('exit-guide', [], SHELF, (name) => name !== 'deque'), ['set'])
   assert.deepEqual(articles('wheat', [], SHELF, all), [])
 })
 

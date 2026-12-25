@@ -1,6 +1,7 @@
 import problem from '../problems/coupon-use/problem.json'
 import statement from '../problems/coupon-use/statement.md?raw'
 import type { Reading, Verdict } from '../engine/habits.ts'
+import { HELP_TEXTS } from './content/help.ts'
 import { button, el } from './dom.ts'
 import { Editor } from './editor.ts'
 import type { Paper } from './papers.ts'
@@ -15,13 +16,16 @@ const COUPON: Paper = { problem, statement, label: '급한 주문' }
 const start = ({ function: name, params, returns }: Paper['problem']) =>
   `def ${name}(${params.map((each) => each.name).join(', ')}):\n    answer = ${returns.endsWith('[]') ? '[]' : '0'}\n    return answer\n`
 
+/** 하나씩 여는 도움말. start: 처음부터 열어 둘 단계, onOpen: 연 단계 */
+export type Aid = { steps: string[]; start: number; onOpen: (step: number) => void }
+
 /** 급한 주문 편지를 푸는 창. 채점용 파이썬은 편지를 연 동안에만 켜서 섬을 멈추지 않고 메모리도 아낀다. */
 export class Letter {
   onPass = () => {}
   /** 제출할 때마다 */
   onTry = () => {}
   /** 채점이 끝났을 때만. 채점기를 못 켠 것은 알리지 않는다. */
-  onJudged: (verdict: Verdict, reading: Reading) => void = () => {}
+  onJudged: (verdict: Verdict, reading: Reading) => Aid | null = () => null
   /** 창이 보이는 동안 몇 초마다. ms: 앞서 알린 뒤 지난 시간, idle: 마지막으로 누르거나 움직인 뒤 지난 시간 */
   onLook: (ms: number, idle: number) => void = () => {}
   onDraft: (code: string) => void = () => {}
@@ -30,6 +34,9 @@ export class Letter {
   private text = el('p', 'exam-say')
   private button = button('btn btn-primary', '제출', () => this.submit())
   private peek = button('btn btn-quiet', '한 단계씩 보기', () => this.openTrace())
+  private help = button('btn btn-quiet', HELP_TEXTS.open, () => this.openHelp())
+  private helps = el('div', 'exam-help')
+  private aid: Aid | null = null
   private tracing = new TraceRun()
   private trace = createTrace({ close: () => this.traceClosed(), example: (i) => this.look(i) })
   /** 창을 연 때의 코드. 예시를 바꿔도 같은 코드를 본다. */
@@ -53,9 +60,11 @@ export class Letter {
     const { problem, statement, label } = paper
     const editor = el('div', 'editor')
     this.text.setAttribute('role', 'status')
+    this.helps.setAttribute('role', 'status')
+    this.setAid(null)
     this.el = el('section', 'exam',
       el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
-      el('div', 'exam-body', el('article', 'exam-text', ...render(statement), ...examples(problem)), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, el('div', 'exam-foot', this.button, this.peek))))
+      el('div', 'exam-body', el('article', 'exam-text', ...render(statement), ...examples(problem)), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, this.helps, el('div', 'exam-foot', this.button, this.peek, this.help))))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })
     this.el.setAttribute('aria-label', label)
@@ -87,6 +96,25 @@ export class Letter {
     clearTimeout(this.leaving)
     this.leaving = 0
     this.onPass()
+  }
+
+  private setAid(aid: Aid | null) {
+    this.aid = aid
+    this.helps.replaceChildren()
+    this.help.textContent = HELP_TEXTS.open
+    this.help.hidden = !aid
+  }
+
+  /** 처음 누르면 전에 통한 단계까지, 그 뒤로는 하나씩 연다. */
+  private openHelp() {
+    const { steps, start, onOpen } = this.aid!, shown = this.helps.childElementCount
+    const until = Math.min(shown ? shown + 1 : start, steps.length)
+    this.helps.append(...steps.slice(shown, until).map((step) => { const text = el('p', ''); text.append(rich(step)); return text }))
+    this.helps.scrollTop = this.helps.scrollHeight
+    this.help.textContent = HELP_TEXTS.more
+    this.help.hidden = until === steps.length
+    if (this.help.hidden) this.editor.focus()
+    onOpen(until)
   }
 
   private openTrace() {
@@ -167,7 +195,7 @@ export class Letter {
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
       this.done()
-      this.onJudged('slow', this.slow)
+      this.setAid(this.onJudged('slow', this.slow))
       this.spawn()
       this.say('시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.', 'bad')
     }, ms)
@@ -175,7 +203,7 @@ export class Letter {
 
   private finish({ verdict, line, message, reading }: { verdict: Verdict; line: number | null; message: string; reading: Reading }) {
     this.done()
-    this.onJudged(verdict, reading)
+    this.setAid(this.onJudged(verdict, reading))
     this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
     if (verdict !== 'pass') return
