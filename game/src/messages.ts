@@ -6,8 +6,8 @@ import type { FarmStatus } from '../engine/world.ts'
 import type { IslandEvent, IslandState } from './shared/island.ts'
 
 /** 섬과 따로 한 번 돌려 본다. 섬의 시계와 저장은 그대로다. */
-export type Trying = { type: 'try'; code: string } & ({ of: 'river'; day: string; number?: undefined } | { of: 'ship'; number: number; day?: undefined })
-export type Tried = { type: 'tried'; of: 'river' | 'ship'; day?: string; number?: number; result: TrialResult }
+export type Trying = { type: 'try'; code: string } & ({ of: 'river' | 'small'; day: string; number?: undefined } | { of: 'ship'; number: number; day?: undefined })
+export type Tried = { type: 'tried'; of: 'river' | 'small' | 'ship'; day?: string; number?: number; result: TrialResult }
 
 export type ToWorker =
   | Trying

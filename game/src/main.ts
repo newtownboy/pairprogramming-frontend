@@ -413,9 +413,11 @@ function checkMail() {
 
 let pier: Pier | null = null
 
-/** 물길은 뗏목을 산 뒤, 배는 목표 full을 끝낸 뒤에 열린다. */
+/** 첫 섬의 작은 물길은 목표 row를 끝낸 뒤, 물길은 뗏목을 산 뒤, 배는 목표 full을 끝낸 뒤에 열린다. */
 function pierTabs(): PierTab[] {
-  if (kind.id !== 'town' || !status) return []
+  if (!status) return []
+  if (kind.id === 'farm') return status.goal > kind.goals.findIndex((each) => each.id === 'row') ? ['small'] : []
+  if (kind.id !== 'town') return []
   const full = kind.goals.findIndex((each) => each.id === 'full')
   return [...status.owned.includes('raft') ? ['river' as const] : [], ...status.goal > full ? ['ship' as const] : []]
 }
@@ -423,6 +425,10 @@ function pierTabs(): PierTab[] {
 function drawPier() {
   const tabs = pierTabs(), ship = tabs.includes('ship') && shipHere(daily, Date.now())
   panel.setPier(tabs.length > 0, ship)
+  if (tabs[0] === 'small' && started && !here.hints.small) {
+    here.hints.small = 1
+    toasts.show(DAILY_TEXTS.smallOpen, { icon: 'boat', action: { name: '보기', act: () => openPier('small') } })
+  }
   // 배마다 한 번만 알린다.
   if (!ship || !started || here.hints.ship === daily.ship.number + 1) return
   here.hints.ship = daily.ship.number + 1

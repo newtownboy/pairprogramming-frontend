@@ -49,6 +49,7 @@ export function unpack(text: string): Omit<Store, 'settings'> | null {
     const mail: Mail = { goals: only(goals, isCount), opened: only(opened, isCount), tries: only(tries, isCount), solved: only(solved, isCount), drafts: only(drafts, isCode) }
     const daily = openDaily(from.daily, Date.now())
     if (!isCode(daily.riverCode)) daily.riverCode = null
+    if (!isCode(daily.smallCode)) daily.smallCode = null
     if (!isCode(daily.ship.code)) daily.ship.code = null
     // 받을 사례는 배가 줄 수 있는 만큼까지만 믿는다.
     const owed = isObject(from.owed) && /^ship-\d+-[\d-]{10}$/.test(String(from.owed.id)) && isCount(from.owed.amount) && from.owed.amount <= 1000 ? { id: String(from.owed.id), amount: Math.floor(from.owed.amount) } : undefined

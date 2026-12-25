@@ -3,7 +3,7 @@ import { kindOf, openIsland } from '../engine/islands.ts'
 import { AWAY, COMPARE } from '../engine/numbers.ts'
 import { blockingPlayer } from '../engine/blocking-player.ts'
 import { canBlock, canPause, pythonPlayer } from '../engine/python-player.ts'
-import { riverOf, riverTrial, shipOrder, shipTrial } from '../engine/daily.ts'
+import { riverOf, riverTrial, smallRiverOf, shipOrder, shipTrial } from '../engine/daily.ts'
 import { Session, type Player } from '../engine/session.ts'
 import { Town } from '../engine/town.ts'
 import { runTrial } from '../engine/trial.ts'
@@ -90,7 +90,7 @@ async function start() {
       if (amount) send({ type: 'rewarded', amount, id: message.id })
     } else if (message.type === 'try') {
       const { of, day, number, code } = message
-      const result = of === 'river' ? await runTrial(runner, riverTrial(riverOf(day)), code) : await runTrial(runner, shipTrial(shipOrder(number)), code)
+      const result = of !== 'ship' ? await runTrial(runner, riverTrial(of === 'small' ? smallRiverOf(day) : riverOf(day)), code) : await runTrial(runner, shipTrial(shipOrder(number)), code)
       send({ type: 'tried', of, day, number, result })
     }
   }

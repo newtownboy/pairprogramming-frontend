@@ -545,7 +545,7 @@
 }
 
 /* 해류를 타는 동안 보이는 물길 */
-.river { width: min(100%, calc(var(--columns, 23) * 18px + 16px)); flex: none; padding: 6px 8px 8px; border-radius: 8px 20px 8px 8px; background: var(--ink); color: var(--paper); box-shadow: 0 4px 0 #04161b, var(--cast); }
+.river { width: min(100%, calc(var(--columns, 23) * var(--widest, 18px) + 16px)); flex: none; padding: 6px 8px 8px; border-radius: 8px 20px 8px 8px; background: var(--ink); color: var(--paper); box-shadow: 0 4px 0 #04161b, var(--cast); }
 .river[hidden] { display: none; }
 .river-head { display: flex; align-items: center; gap: 6px; padding: 0 4px 5px; font-size: 13px; }
 .river-head .icon { margin-left: auto; }
