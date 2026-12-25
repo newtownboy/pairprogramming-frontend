@@ -100,7 +100,7 @@
   .left-top:has(.news:not([hidden])) { grid-template-columns: minmax(0, 384px) minmax(240px, 340px); }
   .left-top:has(.news:not([hidden])) .hud { width: 100%; }
   .left-top .news { min-height: 48px; }
-  .left-top:has(.news:not([hidden])) .prices { display: grid; grid-template-columns: repeat(3, 1fr); padding-right: 12px !important; }
+  .left-top:has(.news:not([hidden])) .prices { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); padding-right: 12px !important; }
   .left-top .trend { min-width: 0; } .left-top .trend svg { max-width: 100%; }
 }
 .hud-main { display: flex; align-items: center; gap: 16px; padding: 5px 26px 5px 12px; }
