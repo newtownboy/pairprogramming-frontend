@@ -2,7 +2,7 @@ import type { Building, IslandEvent, IslandState } from '../src/shared/island.ts
 import { Refused, Tuples, type Bot, type Command, type Island, type IslandKind, type Saved, type Upgrade } from './island.ts'
 import { josa } from './josa.ts'
 import { GOALS } from './town-goals.ts'
-import { AWAY, DAY, RATE_WINDOW, SEED } from './numbers.ts'
+import { AWAY, DAY, RATE_WINDOW, SEED, STEADY_WINDOW } from './numbers.ts'
 import { makeSea, newRaft, START, type Raft } from './town-river.ts'
 import { BAG, DECOR, FRIENDS, MS, RINGS, RIVER, SHIP, SHOES, SWIM, THINK, TIDE, UPGRADES, WEIGHT } from './town-numbers.ts'
 import { dice, distances, key, makeMap, near, wetSpots, type Home, type TownMap } from './town-map.ts'
@@ -288,7 +288,7 @@ export class Town implements Island {
     this.coins += amount
     this.earned += amount
     this.income.push([this.time, amount])
-    while (this.income[0][0] < this.time - RATE_WINDOW) this.income.shift()
+    while (this.income[0][0] < this.time - STEADY_WINDOW) this.income.shift()
   }
 
   /** 편지를 푼 사례. 편지마다 처음 한 번만 준다. 일해서 번 것이 아니라서 분당 조개에는 넣지 않는다. */
@@ -385,6 +385,12 @@ export class Town implements Island {
   }
 
   // --- 돈과 가게 ---------------------------------------------------------
+
+  /** 최근 2분의 평균 분당 수입 */
+  steadyRate() {
+    const total = this.income.reduce((sum, [at, amount]) => sum + (at >= this.time - STEADY_WINDOW ? amount : 0), 0)
+    return Math.round((total * 60000) / STEADY_WINDOW)
+  }
 
   rate(since = 0) {
     const from = Math.max(since, this.time - RATE_WINDOW, 0)

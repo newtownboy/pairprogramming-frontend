@@ -183,7 +183,7 @@ export const TOWN_GOAL_TEXTS: Record<string, GoalText> = {
     hint: { ask: '코드가 지도를 언제 읽나요? 처음 한 번만 읽으면 물이 찬 뒤에는 어떻게 될까요?', way: '떠날 때마다 `town()`을 다시 읽고, `~`인 칸은 바위처럼 피해요.', example: 'rows = town()\nif rows[0][1] in "#~":\n    print("다른 길로 가요")' }
   },
   choose: {
-    title: '분당 280 넘기기', text: '먼 집의 싼 소포를 나르느라 시간을 쓰고 있어요. 무엇부터 나를지 골라 보세요.',
+    title: '분당 280 넘기기', text: '먼 집의 싼 소포를 나르느라 시간을 쓰고 있어요. 무엇부터 나를지 골라서, 2분 동안의 평균으로 분당 280을 넘겨 보세요.',
     hint: { ask: '값이 같은 소포라면 가까운 집과 먼 집 가운데 어디가 이득일까요?', way: '값을 걸리는 걸음으로 나누면 한 걸음에 얼마를 버는지 알 수 있어요. 그 수가 큰 것부터 줄을 세워요.', example: 'boxes = [("A", 10, 4), ("E", 40, 20)]\nboxes.sort(key=lambda box: -box[1] / box[2])\nprint(boxes[0])' }
   },
   full: {
