@@ -29,6 +29,15 @@ export const RIVER_TEXTS: Record<RiverKind, GoalText> = {
       way: '고를 물길을 셋이라고 적어 두지 말고 `reach`로 만들어요. 그러면 내일 규칙이 바뀌어도 그대로 돌아요.',
       example: 'y = 3\nfor turn in range(-reach, reach + 1):\n    print(y + turn, "번 물길")'
     }
+  },
+  small: {
+    title: '세 줄, 여덟 칸',
+    text: '가운데 물길에서 떠나 여덟 칸을 떠내려가며 조개를 건져요. 숫자가 조개의 수예요. `drift(-1)`은 위쪽, `drift(1)`은 아래쪽 물길로 가요.',
+    hint: {
+      ask: '숫자가 큰 칸에 닿으려면 그 앞 칸에서 어느 쪽으로 가 있어야 할까요?',
+      way: '`x`가 몇일 때 방향을 바꿀지 `if`와 `elif`로 더해 보세요. 날마다 물길이 바뀌니, 익숙해지면 `river()`가 주는 숫자를 견줘서 고르게 해 보세요.',
+      example: 'sea = river()\nfor x in range(8):\n    if sea[0][x] > sea[1][x]:\n        print(x, "번 칸은 위쪽이 커요")'
+    }
   }
 }
 
@@ -95,6 +104,20 @@ export const RIVER_GUIDE: Entry[] = [
   }
 ]
 
+/** 작은 물길의 도감. 아직 배우지 않은 것이 많을 때라 꼭 쓰는 둘만 둔다. */
+export const SMALL_GUIDE: Entry[] = [
+  {
+    ...RIVER_GUIDE[1],
+    when: '0은 그대로, -1은 위쪽, 1은 아래쪽 물길로 가요.',
+    more: '맨 위에서 더 위로 가려 하면 그대로 있어요. 건진 조개 수가 나와요. 여덟 번 떠내려가면 끝이에요.',
+    example: 'for x in range(8):\n    drift(0)'
+  },
+  {
+    ...RIVER_GUIDE[0],
+    more: '`river()[0]`은 맨 위 물길이고 1이 가운데, 2가 맨 아래예요. `river()[0][3]`은 맨 위 물길의 3번 칸이에요. 칸도 0번부터 세요.'
+  }
+]
+
 /** 교역 배에서만 쓰는 도감 */
 export const SHIP_GUIDE: Entry[] = [
   {
@@ -128,10 +151,12 @@ export const SHIP_GUIDE: Entry[] = [
 ]
 
 export const RIVER_FIRST_CODE = '# 오늘의 물길을 끝까지 떠내려가요.\nsea = river()\nfor x in range(len(sea[0])):\n    drift(0)'
+export const SMALL_FIRST_CODE = '# 표를 보고 숫자를 바꿔 보세요. x는 0부터 7까지예요.\nfor x in range(8):\n    if x == 2:\n        drift(-1)\n    else:\n        drift(0)'
 export const SHIP_FIRST_CODE = '# 짐을 적힌 순서대로 실어요.\nfor number, name, price, weight in goods():\n    load(number)'
 
 export const DAILY_TEXTS = {
   river: { title: '오늘의 물길', text: '하루 동안 모두가 같은 물길을 타요. 몇 번이든 다시 탈 수 있고, 지난 물길도 그대로 있어요.' },
+  small: { title: '작은 물길', text: '하루에 하나씩 새 물길이 와요. 몇 번이든 다시 탈 수 있고, 쉬어도 잃는 것은 없어요.' },
   ship: { title: '교역 배', text: '먼 섬에서 온 배가 짐을 기다려요. 몇 번이든 실어 보고, 마음에 들면 보내세요. 바쁘면 보낼 때까지 기다려 줘요.' },
   shipAway: '배가 먼 섬으로 떠났어요. 며칠 뒤에 새 주문을 싣고 와요.',
   sent: '배가 떠나요. 먼 섬에서 조개로 고마움을 전했어요.',
@@ -140,6 +165,9 @@ export const DAILY_TEXTS = {
   better: '지금까지의 내 기록을 넘었어요.',
   short: '아직 끝까지 안 갔어요. 표의 칸 수만큼 `drift()`를 불러야 해요.',
   endless: '코드가 끝나지 않아서 여기서 멈췄어요. 여기까지의 기록은 남겨 뒀어요.',
+  smallOpen: '부두에 작은 물길이 열렸어요. 날마다 새 물길이 와요.',
+  compare: '가장 좋은 길 겹쳐 보기',
+  compareOff: '겹친 길 지우기',
   copied: '기록을 복사했어요.'
 }
 
@@ -156,7 +184,7 @@ export const DAILY_MISSED: Record<string, string> = {
 export function shareText({ day, kind, got, best, percent, tries }: { day: string; kind: RiverKind; got: number; best: number; percent: number; tries: number }) {
   const full = Math.floor(percent / 10)
   return [
-    `토리의 오늘의 물길 ${day}`,
+    `토리의 ${kind === 'small' ? '작은' : '오늘의'} 물길 ${day}`,
     `${RIVER_TEXTS[kind].title}, 조개 ${got}개 (가장 좋은 길은 ${best}개)`,
     `${'🐚'.repeat(full)}${'▫️'.repeat(10 - full)} ${percent}%, ${tries}번 탔어요`
   ].join('\n')

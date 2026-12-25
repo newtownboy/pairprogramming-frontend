@@ -545,7 +545,7 @@
 }
 
 /* 해류를 타는 동안 보이는 물길 */
-.river { width: min(100%, calc(var(--columns, 23) * 18px + 16px)); flex: none; padding: 6px 8px 8px; border-radius: 8px 20px 8px 8px; background: var(--ink); color: var(--paper); box-shadow: 0 4px 0 #04161b, var(--cast); }
+.river { width: min(100%, calc(var(--columns, 23) * var(--widest, 18px) + 16px)); flex: none; padding: 6px 8px 8px; border-radius: 8px 20px 8px 8px; background: var(--ink); color: var(--paper); box-shadow: 0 4px 0 #04161b, var(--cast); }
 .river[hidden] { display: none; }
 .river-head { display: flex; align-items: center; gap: 6px; padding: 0 4px 5px; font-size: 13px; }
 .river-head .icon { margin-left: auto; }
@@ -570,6 +570,10 @@
 .river-cells .is-big { background: #f2a088; color: #3a1a14; }
 .river-cells .is-past { background: #ffffff38; }
 .river-cells .is-got { background: var(--accent); color: var(--ink); }
+.river-other { position: absolute; inset: 0; } .river-other[hidden] { display: none; }
+.river-other svg { display: block; width: 100%; height: 100%; }
+.river-other polyline { fill: none; stroke: #fff; stroke-width: 0.07; stroke-dasharray: 0.14 0.1; } .river-other-edge polyline { stroke: var(--ink); stroke-width: 0.15; stroke-dasharray: none; }
+.river-other path { fill: #fff; stroke: var(--ink); stroke-width: 0.05; }
 .river-raft { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: calc((var(--cell) - 26px) / 2); border-radius: 6px; box-shadow: 0 0 0 2px #8a5a3c; background: #c4935a; translate: calc(var(--x) * var(--cell)) calc(var(--y) * var(--cell)); transition: translate 420ms linear; }
 .river-raft.is-still { transition: none; }
 .river-raft svg { display: block; }

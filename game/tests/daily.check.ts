@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import {
-  bestLoad, bestRide, dayOf, daysBetween, easyLoad, nearRide, openDaily, percentOf, recentDays, recordRiver, recordShip, riverOf, riverTrial, sendShip,
-  SHIP_DAYS, shipHere, shipOrder, shipTrial, todayRiver
+  bestLoad, bestPath, bestRide, canCompare, dayOf, daysBetween, easyLoad, nearRide, openDaily, percentOf, recentDays, recordRiver, recordShip, riverOf, riverTrial, sendShip,
+  SHIP_DAYS, shipHere, shipOrder, shipTrial, smallRiverOf, todayRiver
 } from '../engine/daily.ts'
 import { Town } from '../engine/town.ts'
 import { runTrial, type Trial } from '../engine/trial.ts'
 import { CODES } from '../scripts/play-town.ts'
 import { open, player } from '../scripts/node-engine.ts'
 import {
-  DAILY_MISSED, DAILY_TEXTS, hintSteps, RIVER_FIRST_CODE, RIVER_GUIDE, RIVER_TEXTS, SHIP_FIRST_CODE, SHIP_GUIDE, SHIP_TEXTS, shareText
+  DAILY_MISSED, DAILY_TEXTS, hintSteps, RIVER_FIRST_CODE, RIVER_GUIDE, RIVER_TEXTS, SHIP_FIRST_CODE, SHIP_GUIDE, SHIP_TEXTS, shareText, SMALL_FIRST_CODE, SMALL_GUIDE
 } from '../src/content/index.ts'
 
 const HOUR = 3600000, DAY = 24 * HOUR
@@ -107,6 +107,53 @@ test('섬에서 쓰던 해류 코드가 그대로 돌고, 규칙이 바뀐 날�
     if (river.kind === 'calm') assert.equal(score, river.best)
     else assert.ok(score > 0 && score < river.best, `${day} ${score}/${river.best}`)
   }
+})
+
+test('작은 물길은 처음 코드로도 조개를 건지고, 견주는 코드와 가장 좋은 길로 갈수록 오른다', async () => {
+  const near = `y = 1
+for x in range(8):
+    sea = river()
+    if y > 0 and sea[y - 1][0] > sea[y][0]:
+        y = y - 1
+        drift(-1)
+    elif y < 2 and sea[y + 1][0] > sea[y][0]:
+        y = y + 1
+        drift(1)
+    else:
+        drift(0)`
+  const perfect = PERFECT.replaceAll('range(7)', 'range(3)').replace('y, left = 3, turns', 'y, left = 1, turns')
+  let sum = [0, 0]
+  for (const day of days) {
+    const river = smallRiverOf(day)
+    assert.deepEqual([river.sea.length, river.sea[0].length, river.kind], [3, 8, 'small'])
+    assert.deepEqual(smallRiverOf(day), river)
+    const [first, better, best] = [await run(riverTrial(river), SMALL_FIRST_CODE), await run(riverTrial(river), near), await run(riverTrial(river), perfect)]
+    assert.equal(first.problem ?? better.problem ?? best.problem, null, day)
+    assert.equal(first.moves.length, 8)
+    assert.ok(first.score > 0 && first.score <= river.best * 0.75, `${day}: ${first.score} / ${river.best}`)
+    assert.equal(best.score, river.best, day)
+    sum = [sum[0] + first.score / river.best, sum[1] + better.score / river.best]
+  }
+  assert.ok(sum[0] < sum[1], `평균 ${sum.map((each) => Math.round(each / days.length * 100))}`)
+})
+
+test('겹쳐 보는 길은 그날의 규칙대로 갈 수 있고, 가장 좋은 길만큼 건진다', () => {
+  for (const river of days.flatMap((day) => [riverOf(day), smallRiverOf(day)])) {
+    const trial = riverTrial(river), path = bestPath(river)
+    let y = (river.sea.length - 1) / 2
+    for (const lane of path) { trial.command('drift', [lane - y]); y = lane }
+    assert.deepEqual(trial.moves.map((each) => each.lane), path, river.day)
+    assert.deepEqual([trial.score(), trial.missed], [river.best, {}], river.day)
+  }
+  assert.deepEqual([undefined, { tries: 3 }, { tries: 4 }].map(canCompare), [false, false, true])
+})
+
+test('작은 물길의 기록은 큰 물길의 기록과 섞이지 않고, 작은 물길이 없던 저장도 그대로 열린다', () => {
+  const old = { river: { '2026-12-25': { got: 200, tries: 4 } }, riverCode: 'drift(1)', ship: { number: 2, sentOn: null, best: 5, code: null } }
+  const daily = openDaily(old, Date.now())
+  recordRiver(daily, '2026-12-25', { score: 40 }, 'small')
+  assert.deepEqual(daily, { ...old, small: { '2026-12-25': { got: 40, tries: 1 } }, smallCode: null })
+  assert.deepEqual(openDaily(JSON.parse(JSON.stringify(daily)), Date.now()), daily)
 })
 
 test('기록은 가장 좋은 것만 남고, 자정을 넘겨도 떠난 날에 적힌다', () => {
@@ -265,6 +312,8 @@ test('도감과 힌트의 예시가 돌고, 글이 규칙과 맞는다', async (
       assert.ok(output.length, kind)
     }
   }
+  for (const { name, example } of SMALL_GUIDE) assert.equal((await run(riverTrial(smallRiverOf(days[0])), example)).problem, null, name)
+  assert.equal((await run(riverTrial(smallRiverOf(days[0])), RIVER_TEXTS.small.hint.example!)).problem, null)
   const few = riverOf(days.find((day) => riverOf(day).kind === 'few')!)
   assert.equal(few.turns, 6)
   assert.match(RIVER_TEXTS.few.title, /여섯/)
@@ -273,7 +322,7 @@ test('도감과 힌트의 예시가 돌고, 글이 규칙과 맞는다', async (
   const walk = (value: unknown, key = '') => {
     if (typeof value === 'string') { if (key !== 'example') texts.push(value) } else if (value) for (const [k, each] of Object.entries(value)) walk(each, k)
   }
-  walk({ RIVER_TEXTS, SHIP_TEXTS, RIVER_GUIDE, SHIP_GUIDE, DAILY_TEXTS, DAILY_MISSED })
+  walk({ RIVER_TEXTS, SHIP_TEXTS, RIVER_GUIDE, SMALL_GUIDE, SHIP_GUIDE, DAILY_TEXTS, DAILY_MISSED })
   for (const text of texts) {
     assert.equal(text.split('`').length % 2, 1, text)
     assert.ok(text.length <= 150, text)

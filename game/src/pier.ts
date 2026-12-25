@@ -1,9 +1,9 @@
 import {
-  daysBetween, percentOf, recentDays, recordRiver, recordShip, riverOf, sendShip, shipHere, shipOrder, SHIP_DAYS, dayOf,
+  bestPath, canCompare, daysBetween, percentOf, recentDays, recordRiver, recordShip, riverOf, sendShip, shipHere, shipOrder, SHIP_DAYS, smallRiverOf, startOf, dayOf,
   type Daily, type DayRiver, type ShipOrder
 } from '../engine/daily.ts'
 import type { TrialResult } from '../engine/trial.ts'
-import { DAILY_MISSED, DAILY_TEXTS, hintSteps, RIVER_FIRST_CODE, RIVER_GUIDE, RIVER_TEXTS, SHIP_FIRST_CODE, SHIP_GUIDE, SHIP_TEXTS, shareText, type Entry } from './content/index.ts'
+import { DAILY_MISSED, DAILY_TEXTS, hintSteps, RIVER_FIRST_CODE, RIVER_GUIDE, RIVER_TEXTS, SHIP_FIRST_CODE, SHIP_GUIDE, SHIP_TEXTS, shareText, SMALL_FIRST_CODE, SMALL_GUIDE, type Entry } from './content/index.ts'
 import { Editor } from './editor.ts'
 import type { Tried, Trying } from './messages.ts'
 import { h, rich } from './ui/dom.ts'
@@ -11,7 +11,12 @@ import { icon } from './ui/icons.ts'
 import { createKeys } from './ui/keys.ts'
 import { createRiver } from './ui/river.ts'
 
-export type PierTab = 'river' | 'ship'
+/** small: 첫 섬에서 타는 작은 물길 */
+export type PierTab = 'river' | 'small' | 'ship'
+const riverAt = (tab: PierTab, day: string) => tab === 'small' ? smallRiverOf(day) : riverOf(day)
+const FIRST_CODES: Record<PierTab, string> = { river: RIVER_FIRST_CODE, small: SMALL_FIRST_CODE, ship: SHIP_FIRST_CODE }
+const GUIDES: Record<PierTab, Entry[]> = { river: RIVER_GUIDE, small: SMALL_GUIDE, ship: SHIP_GUIDE }
+
 type Asks = {
   /** 코드를 섬의 Worker로 보낸다. 보낼 수 없으면 false */
   run(message: Trying): boolean
@@ -39,10 +44,15 @@ export class Pier {
   private guideOpen = matchMedia('(min-width: 761px)').matches
   private busy = false
   private playing = 0
+  /** 가장 좋은 길을 겹쳐 보고 있는지. 물길을 바꾸면 다시 끈다. */
+  private comparing = false
+  /** 그림에 지금 보이는 만큼의 길 */
+  private shown: { lane: number; shells: number }[] = []
   private loaded: number[] = []
   private title = h('h2')
   private side = h('article', { class: 'exam-text' })
   private board = createRiver()
+  private legend = h('p', { class: 'pier-legend' })
   private text = h('p', { class: 'exam-say', role: 'status' })
   private output = h('pre', { class: 'output', tabindex: '0', 'aria-label': 'print 결과', hidden: true })
   private go = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => this.run() })
@@ -54,7 +64,7 @@ export class Pier {
     this.daily = daily
     this.asks = asks
     this.tab = tab
-    this.river = riverOf(this.days[0])
+    this.river = riverAt(tab, this.days[0])
     this.order = shipOrder(daily.ship.number)
     this.editor = new Editor(this.host, '부두에서 돌려 볼 코드')
     this.el = h('section', { class: 'exam pier', role: 'dialog', 'aria-label': '부두' },
@@ -76,22 +86,31 @@ export class Pier {
 
   private show(tab: PierTab) {
     this.tab = tab
+    this.el.classList.toggle('is-small', tab === 'small')
+    if (tab !== 'ship') this.river = riverAt(tab, this.river.day)
     this.hints = 0
+    this.comparing = false
     this.loaded = []
     this.playing++
     // 앞 창의 코드를 바꾸는 동안 다른 쪽 코드로 적히지 않게 한다.
     this.editor.onChange = () => {}
-    this.editor.guide = this.guide()
-    this.editor.value = (tab === 'river' ? this.daily.riverCode : this.daily.ship.code) ?? (tab === 'river' ? RIVER_FIRST_CODE : SHIP_FIRST_CODE)
-    this.editor.onChange = (code) => { if (tab === 'river') this.daily.riverCode = code; else this.daily.ship.code = code }
+    this.editor.guide = GUIDES[tab]
+    this.editor.value = this.code(tab) ?? FIRST_CODES[tab]
+    this.editor.onChange = (code) => {
+      if (tab === 'river') this.daily.riverCode = code
+      else if (tab === 'small') this.daily.smallCode = code
+      else this.daily.ship.code = code
+    }
     this.editor.showProblem(null)
     this.say(this.away() ? DAILY_TEXTS.shipAway : DAILY_TEXTS[tab].text)
     this.print([])
     this.draw()
   }
 
-  private guide(): Entry[] { return this.tab === 'river' ? RIVER_GUIDE : SHIP_GUIDE }
-  private words() { return this.tab === 'river' ? RIVER_TEXTS[this.river.kind] : SHIP_TEXTS[this.order.kind] }
+  private code(tab: PierTab) { return tab === 'river' ? this.daily.riverCode : tab === 'small' ? this.daily.smallCode : this.daily.ship.code }
+  /** 지금 보는 물길의 날짜별 기록 */
+  private rides() { return this.tab === 'small' ? this.daily.small : this.daily.river }
+  private words() { return this.tab === 'ship' ? SHIP_TEXTS[this.order.kind] : RIVER_TEXTS[this.river.kind] }
   private away() { return this.tab === 'ship' && !shipHere(this.daily, Date.now()) }
 
   private say(message: string, tone = '') {
@@ -108,7 +127,7 @@ export class Pier {
 
   private run() {
     if (this.busy || this.away()) return
-    const message: Trying = this.tab === 'river' ? { type: 'try', of: 'river', day: this.river.day, code: this.editor.value } : { type: 'try', of: 'ship', number: this.order.number, code: this.editor.value }
+    const message: Trying = this.tab === 'ship' ? { type: 'try', of: 'ship', number: this.order.number, code: this.editor.value } : { type: 'try', of: this.tab, day: this.river.day, code: this.editor.value }
     if (!this.asks.run(message)) return this.say('섬이 아직 깨어나는 중이에요. 조금 뒤에 다시 눌러 주세요.', 'bad')
     this.busy = this.go.disabled = true
     this.editor.showProblem(null)
@@ -125,10 +144,10 @@ export class Pier {
   /** better는 지금까지의 기록을 넘었는지. 기록은 창이 닫혀 있어도 남게 main.ts가 적는다. */
   hear({ of, day, number, result }: Tried, better: boolean) {
     this.busy = this.go.disabled = false
-    if (of !== this.tab || (of === 'river' ? day !== this.river.day : number !== this.order.number)) return this.draw()
+    if (of !== this.tab || (of === 'ship' ? number !== this.order.number : day !== this.river.day)) return this.draw()
     this.editor.showProblem(result.problem)
     this.print(result.output)
-    if (of === 'river') void this.replay(result as TrialResult<{ lane: number; shells: number }>, better)
+    if (of !== 'ship') void this.replay(result as TrialResult<{ lane: number; shells: number }>, better)
     else {
       this.loaded = (result.moves as { id: number }[]).map((each) => each.id)
       this.draw()
@@ -137,7 +156,7 @@ export class Pier {
   }
 
   private judge({ score, best, problem, endless, missed, moves }: TrialResult, better: boolean) {
-    const river = this.tab === 'river', percent = percentOf(score, best)
+    const river = this.tab !== 'ship', percent = percentOf(score, best)
     const unit = river || this.order.kind !== 'many' ? '조개' : ''
     const got = river ? `조개 ${count(score)}개` : this.order.kind === 'many' ? `짐 ${score}개` : `값 ${count(score)}${unit}`
     const lines = [problem && `${problem.line ? `${problem.line}째 줄: ` : ''}${problem.message.replace(/ 반복 안에 `harvest.*/, ' 반복이 끝나는 때가 있는지 봐 주세요.')}`, endless && DAILY_TEXTS.endless]
@@ -167,17 +186,21 @@ export class Pier {
   }
 
   private drawRiver(moves: { lane: number; shells: number }[]) {
+    const other = this.comparing ? bestPath(this.river) : null
+    this.shown = moves
+    this.legend.hidden = !other
+    if (other) this.legend.replaceChildren(h('span', {}, h('i', { class: 'is-mine' }), '색칠한 칸: 내 길'), h('span', {}, h('i', { 'aria-hidden': 'true' }, '◆'), '마름모와 점선: 가장 좋은 길'), h('span', { class: 'sr' }, `. 물길 번호는 차례로 ${other.join(', ')}`))
     this.board.set({
-      name: '토리', title: this.river.day === this.days[0] ? '오늘의 물길' : `${dayName(this.river.day)}의 물길`, sea: this.river.sea, path: moves.map((each) => each.lane),
+      name: '토리', title: this.river.day === this.days[0] ? DAILY_TEXTS[this.tab].title : `${dayName(this.river.day)}의 물길`, sea: this.river.sea, path: moves.map((each) => each.lane),
       // 떠나기 전에는 가운데 물길의 왼쪽 끝에 걸쳐 둔다.
-      x: moves.length ? moves.length - 1 : -0.4, y: moves.at(-1)?.lane ?? 3, got: moves.reduce((sum, each) => sum + each.shells, 0), need: this.river.best
+      x: moves.length ? moves.length - 1 : -0.4, y: moves.at(-1)?.lane ?? startOf(this.river.sea), got: moves.reduce((sum, each) => sum + each.shells, 0), need: this.river.best, other
     })
   }
 
   // --- 그리기 ---------------------------------------------------------------
 
   private draw(moves: { lane: number; shells: number }[] = []) {
-    const { title, text, hint } = this.words(), open = this.asks.open(), river = this.tab === 'river', away = this.away()
+    const { title, text, hint } = this.words(), open = this.asks.open(), river = this.tab !== 'ship', away = this.away()
     this.title.textContent = DAILY_TEXTS[this.tab].title
     const tabs = open.length > 1 && h('div', { class: 'pier-tabs' }, ...open.map((each) => this.pick(DAILY_TEXTS[each].title, each === this.tab, () => this.show(each))))
     const steps = hintSteps(hint), seen = steps.slice(0, this.hints)
@@ -185,15 +208,17 @@ export class Pier {
     const focused = this.side.contains(document.activeElement)
     this.side.replaceChildren(...[
       tabs,
-      river && h('div', { class: 'pier-tabs', role: 'group', 'aria-label': '날짜' }, ...this.days.map((day, i) => this.pick(dayLabel(day, i), day === this.river.day, () => { this.river = riverOf(day); this.show('river') }, this.record(day)))),
+      river && h('div', { class: 'pier-tabs', role: 'group', 'aria-label': '날짜' }, ...this.days.map((day, i) => this.pick(dayLabel(day, i), day === this.river.day, () => { this.river = riverAt(this.tab, day); this.show(this.tab) }, this.record(day)))),
       away ? h('p', {}, this.wait()) : h('h3', {}, title),
       !away && h('p', {}, rich(text)),
+      this.tab === 'small' && h('div', { class: 'pier-count', 'aria-hidden': 'true' }, ...this.river.sea[0].map((_, x) => h('span', {}, x ? x : 'x = 0'))),
       river ? this.board.el : !away && this.drawGoods(),
+      river && this.legend,
       ...away ? [] : [
         ...seen.map((each) => h('p', { class: 'pier-hint' }, rich(each === hint.example ? `\`${each}\`` : each))),
         this.hints < steps.length && h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { this.hints++; this.draw(moves) } }, icon('hint', 18), this.hints ? '힌트 더 보기' : '힌트')
       ],
-      h('details', { open: this.guideOpen, ontoggle: (event: Event) => { this.guideOpen = (event.target as HTMLDetailsElement).open } }, h('summary', {}, '여기서 쓰는 명령'), h('dl', { class: 'pier-guide' }, ...this.guide().flatMap((each) => [h('dt', {}, h('code', {}, each.call)), h('dd', {}, rich(`${each.text} ${each.when} ${each.more}`))])))
+      h('details', { open: this.guideOpen, ontoggle: (event: Event) => { this.guideOpen = (event.target as HTMLDetailsElement).open } }, h('summary', {}, '여기서 쓰는 명령'), h('dl', { class: 'pier-guide' }, ...GUIDES[this.tab].flatMap((each) => [h('dt', {}, h('code', {}, each.call)), h('dd', {}, rich(`${each.text} ${each.when} ${each.more}`))])))
     ].filter((each) => each instanceof Node))
     // 누른 단추를 새로 그려도 자판으로 이어서 다닐 수 있게 한다.
     if (focused) (this.side.querySelector<HTMLElement>('button.small') ?? this.go).focus({ preventScroll: true })
@@ -204,14 +229,23 @@ export class Pier {
 
   private drawMore() {
     const buttons: (HTMLElement | false)[] = []
-    if (this.tab === 'river') {
-      const mine = this.daily.river[this.river.day], code = this.asks.islandCode()
+    if (this.tab !== 'ship') {
+      const mine = this.rides()[this.river.day], code = this.tab === 'river' ? this.asks.islandCode() : null
       buttons.push(code !== null && code !== this.editor.value && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => { this.editor.value = code; this.drawMore() } }, '섬의 코드 넣기'))
+      buttons.push(canCompare(mine) && h('button', { class: 'btn btn-quiet pier-compare', type: 'button', onclick: () => this.compare() }, this.comparing ? DAILY_TEXTS.compareOff : DAILY_TEXTS.compare))
       buttons.push(Boolean(mine) && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => void this.copy() }, '기록 복사'))
     } else if (!this.away() && this.daily.ship.best) {
       buttons.push(h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => this.sendAway() }, '가장 잘 실은 짐으로 보내기', icon('shell', 20), count(this.pay())))
     }
     this.more.replaceChildren(...buttons.filter((each) => each instanceof Node))
+  }
+
+  private compare() {
+    this.comparing = !this.comparing
+    this.drawRiver(this.shown)
+    this.drawMore()
+    this.board.el.scrollIntoView({ block: 'nearest' })
+    this.more.querySelector<HTMLElement>('.pier-compare')?.focus({ preventScroll: true })
   }
 
   private pay() { return sendShip(structuredClone(this.daily), Date.now())?.amount ?? 0 }
@@ -221,8 +255,8 @@ export class Pier {
   }
 
   private record(day: string) {
-    const mine = this.daily.river[day]
-    return mine ? `${percentOf(mine.got, riverOf(day).best)}%` : ''
+    const mine = this.rides()[day]
+    return mine ? `${percentOf(mine.got, riverAt(this.tab, day).best)}%` : ''
   }
 
   private wait() {
@@ -240,7 +274,7 @@ export class Pier {
   }
 
   private async copy() {
-    const { day, kind, best } = this.river, { got, tries } = this.daily.river[day]
+    const { day, kind, best } = this.river, { got, tries } = this.rides()[day]
     const text = shareText({ day, kind, got, best, percent: percentOf(got, best), tries })
     try {
       await navigator.clipboard.writeText(text)
@@ -267,9 +301,9 @@ export class Pier {
 export function record(daily: Daily, { of, day, number, result }: Tried) {
   // 읽을 수 없는 코드는 한 번 탄 것으로 치지 않는다.
   if (result.problem && !result.moves.length) return false
-  if (of === 'river') {
-    const again = Boolean(daily.river[day!])
-    return recordRiver(daily, day!, result) && again
+  if (of !== 'ship') {
+    const again = Boolean(daily[of][day!])
+    return recordRiver(daily, day!, result, of) && again
   }
   // 돌리는 사이에 배를 보냈으면 다음 배의 기록으로 적지 않는다.
   if (number !== daily.ship.number) return false
