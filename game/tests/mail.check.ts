@@ -62,7 +62,7 @@ test('heapq는 선물 상자에서 먼저 배우고, 그 문제를 푼 뒤에 �
 })
 
 test('섬에서 배우지 않은 도구는 연습 편지에서 알려 준 뒤에 측정 문제가 온다', () => {
-  for (const [goal, first, tool, bottle] of [['three', 'time-sheet', 'split', 'notice-board'], ['split', 'jam-jars', 'heapq', 'bike-rental'], ['belltower', 'ferry-wait', 'bisect_left', 'stage-carpets']]) {
+  for (const [goal, first, tool, bottle] of [['three', 'time-sheet', 'split', 'notice-board'], ['split', 'jam-jars', 'heapq', 'kitchen-board'], ['belltower', 'ferry-wait', 'bisect_left', 'stage-carpets']]) {
     const mail = openMail(null, START)
     passGoals(mail, [goal], START)
     assert.deepEqual(ids(mail, START), [first])
@@ -103,6 +103,18 @@ test('시계가 앞서 있던 때의 기록 때문에 편지가 영영 안 오�
   const fixed = openMail(mail, START)
   assert.ok(!ids(fixed, START).includes('photo-order'))
   assert.ok(ids(fixed, START + 7 * DAY_MS).includes('photo-order'))
+})
+
+test('바뀐 문제를 이미 푼 사람에게는 7일 뒤 편지가 제때 오고, 새 문제도 온다', () => {
+  const mail = openMail(null, START)
+  passGoals(mail, ['split'], START)
+  solvePost(mail, 'jam-jars', START)
+  solvePost(mail, 'bike-rental', START)
+  assert.ok(ids(mail, START).includes('kitchen-board'))
+  assert.ok(ids(mail, START + 7 * DAY_MS).includes('market-tags'))
+  solvePost(mail, 'kitchen-board', START + 6 * DAY_MS)
+  assert.ok(ids(mail, START + 7 * DAY_MS).includes('market-tags'))
+  assert.equal(openMail(mail, START + 7 * DAY_MS).solved['bike-rental'], START)
 })
 
 test('편지마다 용도와 유형이 맞는 문제가 있고, 모든 문제를 한 번씩 쓴다', () => {

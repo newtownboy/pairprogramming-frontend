@@ -25,6 +25,13 @@ test('유형과 용도가 problems/와 같고, 비중을 더하면 1이다', () 
   assert.ok(Math.abs(Object.values(ASSUME.weights).reduce((sum, each) => sum + each, 0) - 1) < 1e-9)
 })
 
+test('다른 문제로 바꾼 문제의 기록도 그대로 남고, 새 문제와 따로 센다', () => {
+  const old = { opened: T, spent: 10 * MINUTE, first: true, sent: T + 1, solved: T + 1 }
+  const skill = openSkill({ 'bike-rental': old, 'kitchen-board': { ...old, sent: T + 2 } }, null, T + 9)
+  assert.deepEqual(skill['bike-rental'], old)
+  assert.deepEqual(samples(skill).map(({ id, purpose }) => [id, purpose]), [['bike-rental', 'day0'], ['kitchen-board', 'day0']])
+})
+
 test('보고 있던 시간만 세고, 떠나 있거나 잠든 시간은 빼고, 첫 제출 뒤로는 세지 않는다', () => {
   const skill: Skill = {}
   openProblem(skill, 'room-heat', T)
