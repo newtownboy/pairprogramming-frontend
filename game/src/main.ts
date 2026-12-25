@@ -5,25 +5,18 @@ import { AWAY, CROPS } from '../engine/numbers.ts'
 import type { FarmSaved } from '../engine/world.ts'
 import { LARGEST, pack, unpack } from './backup.ts'
 import { again } from './again.ts'
-import { DAILY_TEXTS, helpSteps, LETTERS, SHELF, WHY_TEXTS, type ToriMoment } from './content/index.ts'
+import { DAILY_TEXTS, type ToriMoment } from './content/index.ts'
 import type { EngineState } from './engine.ts'
 import { isolate } from './isolate.ts'
-import { articles, forgetHabits, helped, submitted, type Reading, type Verdict } from '../engine/habits.ts'
-import { advise, nextLetters } from '../engine/help.ts'
-import { settled, startMock } from '../engine/mock.ts'
-import { forgetSkill, judged, look, mockExam, openProblem } from '../engine/skill.ts'
 import { wanted } from '../engine/wanted.ts'
-import { Letter } from './letter.ts'
-import { MockExam } from './mock.ts'
-import { openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Waiting } from './mail.ts'
+import { passGoals } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
 import { record } from './pier.ts'
-import { loadPaper } from './papers.ts'
 import { lostSaves, wrapLost } from './rescue.ts'
 import { clear, emptyIsland, save } from './store.ts'
 import type { IconName } from './ui/index.ts'
-import { lost, store, returning, mail, skill, habits, daily, freshIsland, game, words, engine, nextIsland } from './play/game.ts'
-import { act, view, sound, hud, shop, guide, envelope, bubble, river, welcome, settings, skillView, toasts, layout, editor } from './play/screen.ts'
+import { lost, store, returning, mail, daily, freshIsland, game, words, engine, nextIsland } from './play/game.ts'
+import { act, view, sound, hud, shop, guide, envelope, bubble, river, welcome, settings, toasts, layout, editor } from './play/screen.ts'
 import { keep, stopKeeping, protect } from './play/keep.ts'
 import { money, coin, count, drawMoney } from './play/money.ts'
 import { pier, holdShip, drawPier, openPier, lostTry } from './play/pier.ts'
@@ -34,9 +27,9 @@ import { drawGoal, nextTip, hint } from './play/goal.ts'
 import { drawGuide } from './play/guide.ts'
 import { talk } from './play/talk.ts'
 import { watch, note } from './play/notice.ts'
+import { letter, drawMail, putOff, openNews, checkMail } from './play/letters.ts'
+import { openSkillView, forget, openMockExam } from './play/exam.ts'
 import './play.css'
-
-const letter = new Letter(store.letter)
 
 /** 목표에 필요한 물건이 아직 가게에 없으면, 이것을 사야 나온다고 알린다. */
 function wantedText(id: string, needed: ReturnType<typeof wanted>) {
@@ -89,123 +82,6 @@ const ICONS: Record<string, IconName> = {
 }
 
 const TONES = { command: 'sea', field: 'soil', robot: 'sea', crop: 'leaf', decor: 'leaf', dream: 'coral' } as const
-
-function openLetter() {
-  envelope.close()
-  measure(letter, 'coupon-use')
-  document.body.append(letter.el)
-  letter.open(skill['coupon-use'].sent === null)
-}
-
-/** 실력은 처음 보는 문제의 첫 제출로만 잰다. */
-function measure(paper: Letter, id: string) {
-  openProblem(skill, id, Date.now())
-  paper.onLook = (ms, idle) => look(skill, id, ms, idle)
-  paper.onJudged = (verdict, reading) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, Date.now()); keep(); return aidFor(id, verdict, reading) }
-}
-
-/** 연습 편지에서 막혔을 때 하나씩 여는 도움말 */
-function aidFor(id: string, verdict: Verdict, reading: Reading) {
-  const advice = advise(habits, id, verdict, reading)
-  if (!advice) return null
-  const { guide, syntax } = words(), shelf = [...guide, ...syntax]
-  const names = articles(id, advice.label ? [advice.label] : [], SHELF, (name) => shelf.some((each) => each.name === name))
-  return {
-    steps: helpSteps(advice, (past) => LETTERS[past]?.title ?? null, names.map((name) => shelf.find((each) => each.name === name)!)), start: advice.start,
-    onOpen(step: number) { if (advice.label) { helped(habits, id, advice.label, step as 1 | 2 | 3); keep() } }
-  }
-}
-
-// --- 갈림길 섬의 편지 -----------------------------------------------------------
-
-/** 처음 풀 때 한 번 주는 조개 */
-const THANKS = { order: 150, bottle: 300 }
-/** 나중에 하기로 한 편지. 다른 편지가 있으면 그것부터 보인다. */
-let putOffs: string[] = []
-let post: Waiting | null = null
-
-/** 온 편지는 여럿이어도 한 통만 보인다. */
-function drawMail() {
-  const all = waiting(mail, Date.now())
-  const next = nextLetters(all, settled(skill, store.mock), putOffs, Date.now())[0]
-  post = next?.post ?? null
-  envelope.set(post && {
-    label: post.kind === 'order' ? '급한 주문' : '유리병 편지', note: all.length > 1 ? `온 편지 ${all.length}통` : undefined,
-    from: post.from, title: post.title, body: next.why ? `${WHY_TEXTS[next.why]}\n\n${post.body}` : post.body, state: 'reading', reward: [coin(THANKS[post.kind])]
-  })
-}
-
-function putOff() {
-  envelope.close()
-  if (!post || game.kind.id === 'farm') return
-  putOffs = [...putOffs.filter((id) => id !== post!.id), post.id]
-  drawMail()
-}
-
-const openNews = () => game.kind.id === 'farm' ? openLetter() : void openPaper()
-
-async function openPaper() {
-  if (!post || game.reading) return
-  const { id, kind: sort } = post
-  game.reading = true
-  try {
-    const paper = new Letter(mail.drafts[id] ?? null, await loadPaper(id, sort))
-    envelope.close()
-    openPost(mail, id, Date.now())
-    measure(paper, id)
-    paper.onDraft = (code) => { mail.drafts[id] = code }
-    paper.onTry = () => { tryPost(mail, id); keep() }
-    paper.onPass = () => { solvePost(mail, id, Date.now()); keep(); drawMail(); thank(id) }
-    paper.onClose = () => { game.reading = false; keep() }
-    document.body.append(paper.el)
-    paper.open(skill[id].sent === null)
-    keep()
-  } catch {
-    game.reading = false
-    toasts.show('편지를 펴지 못했어요. 연결을 보고 새로 고친 뒤 다시 열어 주세요.', { kind: 'bad', action: { name: '새로 고침', act: () => location.reload() } })
-  }
-}
-
-const thank = (id: string) => { const amount = THANKS[POSTS.find((each) => each.id === id)!.kind]; engine.tell({ type: 'mail-done', id, amount }) }
-
-/** 섬을 열 때, 이미 지난 목표의 편지를 부르고 받지 못한 사례를 받는다. 두 번 불러도 처음만 남는다. */
-function checkMail() {
-  if (game.kind.id !== 'town') return
-  if (store.owed) engine.tell({ type: 'mail-done', ...store.owed })
-  passGoals(mail, game.kind.goals.slice(0, game.here.world?.goal ?? 0).map((each) => each.id), Date.now())
-  for (const id of Object.keys(mail.solved)) if (POSTS.some((each) => each.id === id)) thank(id)
-}
-
-// --- 내 실력과 모의고사 ---------------------------------------------------------
-
-function openSkillView() {
-  const { mock } = store
-  skillView.open(settled(skill, mock), habits, { fresh: mockExam(skill, 0) !== null, left: mock && !mock.over ? Math.ceil(mock.left / 60000) : null, seen: Boolean(mock?.over) })
-}
-
-function forget() {
-  forgetSkill(skill)
-  forgetHabits(habits)
-  if (store.mock?.over) delete store.mock
-  keep()
-}
-
-async function openMockExam(what: 'start' | 'go' | 'result') {
-  if (game.reading || pier) return
-  const mock = what === 'start' ? startMock(skill, Date.now()) : store.mock
-  if (!mock) return
-  game.reading = true
-  try {
-    const papers = await Promise.all(mock.ids.map((id) => loadPaper(id, 'mock')))
-    store.mock = mock
-    const exam = new MockExam(mock, skill, habits, papers, { keep, close: () => { game.reading = false; editor.focus() } })
-    document.body.append(exam.el)
-    exam.open()
-  } catch {
-    game.reading = false
-    toasts.show('모의고사를 펴지 못했어요. 연결을 보고 새로 고친 뒤 다시 열어 주세요.', { kind: 'bad', action: { name: '새로 고침', act: () => location.reload() } })
-  }
-}
 
 // --- 섬에서 온 소식 -----------------------------------------------------------
 

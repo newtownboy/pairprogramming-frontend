@@ -20,12 +20,14 @@ function openLetter() {
   document.body.append(letter.el)
   letter.open(skill['coupon-use'].sent === null)
 }
+
 /** 실력은 처음 보는 문제의 첫 제출로만 잰다. */
 function measure(paper: Letter, id: string) {
   openProblem(skill, id, Date.now())
   paper.onLook = (ms, idle) => look(skill, id, ms, idle)
   paper.onJudged = (verdict, reading) => { judged(skill, id, verdict === 'pass', Date.now()); submitted(habits, id, reading, verdict, Date.now()); keep(); return aidFor(id, verdict, reading) }
 }
+
 /** 연습 편지에서 막혔을 때 하나씩 여는 도움말 */
 function aidFor(id: string, verdict: Verdict, reading: Reading) {
   const advice = advise(habits, id, verdict, reading)
