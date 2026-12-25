@@ -13,7 +13,10 @@ export const PROBLEMS: Record<string, [Kind, Purpose]> = {
   'room-heat': ['grid', 'day0'], 'strong-rival': ['grid', 'day7'], 'office-seats': ['grid', 'practice'], 'sign-board': ['grid', 'practice'],
   'exit-guide': ['bfs', 'day0'], 'meeting-spot': ['bfs', 'day7'], 'slope-walk': ['bfs', 'practice'], 'contact-chain': ['bfs', 'practice'],
   'day-work': ['greedy', 'day0'], 'photo-order': ['greedy', 'day7'], 'fridge-repair': ['greedy', 'practice'], 'gift-wrap': ['greedy', 'practice'],
-  'drone-battery': ['dp', 'day0'], 'trip-dinner': ['dp', 'day7'], 'snow-slope': ['dp', 'practice'], 'bundle-price': ['dp', 'practice']
+  'drone-battery': ['dp', 'day0'], 'trip-dinner': ['dp', 'day7'], 'snow-slope': ['dp', 'practice'], 'bundle-price': ['dp', 'practice'],
+  'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'],
+  'bike-rental': ['stack', 'day0'], 'market-tags': ['stack', 'day7'], 'roof-lights': ['stack', 'practice'], 'jam-jars': ['stack', 'practice'],
+  'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice']
 }
 
 // --- 가정 --------------------------------------------------------------

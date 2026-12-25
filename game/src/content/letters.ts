@@ -14,6 +14,12 @@ export const LETTERS: Record<string, LetterText> = {
   'gift-wrap': { from: '선물 가게 주인', title: '상자를 싸게 고르고 싶어요', body: `크기도 값도 제각각인 상자가 쌓여 있어요. 돈을 가장 적게 쓰고 싶어요.\n\n물건을 넣어 두면 가장 작은 것부터 빠르게 꺼내 주는 도구가 있어요. 이름은 \`heapq\`예요. \`heappush\`로 넣고 \`heappop\`으로 꺼내요. 쓰는 법은 도감의 \`heapq\`에 있어요.\n\n${LATER}` },
   'snow-slope': { from: '눈 언덕 관리인', title: '가장 신나는 길은 어디일까요', body: `썰매 길마다 점수를 매겨 두었어요. 가장 높은 점수가 몇 점인지 알려 주세요.\n\n${LATER}` },
   'bundle-price': { from: '행사 준비 모임', title: '연필을 딱 맞게 사야 해요', body: `묶음으로만 팔아서 어떻게 사야 가장 싼지 모르겠어요.\n\n${LATER}` },
+  'time-sheet': { from: '놀이공원 야간 반장', title: '밤새 몇 시간 일했을까요', body: `근무 기록이 글자로만 적혀 있어서 시간을 더할 수가 없어요.\n\n글자는 잘라서 숫자로 바꾸면 셀 수 있어요. \`"09:30".split(":")\`은 \`["09", "30"]\`을 주고, \`int("09")\`는 숫자 9를 줘요.\n\n${LATER}` },
+  'light-sign': { from: '전광판 가게 점원', title: '전광판이 뭐라고 적혀 있나요', body: `리모컨을 여러 번 눌렀더니 글자가 뒤죽박죽이에요.\n\n글자의 한 부분은 \`text[2:5]\`처럼 꺼내요. 번호 2부터 4까지 나와요. \`text[::-1]\`은 거꾸로 뒤집은 글자예요.\n\n${LATER}` },
+  'jam-jars': { from: '잼 가게 주인', title: '어느 병에서 덜어야 할까요', body: `손님이 올 때마다 잼이 가장 많은 병을 찾느라 줄이 길어졌어요.\n\n선물 상자에서 쓴 \`heapq\`가 여기에서도 도움이 돼요. 가장 큰 것부터 꺼내려면 \`-\`를 붙여서 넣어요.\n\n${LATER}` },
+  'roof-lights': { from: '골목 축제 준비 모임', title: '전구 줄이 얼마나 필요할까요', body: `지붕마다 오른쪽 집으로 전구 줄을 걸려고 해요. 집이 아주 많아서 하나씩 재다가는 축제가 끝나겠어요.\n\n${LATER}` },
+  'ferry-wait': { from: '항구 매표소 직원', title: '배를 얼마나 기다리나요', body: `사람도 배도 많아서, 한 명씩 배 시간표를 처음부터 훑으면 하루가 다 가요.\n\n시간표는 이른 것부터 적혀 있어요. 가운데를 먼저 보면 반은 안 봐도 돼요. \`from bisect import bisect_left\`를 적으면 \`bisect_left(목록, 값)\`이 그 값이 들어갈 자리의 번호를 바로 알려 줘요.\n\n${LATER}` },
+  'radio-songs': { from: '라디오 진행자', title: '노래를 몇 곡이나 틀 수 있을까요', body: `방송 시간을 넘기지 않으면서 노래를 이어서 많이 틀고 싶어요.\n\n${LATER}` },
 
   'repeat-call': { from: '유리병', title: '상담 센터의 전화 기록', body: `${BOTTLE}\n\n${LATER}` },
   'card-trade': { from: '유리병', title: '장터의 의자', body: `${BOTTLE}\n\n${LATER}` },
@@ -24,5 +30,11 @@ export const LETTERS: Record<string, LetterText> = {
   'day-work': { from: '유리병', title: '일감 사무소의 아침', body: `${BOTTLE}\n\n${LATER}` },
   'photo-order': { from: '유리병', title: '사진관의 주문표', body: `${BOTTLE}\n\n${LATER}` },
   'drone-battery': { from: '유리병', title: '방송국의 촬영표', body: `${BOTTLE}\n\n${LATER}` },
-  'trip-dinner': { from: '유리병', title: '여행자의 수첩', body: `${BOTTLE}\n\n${LATER}` }
+  'trip-dinner': { from: '유리병', title: '여행자의 수첩', body: `${BOTTLE}\n\n${LATER}` },
+  'notice-board': { from: '유리병', title: '기차역의 알림판', body: `${BOTTLE}\n\n${LATER}` },
+  'parcel-strip': { from: '유리병', title: '기계에서 나온 긴 띠', body: `${BOTTLE}\n\n${LATER}` },
+  'bike-rental': { from: '유리병', title: '강변의 자전거', body: `${BOTTLE}\n\n${LATER}` },
+  'market-tags': { from: '유리병', title: '벼룩시장의 진열대', body: `${BOTTLE}\n\n${LATER}` },
+  'stage-carpets': { from: '유리병', title: '공연 전날의 무대', body: `${BOTTLE}\n\n${LATER}` },
+  'lantern-oil': { from: '유리병', title: '산길의 등불', body: `${BOTTLE}\n\n${LATER}` }
 }

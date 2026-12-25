@@ -190,6 +190,7 @@ function render(source: string) {
   return source.replaceAll('\r', '').split(/\n\n+/).slice(1).map((block) => {
     if (block.startsWith('## ')) return el('h3', '', block.slice(3))
     if (block.startsWith('- ')) return el('ul', '', ...block.trim().split('\n').map((line) => el('li', '', ...inline(line.slice(2)))))
+    if (/^1\. /.test(block)) return el('ol', '', ...block.trim().split('\n').map((line) => el('li', '', ...inline(line.replace(/^\d+\. /, '')))))
     return el('p', '', ...inline(block.trim()))
   })
 }
