@@ -49,6 +49,7 @@ function awayText() {
 }
 
 const BACK_SECONDS = 12
+
 /** 섬이 켜지기 전에 먼저 들어온 사람에게는 하던 일을 막지 않고 알림으로 전한다. */
 export function tellBack(coins: number) {
   toasts.show(`${awayText()} 만이에요. 그동안 ${count(coins)}${josa(game.kind.money, '을', '를')} 모아 두었어요.`, { kind: 'good', icon: money(), seconds: BACK_SECONDS })

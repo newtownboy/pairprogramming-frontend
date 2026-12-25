@@ -28,6 +28,7 @@ function download(text: string, name: string) {
 }
 
 let picked: ReturnType<typeof unpack> = null
+
 export async function lookFile(file: File) {
   picked = file.size > LARGEST ? null : unpack(await file.text())
   if (!picked) return null

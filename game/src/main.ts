@@ -1,9 +1,6 @@
-import type { Saved } from '../engine/island.ts'
-import { ISLANDS, openIsland } from '../engine/islands.ts'
+import { openIsland } from '../engine/islands.ts'
 import { josa } from '../engine/josa.ts'
-import { AWAY, CROPS } from '../engine/numbers.ts'
-import type { FarmSaved } from '../engine/world.ts'
-import { LARGEST, pack, unpack } from './backup.ts'
+import { CROPS } from '../engine/numbers.ts'
 import { again } from './again.ts'
 import { DAILY_TEXTS, type ToriMoment } from './content/index.ts'
 import type { EngineState } from './engine.ts'
@@ -12,14 +9,12 @@ import { wanted } from '../engine/wanted.ts'
 import { passGoals } from './mail.ts'
 import type { FromWorker, Status } from './messages.ts'
 import { record } from './pier.ts'
-import { lostSaves, wrapLost } from './rescue.ts'
-import { clear, emptyIsland, save } from './store.ts'
 import type { IconName } from './ui/index.ts'
-import { lost, store, returning, mail, daily, freshIsland, game, words, engine, nextIsland } from './play/game.ts'
-import { act, view, sound, hud, shop, guide, envelope, bubble, river, welcome, settings, toasts, layout, editor } from './play/screen.ts'
+import { store, mail, daily, game, words, engine, nextIsland } from './play/game.ts'
+import { act, view, sound, hud, shop, guide, envelope, bubble, welcome, settings, toasts, layout, editor } from './play/screen.ts'
 import { keep, stopKeeping, protect } from './play/keep.ts'
 import { money, coin, count, drawMoney } from './play/money.ts'
-import { pier, holdShip, drawPier, openPier, lostTry } from './play/pier.ts'
+import { pier, drawPier, openPier, lostTry } from './play/pier.ts'
 import { drawRiver } from './play/ride.ts'
 import { homes, drawHud, landCoin } from './play/top.ts'
 import { show, apply, stop, revert, typed, drawCode } from './play/code.ts'
@@ -29,6 +24,9 @@ import { talk } from './play/talk.ts'
 import { watch, note } from './play/notice.ts'
 import { letter, drawMail, putOff, openNews, checkMail } from './play/letters.ts'
 import { openSkillView, forget, openMockExam } from './play/exam.ts'
+import { saveLost, saveFile, lookFile, useFile } from './play/files.ts'
+import { travel, arrive, landed } from './play/travel.ts'
+import { enter, startOver, showStart, tellBack, showBack, awayMs } from './play/welcome.ts'
 import './play.css'
 
 /** 목표에 필요한 물건이 아직 가게에 없으면, 이것을 사야 나온다고 알린다. */
@@ -198,138 +196,6 @@ function broken(robot: number) {
   toasts.show('이 코드에서 섬이 자꾸 꺼져서 코드를 잠시 뺐어요. 코드는 그대로 있으니 조금 바꿔서 다시 적용해 보세요.', { kind: 'bad', seconds: 12 })
 }
 
-function travel() {
-  const next = nextIsland()
-  if (!next || game.going || game.sending || !engine.leave()) return
-  game.going = next
-  bubble.hide()
-  guide.close()
-  envelope.close()
-  sound.play('letter')
-  drawCode()
-}
-
-/** 떠난 섬의 마지막 모습을 남기고 새 섬을 편다. */
-function arrive(saved: Saved) {
-  if (!game.going) return
-  game.here.world = saved
-  keep()
-  game.kind = game.going
-  store.now = game.kind.id
-  game.here = store.islands[game.kind.id] ??= emptyIsland(game.kind)
-  const awayMs = game.here.world ? Math.max(0, Date.now() - game.here.at) : 0
-  game.here.world ??= game.kind.create().save()
-  Object.assign(game, freshIsland())
-  river.set(null)
-  view.setAway([])
-  drawMoney()
-  view.setGuest(null)
-  view.visit(openIsland(game.here.world).state())
-  shop.set([])
-  shop.setTravel(null)
-  hud.set({ names: game.kind.id === 'town' ? { rate: '분당 조개', prices: '소포' } : undefined, resources: [coin(game.here.world.coins)], perMinute: null, prices: [] })
-  envelope.set(null)
-  drawGoal()
-  drawGuide()
-  show(0)
-  keep()
-  engine.open(game.here.world, game.here.running, awayMs)
-}
-
-function landed(coins: number) {
-  game.going = null
-  toasts.show(coins > 0 ? `${game.kind.name}에 왔어요. 그동안 ${count(coins)}${josa(game.kind.money, '을', '를')} 모아 두었어요.` : `${game.kind.name}에 왔어요.`, { kind: 'good', icon: 'boat' })
-  editor.focus()
-}
-
-function enter() {
-  if (!game.started) tellLost()
-  game.started = true
-  if (returning) protect()
-  talk(returning ? 'back' : 'hello', { must: true, mood: 'happy' })
-  editor.focus()
-}
-
-function tellLost() {
-  if (!lost) return
-  const whose = lost.ids.length ? `${lost.ids.map((id) => ISLANDS[id].name).join(', ')}의 저장을 열지 못했어요.` : '저장을 열지 못했어요.'
-  toasts.show(`${whose} ${lost.kept ? '원래 저장은 지우지 않고 따로 남겨 두었어요.' : '따로 남길 자리가 없어서, 원래 저장을 지키려고 이번에는 저장하지 않아요.'}`, { kind: 'bad', seconds: 60, action: { name: '파일로 내보내기', act: saveLost } })
-}
-
-function saveLost() {
-  const texts = lostSaves()
-  if (lost && !lost.kept) texts.push(lost.text)
-  texts.forEach((text, i) => download(wrapLost(text), `toris-island-lost-${i + 1}.json`))
-}
-
-/** 진행을 파일로 내려받는다. 밖으로 보내는 것은 없다. */
-function saveFile() {
-  keep()
-  download(pack(store), `toris-island-${new Date().toLocaleDateString('sv')}.json`)
-}
-
-function download(text: string, name: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
-}
-
-let picked: ReturnType<typeof unpack> = null
-
-async function lookFile(file: File) {
-  picked = file.size > LARGEST ? null : unpack(await file.text())
-  if (!picked) return null
-  const coins = Object.entries(picked.islands).map(([id, each]) => `${ISLANDS[id].name} ${count(each.world?.coins ?? 0)}${ISLANDS[id].money}`)
-  return `파일 속 진행: ${coins.join(', ')}.`
-}
-
-function useFile() {
-  if (!picked || !save({ ...picked, settings: store.settings })) return false
-  // 떠나면서 지금 진행으로 덮어쓰지 않게 한다.
-  stopKeeping()
-  location.reload()
-  return true
-}
-
-function startOver() {
-  if (!returning && !game.started) return enter()
-  stopKeeping()
-  clear()
-  location.reload()
-}
-
-function showStart() {
-  const farm = store.islands.farm.world as FarmSaved | null
-  welcome.showStart({
-    title: '토리의\n섬', line: '파이썬 몇 줄이면 토리가 쉬지 않고 일해요.',
-    saved: !returning ? null : farm ? `${count(farm.coins)}코인, 밭 ${farm.field === 'start' ? '세 칸' : `${Math.sqrt(farm.plots.length)}×${Math.sqrt(farm.plots.length)}`}` : `${game.kind.name}에서 이어 해요`,
-    loading: '토리를 깨우는 중이에요. 먼저 들어가도 돼요.'
-  })
-}
-
-function awayText() {
-  const minutes = Math.round(awayMs / 60000), hours = Math.floor(minutes / 60)
-  if (hours >= 48) return `${Math.floor(hours / 24)}일`
-  return minutes < 60 ? `${minutes}분` : `${hours}시간 ${minutes % 60}분`
-}
-
-const BACK_SECONDS = 12
-
-/** 섬이 켜지기 전에 먼저 들어온 사람에게는 하던 일을 막지 않고 알림으로 전한다. */
-function tellBack(coins: number) {
-  toasts.show(`${awayText()} 만이에요. 그동안 ${count(coins)}${josa(game.kind.money, '을', '를')} 모아 두었어요.`, { kind: 'good', icon: money(), seconds: BACK_SECONDS })
-  holdShip(BACK_SECONDS)
-}
-
-function showBack(coins: number) {
-  welcome.showBack({
-    away: awayText(), earned: [coin(coins)],
-    notes: [`자리를 비우면 절반 빠르기로, 길어도 ${AWAY.limit / 60000}분만큼만 모아요.`]
-  })
-}
-
 Object.assign(act, {
   apply, stop, revert, show, hint, tip: nextTip, travel, pier: () => openPier(), letter: openNews, later: putOff, skill: openSkillView, exam: (what) => void openMockExam(what),
   enter, startOver, keep, forget, saveFile, saveLost, lookFile, useFile
@@ -358,7 +224,6 @@ navigator.locks?.request('living-island', { steal: true }, () => new Promise(() 
   toasts.show('다른 탭에서 섬을 열어서 여기서는 멈췄어요.', { kind: 'bad', seconds: 1e6, action: { name: '여기서 하기', act: () => location.reload() } })
 })
 
-const awayMs = returning ? Math.max(0, Date.now() - game.here.at) : 0
 settings.set(store.settings)
 shop.set([])
 hud.set({ resources: [coin(game.here.world?.coins ?? 0)], perMinute: null, ...game.kind.id === 'town' ? { names: { rate: '분당 조개', prices: '소포' }, prices: [] } : { prices: [{ icon: 'berry' as const, name: CROPS.berry.name, price: CROPS.berry.value }] } })
