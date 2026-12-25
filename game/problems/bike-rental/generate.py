@@ -7,7 +7,7 @@ def generate(seed, size):
         bikes, n, step, most = rng.randrange(1, 5), rng.randrange(1, 11), 4, 12
     elif seed % 2:
         # 자전거를 하나씩 살피는 풀이가 몇 초 만에 끝나 "느리다"는 답을 받을 크기
-        bikes, n, step, most = 4000, 25000, 10, 50000
+        bikes, n, step, most = 4000, 45000, 10, 50000
     else:
         bikes, n, step, most = 50000, 100000, 10000, 10 ** 9
     time, visits = 0, []

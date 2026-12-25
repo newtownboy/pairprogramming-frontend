@@ -7,7 +7,7 @@ def generate(seed, size):
         return [[rng.randrange(1, 13) for _ in range(rng.randrange(1, 7))], rng.randrange(1, 9)]
     if seed % 2:
         # 손님마다 모두 살피는 풀이가 몇 초 만에 끝나 "느리다"는 답을 받을 크기
-        return [[rng.randrange(1, 10 ** 9 + 1) for _ in range(5000)], 14000]
+        return [[rng.randrange(1, 10 ** 9 + 1) for _ in range(5000)], 22000]
     return [[rng.randrange(1, 10 ** 9 + 1) for _ in range(100000)], 100000]
 
 

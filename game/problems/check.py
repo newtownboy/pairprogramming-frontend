@@ -21,6 +21,7 @@ from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noq
 
 TYPES = ("grid", "hash", "bfs", "greedy", "dp", "code", "stack", "search")
 PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
+MOCK_COUNT = 3  # 모의고사 한 벌. 유형은 서로 달라야 한다
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
 CODE_FILES = ("solution.py", "slow.py") + WRONG_FILES
 FILES = CODE_FILES + ("statement.md", "problem.json", "hidden.json", "generate.py")
@@ -180,7 +181,7 @@ def fails(solution, args, expected):
 
 
 def check_set(rows):
-    """유형마다 연습 2개, 첫날 측정 1개, 7일 뒤 측정 1개가 있는지 본다."""
+    """유형마다 연습 2개, 첫날 측정 1개, 7일 뒤 측정 1개가, 모의고사용은 유형이 다른 MOCK_COUNT개가 있는지 본다."""
     errors = []
     for kind in sorted({r["type"] for r in rows} - set(TYPES)):
         errors.append(f"모르는 유형: {kind}")
@@ -192,6 +193,11 @@ def check_set(rows):
                 errors.append(f"{kind}의 {purpose} 문제가 {found}개(필요 {count}개)")
         if len({r["solve_minutes"] for r in mine if r["purpose"] in ("day0", "day7")}) > 1:
             errors.append(f"{kind}의 측정 문제끼리 풀이 시간이 다름")
+    for purpose in sorted({r["purpose"] for r in rows} - set(PURPOSES) - {"mock"}):
+        errors.append(f"모르는 용도: {purpose}")
+    mock = [r["type"] for r in rows if r["purpose"] == "mock"]
+    if len(mock) != MOCK_COUNT or len(set(mock)) != MOCK_COUNT:
+        errors.append(f"모의고사 문제의 유형이 서로 다른 {MOCK_COUNT}개가 아님: {sorted(mock)}")
     return errors
 
 

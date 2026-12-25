@@ -1,0 +1,13 @@
+{
+  "id": "hall-booking",
+  "version": 1,
+  "title": "마을 회관 빌려주기",
+  "function": "solution",
+  "params": [{"name": "requests", "type": "int[][]"}, {"name": "clean", "type": "int"}],
+  "returns": "int",
+  "solve_minutes": 40,
+  "examples": [
+    {"args": [[[1, 0, 4, 50], [2, 5, 8, 60], [1, 4, 7, 30], [2, 9, 12, 40]], 2], "expected": 120, "explain": "1번 모임의 두 신청은 이어서 받을 수 있습니다. 7에 끝나고 2만큼 치운 뒤 9에 시작하는 신청까지 받아 50 + 30 + 40입니다."},
+    {"args": [[[1, 0, 3, 10], [2, 3, 6, 25], [3, 6, 9, 10]], 1], "expected": 25, "explain": "모두 다른 모임이라 치울 시간이 없어 이어 받을 수 없습니다. 첫째와 셋째를 받으면 20이라 둘째 하나만 받는 것이 낫습니다."}
+  ]
+}

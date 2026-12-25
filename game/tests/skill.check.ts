@@ -131,7 +131,7 @@ test('가짜 사람의 실제 합격 비율이 범위에 든다', () => {
 // --- 모의고사와 글 --------------------------------------------------------
 
 test('모의고사는 열어 본 적 없는 모의고사 문제로만, 유형이 겹치지 않게 낸다', () => {
-  assert.equal(mockExam({}, 1), null, '지금은 모의고사 문제가 없다')
+  assert.equal(mockExam({}, 1), null, '모의고사 문제가 아직 모자란다')
   const all: typeof PROBLEMS = { ...PROBLEMS, ...Object.fromEntries(KINDS.flatMap((kind) => [1, 2].map((n) => [`${kind}-${n}`, [kind, 'mock']]))) }
   for (let seed = 0; seed < 50; seed++) {
     const skill: Skill = {}
