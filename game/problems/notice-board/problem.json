@@ -1,0 +1,13 @@
+{
+  "id": "notice-board",
+  "version": 1,
+  "title": "알림판에 글 올리기",
+  "function": "solution",
+  "params": [{"name": "text", "type": "string"}, {"name": "width", "type": "int"}],
+  "returns": "string[]",
+  "solve_minutes": 25,
+  "examples": [
+    {"args": ["the last train is late", 8], "expected": ["the last", "train is", "late"], "explain": "the와 last는 빈칸까지 꼭 8글자라 한 줄에 들어갑니다."},
+    {"args": ["go undergroundstation a b", 6], "expected": ["go", "underg", "rounds", "tation", "a b"], "explain": "긴 낱말은 새 줄에서 시작해 6글자씩 자릅니다. 마지막 조각이 줄을 꽉 채워 a는 다음 줄로 갑니다."}
+  ]
+}

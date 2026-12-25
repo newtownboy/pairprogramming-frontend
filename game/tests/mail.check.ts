@@ -94,10 +94,15 @@ test('시계가 앞서 있던 때의 기록 때문에 편지가 영영 안 오�
   assert.ok(ids(fixed, START + 7 * DAY_MS).includes('photo-order'))
 })
 
+// 문제는 있지만 아직 편지로 잇지 않은 것. 편지에 이으면 여기서 뺀다.
+const WAITING = [
+  'time-sheet', 'light-sign', 'notice-board', 'parcel-strip',
+]
+
 test('편지마다 용도와 유형이 맞는 문제가 있고, 모든 문제를 한 번씩 쓴다', () => {
   const folders = readdirSync(new URL('../problems/', import.meta.url), { withFileTypes: true }).filter((each) => each.isDirectory() && each.name !== '__pycache__').map((each) => each.name)
   // 쿠폰은 첫 섬의 급한 주문이라 배와 함께 온다.
-  assert.deepEqual([...POSTS.map((each) => each.id), 'coupon-use'].sort(), folders.sort())
+  assert.deepEqual([...POSTS.map((each) => each.id), 'coupon-use', ...WAITING].sort(), folders.sort())
   assert.deepEqual(Object.keys(LETTERS).sort(), POSTS.map((each) => each.id).sort())
   const hidden = (id: string) => JSON.parse(read(`../problems/${id}/hidden.json`)) as { type: string; purpose: string }
   for (const { id, kind, after, days } of POSTS) {

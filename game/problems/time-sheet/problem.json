@@ -1,0 +1,13 @@
+{
+  "id": "time-sheet",
+  "version": 1,
+  "title": "야간 근무 기록표",
+  "function": "solution",
+  "params": [{"name": "records", "type": "string[]"}],
+  "returns": "string",
+  "solve_minutes": 20,
+  "examples": [
+    {"args": [["09:30-18:05", "22:00-01:10"]], "expected": "10:45", "explain": "첫 근무는 515분이고 240분을 두 번 채워 60분을 뺍니다. 둘째 근무는 다음 날 1시 10분에 끝나 190분입니다. 455 + 190 = 645분입니다."},
+    {"args": [["08:00-12:00", "12:00-12:03"]], "expected": "3:33", "explain": "첫 근무는 240분을 꼭 채워 30분을 뺍니다. 210 + 3 = 213분입니다."}
+  ]
+}
