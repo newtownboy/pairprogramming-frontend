@@ -64,10 +64,11 @@ function planText(plan: Extract<Forecast, { ready: true }>['plan']) {
   if (!plan) return '합격선까지 얼마나 걸릴지는 아직 어림하기 어려워요. 문제를 더 풀면 다시 어림해요.'
   const { problems, weeks } = plan
   if (problems.high === 0) return '지금 실력이면 합격선을 넘었을 것 같아요. 합격 확률 70%를 합격선으로 보았어요.'
-  const count = problems.high === null ? `${problems.low}개보다 많이` : problems.low ? `${problems.low}~${problems.high}개` : `많으면 ${problems.high}개`
-  const time = weeks.high === null ? `${weeks.low}주보다 오래` : weeks.low ? `${weeks.low}~${weeks.high}주` : `길면 ${weeks.high}주`
   if (problems.low === 0 && problems.high === null) return '이미 합격선을 넘었을 수도 있고, 한참 남았을 수도 있어요. 문제를 더 풀면 다시 어림해요.'
-  return `합격 확률이 70%가 되려면 여러 유형을 고르게 ${count} 더 풀어야 할 것 같아요. 하루 30분이면 ${time} 걸려요.`
+  const goal = '합격 확률이 70%가 되려면 여러 유형을 고르게'
+  if (problems.high === null || weeks.high === null) return `${goal} ${problems.low}개 넘게 더 풀어야 할 것 같아요. 하루 30분씩이면 ${weeks.low}주가 넘게 걸려요.`
+  if (!problems.low) return `벌써 합격선에 닿았을 수도 있어요. 아직이라면 여러 유형을 고르게 ${problems.high}개까지 더 풀어야 할 수 있어요. 하루 30분씩이면 ${weeks.high}주쯤이에요.`
+  return `${goal} ${problems.low}~${problems.high}개 더 풀어야 할 것 같아요. 하루 30분씩이면 ${weeks.low}~${weeks.high}주 걸려요.`
 }
 
 export const MOCK_TEXTS = {
