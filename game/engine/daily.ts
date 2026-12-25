@@ -106,16 +106,34 @@ export function nearRide(sea: number[][], turns: number, reach: number) {
 export const todayRiver = (now: number) => riverOf(dayOf(now))
 
 /** 끝에서부터, 칸과 물길과 남은 횟수마다 앞으로 가장 많이 건질 수 있는 양을 적는다. */
-export function bestRide(sea: number[][], turns: number, reach: number) {
-  let after = sea.map(() => Array(turns + 1).fill(0) as number[])
+function rest(sea: number[][], turns: number, reach: number) {
+  const tables = [sea.map(() => Array(turns + 1).fill(0) as number[])]
   for (let x = sea[0].length - 1; x >= 0; x--) {
-    after = sea.map((_, y) => after[y].map((_, left) => Math.max(...sea.flatMap((lane, to) => {
-      const cost = to === y ? 0 : 1
-      return Math.abs(to - y) > reach || cost > left ? [] : [lane[x] + after[to][left - cost]]
-    }))))
+    const after = tables[0]
+    tables.unshift(sea.map((_, y) => after[y].map((_, left) => Math.max(...ways(sea, y, left, reach).map(([to, still]) => sea[to][x] + after[to][still])))))
   }
-  return after[startOf(sea)][turns]
+  return tables
 }
+
+/** 갈 수 있는 물길과 그 뒤에 남는 횟수. 그대로 가는 길이 맨 앞이다. */
+const ways = (sea: number[][], y: number, left: number, reach: number) =>
+  [[y, left], ...left ? sea.flatMap((_, to) => to !== y && Math.abs(to - y) <= reach ? [[to, left - 1]] : []) : []]
+
+export const bestRide = (sea: number[][], turns: number, reach: number) => rest(sea, turns, reach)[0][startOf(sea)][turns]
+
+/** 가장 좋은 길 하나. 칸마다 있는 물길이다. 똑같이 좋으면 물길을 바꾸지 않는다. */
+export function bestPath({ sea, turns, reach }: Pick<DayRiver, 'sea' | 'turns' | 'reach'>) {
+  const tables = rest(sea, turns, reach)
+  let y = startOf(sea), left = turns
+  return sea[0].map((_, x) => {
+    [y, left] = ways(sea, y, left, reach).find(([to, still]) => sea[to][x] + tables[x + 1][to][still] === tables[x][y][left])!
+    return y
+  })
+}
+
+/** 이만큼을 넘게 탄 물길에서만 가장 좋은 길을 볼 수 있다. */
+const TRIES_FIRST = 3
+export const canCompare = (ride: { tries: number } | undefined) => (ride?.tries ?? 0) > TRIES_FIRST
 
 /** 물길 하나를 한 번 타 보기. river()와 drift()는 섬의 것과 똑같이 쓴다. moves는 칸마다 { lane, shells } */
 export function riverTrial(river: DayRiver): Trial<{ lane: number; shells: number }> {

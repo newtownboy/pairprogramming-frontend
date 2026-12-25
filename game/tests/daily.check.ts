@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import {
-  bestLoad, bestRide, dayOf, daysBetween, easyLoad, nearRide, openDaily, percentOf, recentDays, recordRiver, recordShip, riverOf, riverTrial, sendShip,
+  bestLoad, bestPath, bestRide, canCompare, dayOf, daysBetween, easyLoad, nearRide, openDaily, percentOf, recentDays, recordRiver, recordShip, riverOf, riverTrial, sendShip,
   SHIP_DAYS, shipHere, shipOrder, shipTrial, smallRiverOf, todayRiver
 } from '../engine/daily.ts'
 import { Town } from '../engine/town.ts'
@@ -135,6 +135,17 @@ for x in range(8):
     sum = [sum[0] + first.score / river.best, sum[1] + better.score / river.best]
   }
   assert.ok(sum[0] < sum[1], `평균 ${sum.map((each) => Math.round(each / days.length * 100))}`)
+})
+
+test('겹쳐 보는 길은 그날의 규칙대로 갈 수 있고, 가장 좋은 길만큼 건진다', () => {
+  for (const river of days.flatMap((day) => [riverOf(day), smallRiverOf(day)])) {
+    const trial = riverTrial(river), path = bestPath(river)
+    let y = (river.sea.length - 1) / 2
+    for (const lane of path) { trial.command('drift', [lane - y]); y = lane }
+    assert.deepEqual(trial.moves.map((each) => each.lane), path, river.day)
+    assert.deepEqual([trial.score(), trial.missed], [river.best, {}], river.day)
+  }
+  assert.deepEqual([undefined, { tries: 3 }, { tries: 4 }].map(canCompare), [false, false, true])
 })
 
 test('작은 물길의 기록은 큰 물길의 기록과 섞이지 않고, 작은 물길이 없던 저장도 그대로 열린다', () => {

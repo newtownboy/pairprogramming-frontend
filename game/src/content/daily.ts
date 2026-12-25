@@ -166,6 +166,8 @@ export const DAILY_TEXTS = {
   short: '아직 끝까지 안 갔어요. 표의 칸 수만큼 `drift()`를 불러야 해요.',
   endless: '코드가 끝나지 않아서 여기서 멈췄어요. 여기까지의 기록은 남겨 뒀어요.',
   smallOpen: '부두에 작은 물길이 열렸어요. 날마다 새 물길이 와요.',
+  compare: '가장 좋은 길 겹쳐 보기',
+  compareOff: '겹친 길 지우기',
   copied: '기록을 복사했어요.'
 }
 

@@ -1,5 +1,5 @@
 import {
-  daysBetween, percentOf, recentDays, recordRiver, recordShip, riverOf, sendShip, shipHere, shipOrder, SHIP_DAYS, smallRiverOf, startOf, dayOf,
+  bestPath, canCompare, daysBetween, percentOf, recentDays, recordRiver, recordShip, riverOf, sendShip, shipHere, shipOrder, SHIP_DAYS, smallRiverOf, startOf, dayOf,
   type Daily, type DayRiver, type ShipOrder
 } from '../engine/daily.ts'
 import type { TrialResult } from '../engine/trial.ts'
@@ -44,10 +44,15 @@ export class Pier {
   private guideOpen = matchMedia('(min-width: 761px)').matches
   private busy = false
   private playing = 0
+  /** 가장 좋은 길을 겹쳐 보고 있는지. 물길을 바꾸면 다시 끈다. */
+  private comparing = false
+  /** 그림에 지금 보이는 만큼의 길 */
+  private shown: { lane: number; shells: number }[] = []
   private loaded: number[] = []
   private title = h('h2')
   private side = h('article', { class: 'exam-text' })
   private board = createRiver()
+  private legend = h('p', { class: 'pier-legend' })
   private text = h('p', { class: 'exam-say', role: 'status' })
   private output = h('pre', { class: 'output', tabindex: '0', 'aria-label': 'print 결과', hidden: true })
   private go = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => this.run() })
@@ -84,6 +89,7 @@ export class Pier {
     this.el.classList.toggle('is-small', tab === 'small')
     if (tab !== 'ship') this.river = riverAt(tab, this.river.day)
     this.hints = 0
+    this.comparing = false
     this.loaded = []
     this.playing++
     // 앞 창의 코드를 바꾸는 동안 다른 쪽 코드로 적히지 않게 한다.
@@ -180,10 +186,14 @@ export class Pier {
   }
 
   private drawRiver(moves: { lane: number; shells: number }[]) {
+    const other = this.comparing ? bestPath(this.river) : null
+    this.shown = moves
+    this.legend.hidden = !other
+    if (other) this.legend.replaceChildren(h('span', {}, h('i', { class: 'is-mine' }), '색칠한 칸: 내 길'), h('span', {}, h('i', { 'aria-hidden': 'true' }, '◆'), '마름모와 점선: 가장 좋은 길'), h('span', { class: 'sr' }, `. 물길 번호는 차례로 ${other.join(', ')}`))
     this.board.set({
       name: '토리', title: this.river.day === this.days[0] ? DAILY_TEXTS[this.tab].title : `${dayName(this.river.day)}의 물길`, sea: this.river.sea, path: moves.map((each) => each.lane),
       // 떠나기 전에는 가운데 물길의 왼쪽 끝에 걸쳐 둔다.
-      x: moves.length ? moves.length - 1 : -0.4, y: moves.at(-1)?.lane ?? startOf(this.river.sea), got: moves.reduce((sum, each) => sum + each.shells, 0), need: this.river.best
+      x: moves.length ? moves.length - 1 : -0.4, y: moves.at(-1)?.lane ?? startOf(this.river.sea), got: moves.reduce((sum, each) => sum + each.shells, 0), need: this.river.best, other
     })
   }
 
@@ -203,6 +213,7 @@ export class Pier {
       !away && h('p', {}, rich(text)),
       this.tab === 'small' && h('div', { class: 'pier-count', 'aria-hidden': 'true' }, ...this.river.sea[0].map((_, x) => h('span', {}, x ? x : 'x = 0'))),
       river ? this.board.el : !away && this.drawGoods(),
+      river && this.legend,
       ...away ? [] : [
         ...seen.map((each) => h('p', { class: 'pier-hint' }, rich(each === hint.example ? `\`${each}\`` : each))),
         this.hints < steps.length && h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { this.hints++; this.draw(moves) } }, icon('hint', 18), this.hints ? '힌트 더 보기' : '힌트')
@@ -221,11 +232,20 @@ export class Pier {
     if (this.tab !== 'ship') {
       const mine = this.rides()[this.river.day], code = this.tab === 'river' ? this.asks.islandCode() : null
       buttons.push(code !== null && code !== this.editor.value && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => { this.editor.value = code; this.drawMore() } }, '섬의 코드 넣기'))
+      buttons.push(canCompare(mine) && h('button', { class: 'btn btn-quiet pier-compare', type: 'button', onclick: () => this.compare() }, this.comparing ? DAILY_TEXTS.compareOff : DAILY_TEXTS.compare))
       buttons.push(Boolean(mine) && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => void this.copy() }, '기록 복사'))
     } else if (!this.away() && this.daily.ship.best) {
       buttons.push(h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => this.sendAway() }, '가장 잘 실은 짐으로 보내기', icon('shell', 20), count(this.pay())))
     }
     this.more.replaceChildren(...buttons.filter((each) => each instanceof Node))
+  }
+
+  private compare() {
+    this.comparing = !this.comparing
+    this.drawRiver(this.shown)
+    this.drawMore()
+    this.board.el.scrollIntoView({ block: 'nearest' })
+    this.more.querySelector<HTMLElement>('.pier-compare')?.focus({ preventScroll: true })
   }
 
   private pay() { return sendShip(structuredClone(this.daily), Date.now())?.amount ?? 0 }
