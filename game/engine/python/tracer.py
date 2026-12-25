@@ -65,7 +65,7 @@ class Look:
     """한 줄이 실제로 읽거나 쓰는 칸을, 플레이어 코드를 다시 부르지 않고 찾는다. 모르는 식을 만나면 그 뒤는 짚지 않는다."""
 
     def __init__(self, env):
-        self.env, self.spots = env, []
+        self.env, self.spots, self.missed = env, [], None
 
     def value(self, node):
         if isinstance(node, ast.Constant):
@@ -141,6 +141,10 @@ class Look:
             if type(value) in (str, deque, *LISTS) and type(key) in (int, bool) and -len(value) <= key < len(value):
                 path.append(key % len(value))
                 value = value[key]
+            elif type(value) in (str, deque, *LISTS) and type(key) is int:
+                self.missed = self.missed or {"name": node.id, "path": path[:], "at": key if abs(key) < 10**9 else text(key), "size": len(value)}
+                value = UNKNOWN
+                break
             elif type(value) in TABLES and _plain(key):
                 path.append(text(key))
                 value = dict.get(value, key, UNKNOWN)
@@ -160,6 +164,10 @@ class Look:
             good = self.value(node.test)
             if type(good) in PLAIN:
                 self.visit(node.body if good else node.orelse)
+        elif isinstance(node, ast.Assign):
+            # 파이썬은 오른쪽을 먼저 읽는다.
+            for each in (node.value, *node.targets):
+                self.visit(each)
         else:
             for each in ast.iter_child_nodes(node):
                 self.visit(each)
@@ -209,11 +217,12 @@ class Code:
         if any(isinstance(each, ast.comprehension) for head in heads for each in ast.walk(head)):
             self.packed.add(node.lineno)
 
-    def spots(self, line, env):
+    def look(self, line, env):
+        """줄이 가리키는 칸들과, 목록 밖을 가리킨 자리"""
         look = Look(env)
         for head in self.heads.get(line, ()):
             look.visit(head)
-        return [spot for i, spot in enumerate(look.spots) if spot not in look.spots[:i]]
+        return [spot for i, spot in enumerate(look.spots) if spot not in look.spots[:i]], look.missed
 
 
 class Tracer:
@@ -287,13 +296,16 @@ class Tracer:
             if before and before[0] == line and line in self.code.packed:
                 return self
             if before:
-                self.step(frame, *before)
-            self.now[id(frame)] = (line, self.code.spots(line, self.env(frame)))
+                self.step(frame, *before[:2], before[3])
+            self.now[id(frame)] = (line, *self.code.look(line, self.env(frame)), None)
         elif event == "return" and before:
             self.now.pop(id(frame), None)
-            self.step(frame, *before, {"kind": "return", "gives": text(arg)} if self.failed is not frame else None)
+            self.step(frame, *before[:2], before[3] if self.failed is frame else {"kind": "return", "gives": text(arg)})
         elif event == "exception":
             self.failed = frame
+            # 다른 함수에서 올라온 오류나 pop처럼 번호와 상관없는 오류는 뺀다.
+            if before and before[2] and arg[0] is IndexError and not arg[2].tb_next and str(arg[1]).endswith("index out of range") and "pop" not in str(arg[1]):
+                self.now[id(frame)] = (*before[:3], {"miss": before[2]})
         return self
 
 

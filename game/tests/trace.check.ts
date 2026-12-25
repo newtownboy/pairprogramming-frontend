@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { loadPyodide } from 'pyodide'
 
 type Shape = { as: string; text?: string; rows?: string[][]; items?: unknown[]; size?: unknown }
-type Step = { line: number; deep: number; kind?: string; gives?: string; full?: string; spots: unknown[][]; values: Record<string, Shape> }
+type Step = { line: number; deep: number; kind?: string; gives?: string; full?: string; miss?: unknown; spots: unknown[][]; values: Record<string, Shape> }
 
 const python = await loadPyodide({ jsglobals: Object.create(null) as object, env: { PYTHONHASHSEED: '0', HOME: '/home/pyodide' } })
 python.FS.mkdirTree('/engine')
@@ -55,6 +55,21 @@ test('줄이 실제로 읽은 칸만 짚는다', () => {
   assert.deepEqual(wrote.spots, [['board', 0, 0]])
   assert.equal(wrote.values.board.rows![0][0], '9')
   assert.deepEqual(steps.find(({ line }) => line === 5)!.spots, [['board', 1, 0]])
+})
+
+test('목록 밖을 찾으면 어디를 찾았는지 남긴다', () => {
+  const miss = (body: string, ...args: unknown[]) => trace(`def solution(a, i):\n    ${body.replaceAll('\n', '\n    ')}`, ...args).steps.filter((step) => step.miss).map((step) => step.miss)
+  assert.deepEqual(miss('return a[i]', [1, 2], 2), [{ name: 'a', path: [], at: 2, size: 2 }])
+  assert.deepEqual(miss('a[i] = 1', [], -1), [{ name: 'a', path: [], at: -1, size: 0 }])
+  assert.deepEqual(miss('return a[1][i + 1]', [[1], [2, 3]], 1), [{ name: 'a', path: [1], at: 2, size: 2 }])
+  // 오른쪽을 먼저 읽는다.
+  assert.deepEqual(miss('b = [0]\na[5] = b[i]', [1], 3), [{ name: 'b', path: [], at: 3, size: 1 }])
+  // 잡은 오류도 그 줄에 남고, 다음 줄에는 남지 않는다.
+  assert.deepEqual(miss('try:\n    a[i]\nexcept IndexError:\n    i = 0\nreturn a[i]', [1], 4), [{ name: 'a', path: [], at: 4, size: 1 }])
+  // 번호와 상관없는 오류, 닿지 않은 자리, 안쪽 함수의 오류는 짚지 않는다.
+  assert.deepEqual(miss('return [].pop() + a[i]', [1], 4), [])
+  assert.deepEqual(miss('return i < 1 and a[i]', [1], 4), [])
+  assert.deepEqual(miss('def f(): return ()[1]\nreturn f() + a[i]', [1], 4), [])
 })
 
 test('한 줄로 만드는 목록은 한 단계다', () => {

@@ -40,8 +40,8 @@
 .trace figure ol { display: flex; flex-wrap: wrap; gap: 4px; }
 .trace figure li { display: grid; place-items: center; }
 .trace .has-number { counter-reset: spot -1; row-gap: 18px; padding-bottom: 14px; }
-.trace .has-number li { counter-increment: spot; position: relative; }
-.trace .has-number li::after { content: counter(spot); position: absolute; top: 100%; font: 11px/1.3 var(--mono); color: var(--soft); }
+.trace .has-number li { position: relative; } .trace .has-number li:not(.is-missing, .is-gap) { counter-increment: spot; }
+.trace .has-number li:not(.is-missing, .is-gap)::after { content: counter(spot); position: absolute; top: 100%; font: 11px/1.3 var(--mono); color: var(--soft); }
 .trace-table th { padding: 0 8px; text-align: right; font-size: 13px; color: var(--ink); }
 .trace-line { display: flex; align-items: center; gap: 8px; }
 .trace-line ol { padding: 4px; min-width: 40px; min-height: 30px; border-block: 2px solid var(--deep-water); }
@@ -52,6 +52,8 @@
 .trace :is(td, li, i).is-at, .trace tr.is-at > th { box-shadow: inset 0 0 0 3px var(--coral); }
 .trace .is-past :is(td, li).is-at, .trace .is-near { box-shadow: none; outline: 2px dashed var(--coral); outline-offset: -2px; }
 .trace .is-past tr.is-at > th { box-shadow: none; }
+.trace :is(td, li, i).is-missing { background: none; box-shadow: none; box-sizing: border-box; border: 2px dashed var(--bad); color: var(--bad); font-weight: 600; }
+.trace :is(td, li).is-gap { min-width: 0; background: none; box-shadow: none; color: var(--soft); }
 .trace .trace-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 12px var(--text); color: var(--soft); }
 .trace-key i { width: 14px; height: 14px; }
 .trace-key i:nth-of-type(n + 2) { margin-left: 10px; }

@@ -1,7 +1,7 @@
 import type { Problem } from './papers.ts'
 import type { Shape, Step, TraceValue } from './ui/trace.ts'
 
-type Sent = { line: number; in: string; deep: number; fresh: Shape[]; values: [string, number][]; spots: Step['spots']; kind?: Step['kind']; gives?: string; full?: string }
+type Sent = { line: number; in: string; deep: number; fresh: Shape[]; values: [string, number][]; spots: Step['spots']; kind?: Step['kind']; gives?: string; miss?: Step['miss']; full?: string }
 type End = { end: string; line?: number | null; message?: string; gives?: string; value?: unknown }
 
 /** 파이썬 쪽 상한은 4초. 그 안에 스스로 못 끝내면 한 줄에 묶인 것이라 바깥에서 끝낸다. */
@@ -78,11 +78,17 @@ export class TraceRun {
   }
 }
 
+/** 어디를 찾았는지까지 아는 번호 오류의 설명 */
+function missed({ name, path, at, size }: NonNullable<Step['miss']>) {
+  const where = `\`${name}${path.map((each) => `[${each}]`).join('')}\``
+  return `${where}에서 ${at}번을 찾았어요. ${size ? `여기에는 ${size === 1 ? '0번만' : `0번부터 ${size - 1}번까지`} 있어요.` : '여기는 비어 있어요.'}`
+}
+
 function ending({ end, message, gives, value }: End, steps: Step[], expected: unknown): { tone: 'good' | 'bad' | 'cut'; say: string } {
-  const last = steps.at(-1)?.line
+  const last = steps.at(-1)?.line, miss = steps.at(-1)?.miss
   switch (end) {
     case 'done': return same(value, expected) ? { tone: 'good', say: `답 \`${gives}\`. 이 예시에서는 맞았어요.` } : { tone: 'bad', say: `나온 답은 \`${gives}\`, 맞는 답은 \`${JSON.stringify(expected)}\`이에요. 어느 단계부터 생각과 다른지 찾아 보세요.` }
-    case 'error': return { tone: 'bad', say: message! }
+    case 'error': return { tone: 'bad', say: miss ? missed(miss) : message! }
     case 'steps': return { tone: 'cut', say: `길어서 처음 ${steps.length}단계까지만 보여요. 끝나지 않는 반복이라면 같은 모습이 되풀이돼요.` }
     case 'size': return { tone: 'cut', say: `값이 커서 처음 ${steps.length}단계까지만 보여요.` }
     case 'time': return { tone: 'cut', say: `${last ? `${last}째 줄 근처에서 ` : ''}같은 일이 끝나지 않아 멈췄어요. 반복을 끝내는 값이 바뀌고 있는지 보세요.` }
