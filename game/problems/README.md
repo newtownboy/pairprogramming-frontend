@@ -84,6 +84,7 @@ CI 기계는 속도를 알 수 없습니다. 이 PC보다 빠르면 느린 풀�
 | `village-humming` | hash | 모의고사(보통) | 554배 | 250배 |
 | `clay-balls` | stack | 모의고사(보통) | 1444배 | 5329배 |
 | `hall-booking` | dp | 모의고사(어려움) | 380배 | 328배 |
+| `tea-time` | greedy | 모의고사(보통) | 400배 | 294배 |
 | `blink-path` | bfs | 모의고사(보통) | 125배 | 200배 |
 | `class-photo` | grid | 모의고사(쉬움) | 3780배 | 4946배 |
 
