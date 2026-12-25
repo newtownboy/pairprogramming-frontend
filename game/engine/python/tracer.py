@@ -12,6 +12,8 @@ EVENTS = 60_000
 SECONDS = 4
 CHARS = 600_000
 ROWS, COLS, ITEMS = 24, 24, 48
+# 한 단계에 보일 출력
+PRINTED, LINES = 400, 10
 FILE = "<my code>"
 UNKNOWN = object()
 
@@ -59,6 +61,31 @@ def shape(value, square):
             items = value
         return {"as": "set", "items": [text(each) for each, _ in zip(items, range(ITEMS))], "size": len(value)}
     return {"as": "text", "text": text(value)}
+
+
+class Printed:
+    """print가 쓴 글을 다음 단계까지 모은다. 길면 앞부분만 둔다."""
+
+    def __init__(self):
+        self.kept, self.cut = "", False
+
+    def write(self, made):
+        kept = self.kept + made[:PRINTED + 1]
+        short = "\n".join(kept[:PRINTED].split("\n")[:LINES])
+        # 마지막 줄바꿈은 줄 수에 넣지 않는다.
+        self.cut = self.cut or len(short.rstrip("\n")) < len(kept.rstrip("\n"))
+        self.kept = short if self.cut else kept
+
+    def flush(self):
+        pass
+
+    def take(self):
+        made = {"out": self.kept, **({"outCut": True} if self.cut else {})} if self.kept else {}
+        self.kept, self.cut = "", False
+        return made
+
+    def print(self, *values, sep=" ", end="\n", file=None, flush=False):
+        print(*values, sep=sep, end=end, file=self)
 
 
 class Look:
@@ -226,8 +253,8 @@ class Code:
 
 
 class Tracer:
-    def __init__(self, code, emit):
-        self.code, self.emit = code, emit
+    def __init__(self, code, printed, emit):
+        self.code, self.printed, self.emit = code, printed, emit
         self.now = {}
         self.pool, self.known = 0, {}
         self.last = None
@@ -265,15 +292,17 @@ class Tracer:
             values.append([name, self.known[made]])
         now = (id(frame), line, tuple(map(tuple, values)))
         # 여러 줄에 걸친 한 문장은 줄을 오가도 한 단계로 본다.
-        if now == self.last and not more:
+        if now == self.last and not more and not self.printed.kept:
             return
         self.last = now
+        more = {**(more or {}), **self.printed.take()}
+        self.chars += len(more.get("out", ""))
         self.steps += 1
         full = "steps" if self.steps >= STEPS else "size" if self.chars > CHARS else None
         # 답안의 except가 Stop을 삼키면 끝났다는 말이 오지 않으므로, 마지막 단계에 까닭을 함께 적는다.
         if full:
-            more = {**(more or {}), "full": full}
-        self.emit(json.dumps({"line": line, "in": frame.f_code.co_name, "deep": self.depth(frame), "fresh": fresh, "values": values, "spots": spots, **(more or {})}, ensure_ascii=False))
+            more["full"] = full
+        self.emit(json.dumps({"line": line, "in": frame.f_code.co_name, "deep": self.depth(frame), "fresh": fresh, "values": values, "spots": spots, **more}, ensure_ascii=False))
         if full:
             self.halt(full)
 
@@ -321,8 +350,9 @@ def trace(source, function, args, emit):
         code = compile(source, FILE, "exec")
     except SyntaxError as error:
         return end("error", line=error.lineno, message=explain.syntax(error))
-    tracer = Tracer(Code(tree), emit)
-    space = {"__name__": "solution", "print": lambda *a, **k: None}
+    printed = Printed()
+    tracer = Tracer(Code(tree), printed, emit)
+    space = {"__name__": "solution", "print": printed.print}
     try:
         exec(code, space)
         solve = space.get(function)

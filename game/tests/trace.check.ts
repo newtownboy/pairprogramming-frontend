@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { loadPyodide } from 'pyodide'
 
 type Shape = { as: string; text?: string; rows?: string[][]; items?: unknown[]; size?: unknown }
-type Step = { line: number; deep: number; kind?: string; gives?: string; full?: string; miss?: unknown; spots: unknown[][]; values: Record<string, Shape> }
+type Step = { line: number; deep: number; kind?: string; gives?: string; full?: string; miss?: unknown; out?: string; outCut?: boolean; spots: unknown[][]; values: Record<string, Shape> }
 
 const python = await loadPyodide({ jsglobals: Object.create(null) as object, env: { PYTHONHASHSEED: '0', HOME: '/home/pyodide' } })
 python.FS.mkdirTree('/engine')
@@ -70,6 +70,17 @@ test('목록 밖을 찾으면 어디를 찾았는지 남긴다', () => {
   assert.deepEqual(miss('return [].pop() + a[i]', [1], 4), [])
   assert.deepEqual(miss('return i < 1 and a[i]', [1], 4), [])
   assert.deepEqual(miss('def f(): return ()[1]\nreturn f() + a[i]', [1], 4), [])
+})
+
+test('print로 쓴 것은 쓴 단계에 붙고, 길면 앞부분만 남는다', () => {
+  const outs = (body: string) => trace(`def solution(n):\n    ${body.replaceAll('\n', '\n    ')}`, 3).steps.filter((step) => step.out).map(({ line, out, outCut }) => [line, out, outCut])
+  assert.deepEqual(outs('print(n, "개", sep="")\nfor i in range(2): print(i, end=",")\nreturn n'), [[2, '3개\n', undefined], [3, '0,', undefined], [3, '1,', undefined]])
+  assert.deepEqual(outs('print("줄\\n" * 9)\nreturn n')[0].slice(1), ['줄\n'.repeat(9) + '\n', undefined])
+  const [[, lines, cut]] = outs('for i in [print(x) for x in range(50)]: pass\nreturn n')
+  assert.deepEqual([(lines as string).split('\n').length <= 11, cut], [true, true])
+  const [[, long, much]] = outs('print("가" * 10**6)\nprint("끝")\nreturn n')
+  assert.deepEqual([(long as string).length, much], [400, true])
+  assert.equal(trace('def solution(n):\n    print(1 / 0)', 1).end.end, 'error')
 })
 
 test('한 줄로 만드는 목록은 한 단계다', () => {

@@ -24,6 +24,8 @@
 .trace .trace-end { margin: 4px 18px; padding: 8px 12px; border-left: 4px solid var(--soft); background: var(--paper-2); }
 .trace .trace-end.is-good { border-color: var(--good); }
 .trace .trace-end.is-bad { border-color: var(--bad); }
+.trace .trace-out { flex: none; box-sizing: border-box; height: 84px; margin: 4px 18px; padding: 6px 10px; overflow: auto; background: var(--ink); color: var(--soft-on-ink); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.trace-out mark { background: none; color: var(--accent); }
 .trace-values { flex: 1; min-height: 0; overflow: auto; padding: 8px 18px 16px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; font: 14px/1.3 var(--mono); }
 .trace-values > * { max-width: 100%; }
 
@@ -71,6 +73,7 @@
   .trace-examples { order: 3; width: 100%; }
   .trace-body { grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr); }
   .trace .trace-code { font-size: 13px; }
+  .trace .trace-out { height: 52px; margin: 2px 12px; }
   .trace-code li::before { width: 24px; margin-right: 8px; }
   .trace-controls { flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
   .trace-controls input { order: -1; flex: 1 1 calc(100% - 90px); }

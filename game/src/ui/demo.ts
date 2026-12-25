@@ -176,6 +176,17 @@ const answers: Record<string, [paper: string, code: string]> = {
             if seats[y][x] == 0 and people >= k:
                 answer += 1
     return answer`],
+  '번호와 출력 틀린 답': ['repeat-call', `def solution(times, callers, t):
+    answer = 0
+    for i in range(len(callers)):
+        print(i, "번 손님은", callers[i])
+        for j in range(i + 1, len(callers) + 1):
+            if callers[i] == callers[j]:
+                if times[j] - times[i] <= t:
+                    answer += 1
+                    print("다시 옴:", times[i], times[j])
+                break
+    return answer`],
   '탐색 좋은 답': ['exit-guide', `from collections import deque
 
 def solution(floor, t):

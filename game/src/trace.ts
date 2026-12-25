@@ -1,7 +1,7 @@
 import type { Problem } from './papers.ts'
 import type { Shape, Step, TraceValue } from './ui/trace.ts'
 
-type Sent = { line: number; in: string; deep: number; fresh: Shape[]; values: [string, number][]; spots: Step['spots']; kind?: Step['kind']; gives?: string; miss?: Step['miss']; full?: string }
+type Sent = { line: number; in: string; deep: number; fresh: Shape[]; values: [string, number][]; spots: Step['spots']; kind?: Step['kind']; gives?: string; miss?: Step['miss']; out?: string; outCut?: boolean; full?: string }
 type End = { end: string; line?: number | null; message?: string; gives?: string; value?: unknown }
 
 /** 파이썬 쪽 상한은 4초. 그 안에 스스로 못 끝내면 한 줄에 묶인 것이라 바깥에서 끝낸다. */

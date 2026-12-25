@@ -20,6 +20,9 @@ export type Step = {
   spots: [string, ...(number | string)[]][]
   /** 이 줄이 찾았지만 없던 번호. path는 그 앞까지 짚은 자리 */
   miss?: { name: string; path: (number | string)[]; at: number | string; size: number }
+  /** 이 단계에서 print가 쓴 글. outCut은 길어서 앞부분만 남겼는지 */
+  out?: string
+  outCut?: boolean
   kind?: 'call' | 'return'
   gives?: string
 }
@@ -36,6 +39,8 @@ export type TraceValue = {
 }
 
 const SPEEDS = [{ name: '느리게', ms: 1300 }, { name: '보통', ms: 650 }, { name: '빠르게', ms: 220 }]
+/** 지난 출력은 이만큼만 거슬러 볼 수 있다. */
+const MOST_OUT = 4000
 const KINDS = { row: '목록', queue: '대기열', set: '집합', table: '표', grid: '칸' }
 /** 비어 있거나 아직 안 정해진 값은 흐리게 두어, 채워지는 모습이 보이게 한다. */
 const FAINT = new Set(['0', 'False', 'None', '.', "'.'", "''", '-1', ' ', 'inf'])
@@ -49,12 +54,13 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
   const title = h('h2'), code = h('ol', { class: 'trace-code', tabindex: 0, 'aria-label': '내 코드' }), values = h('div', { class: 'trace-values', tabindex: 0, role: 'region', 'aria-label': '변수' })
   const examples = h('div', { class: 'trace-examples', role: 'group', 'aria-label': '예시 고르기' })
   const news = h('p', { class: 'trace-news', role: 'status' }), ending = h('p', { class: 'trace-end', hidden: true }), where = h('span', { class: 'trace-where' })
+  const printed = h('pre', { class: 'trace-out', tabindex: 0, 'aria-label': 'print 출력', hidden: true })
   const back = control('한 단계 뒤로', '‹', () => move(-1)), next = control('한 단계 앞으로', '›', () => move(1)), play = h('button', { type: 'button', class: 'btn btn-primary trace-play', onclick: () => run(!timer) })
   const speed = h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { pace = (pace + 1) % SPEEDS.length; paint(); if (timer) run(true) } })
   const bar = h('input', { type: 'range', min: 0, max: 0, value: 0, 'aria-label': '단계', oninput: () => { run(false); go(bar.valueAsNumber) } })
   const el = h('section', { class: 'trace', role: 'dialog', tabindex: -1, 'aria-modal': 'true', 'aria-label': '한 단계씩 보기', hidden: true, onkeydown: keys },
     h('div', { class: 'trace-top' }, title, examples, h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => close() }, icon('close', 16), '닫기')),
-    h('div', { class: 'trace-body' }, code, h('div', { class: 'trace-side' }, news, ending, values)),
+    h('div', { class: 'trace-body' }, code, h('div', { class: 'trace-side' }, news, ending, printed, values)),
     h('div', { class: 'trace-controls' }, back, play, next, bar, where, speed))
   let value: TraceValue | null = null, now = 0, pace = 1, timer = 0
 
@@ -126,6 +132,7 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
     follow(code, code.children[(bad ?? step?.line ?? 1) - 1])
     ending.hidden = !final || !end
     if (final && end) { ending.className = `trace-end is-${end.tone}`; ending.replaceChildren(rich(`${end.line ? `${end.line}째 줄: ` : ''}${end.say}`)) }
+    drawOut(steps?.slice(0, now + 1) ?? [])
     if (!step) {
       news.replaceChildren(steps ? '' : '내 코드를 한 줄씩 돌려 보고 있어요.')
       return values.replaceChildren()
@@ -147,6 +154,17 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
       ...big.map((each) => figure(each.name, each.shape, marks(each))),
       big.length ? h('p', { class: 'trace-key' }, h('i', { class: 'is-new' }), '방금 바뀐 칸', h('i', { class: 'is-at' }), '이 줄이 읽거나 쓴 칸', h('i', { class: 'is-near' }), '조금 전에 본 칸', ...step.miss ? [h('i', { class: 'is-missing' }), '찾았지만 없는 칸'] : []) : '')
     values.scrollTop = top
+  }
+
+  /** 지금까지의 출력. 이 단계에서 나온 것만 밝게 둔다. */
+  function drawOut(past: Step[]) {
+    // 출력이 나오는 답이면 처음부터 자리를 두어, 넘기다 아래 그림이 밀리지 않게 한다.
+    printed.hidden = !value?.steps?.some((each) => each.out)
+    if (printed.hidden) return
+    const made = past.map(({ out = '', outCut }) => outCut ? `${out}… 길어서 줄였어요\n` : out), fresh = made.pop()
+    const before = made.join('').slice(-MOST_OUT)
+    printed.replaceChildren(before || fresh ? before : h('span', {}, 'print로 쓴 것이 여기에 나와요.'), fresh ? h('mark', {}, fresh) : '')
+    printed.scrollTop = printed.scrollHeight
   }
 
   return {
@@ -183,12 +201,12 @@ function touched(steps: Step[], now: number, name: string) {
 }
 
 /** 이 단계에서 일어난 일 한 줄 */
-function tell({ line, name, deep, kind, gives, miss }: Step, changed: string[]) {
+function tell({ line, name, deep, kind, gives, miss, out }: Step, changed: string[]) {
   const depth = deep ? ` (${deep + 1}겹째)` : ''
   if (kind === 'call') return `\`${name}\` 함수를 시작해요${depth}.`
   if (kind === 'return') return `${line}째 줄: \`${name}\`${depth} 끝. 돌려준 값은 \`${gives}\`.`
   if (miss) return `${line}째 줄${depth}: 없는 번호를 찾음`
-  return `${line}째 줄${depth}: ${changed.length ? `${changed.join(', ')} 바뀜` : '바뀐 값 없음'}`
+  return `${line}째 줄${depth}: ${changed.length ? `${changed.join(', ')} 바뀜` : out ? '`print`로 출력' : '바뀐 값 없음'}`
 }
 
 /** 보이는 만큼만 굴려서, 넘길 때마다 화면이 튀지 않게 한다. */
