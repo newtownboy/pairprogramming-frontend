@@ -3,8 +3,10 @@ import statement from '../problems/coupon-use/statement.md?raw'
 import { button, el } from './dom.ts'
 import { Editor } from './editor.ts'
 import type { Paper } from './papers.ts'
+import { exampleTexts, TraceRun } from './trace.ts'
 import { rich } from './ui/dom.ts'
 import { createKeys } from './ui/keys.ts'
+import { createTrace } from './ui/trace.ts'
 
 /** 첫 섬의 급한 주문. 갈림길 섬의 편지는 papers.ts에서 읽어 넘긴다. */
 const COUPON: Paper = { problem, statement, label: '급한 주문' }
@@ -22,6 +24,11 @@ export class Letter {
   onClose = () => {}
   private text = el('p', 'exam-say')
   private button = button('btn btn-primary', '제출', () => this.submit())
+  private peek = button('btn btn-quiet', '한 단계씩 보기', () => this.openTrace())
+  private tracing = new TraceRun()
+  private trace = createTrace({ close: () => this.traceClosed(), example: (i) => this.look(i) })
+  /** 창을 연 때의 코드. 예시를 바꿔도 같은 코드를 본다. */
+  private traced = ''
   private editor: Editor
   private worker: Worker | null = null
   private ready = false
@@ -40,7 +47,7 @@ export class Letter {
     this.text.setAttribute('role', 'status')
     this.el = el('section', 'exam',
       el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
-      el('div', 'exam-body', el('article', 'exam-text', ...render(statement), ...examples(problem)), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, this.button)))
+      el('div', 'exam-body', el('article', 'exam-text', ...render(statement), ...examples(problem)), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, el('div', 'exam-foot', this.button, this.peek))))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })
     this.el.setAttribute('aria-label', label)
@@ -58,6 +65,8 @@ export class Letter {
 
   private leave() {
     this.close()
+    this.tracing.close()
+    this.trace.el.remove()
     this.done()
     this.el.remove()
     this.onClose()
@@ -65,6 +74,28 @@ export class Letter {
     clearTimeout(this.leaving)
     this.leaving = 0
     this.onPass()
+  }
+
+  private openTrace() {
+    this.traced = this.editor.value
+    document.body.append(this.trace.el)
+    // 뒤에 있는 편지 창으로 초점이 넘어가지 않게 한다.
+    this.el.inert = true
+    this.look(0)
+    this.trace.open()
+  }
+
+  private look(example: number) {
+    const { problem } = this.paper, value = { title: problem.title, code: this.traced, examples: exampleTexts(problem), example }
+    this.trace.set({ ...value, steps: null })
+    this.tracing.onDone = (made) => this.trace.set({ ...value, ...made })
+    this.tracing.run(this.traced, problem, example)
+  }
+
+  private traceClosed() {
+    this.tracing.close()
+    this.el.inert = false
+    this.peek.focus()
   }
 
   private say(message: string, tone = '') {
@@ -132,7 +163,7 @@ export class Letter {
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
     if (verdict !== 'pass') return
     this.passed = true
-    this.button.disabled = true
+    this.button.disabled = this.peek.disabled = true
     // 보상과 깃발은 섬에서 봐야 하니 잠깐 뒤 창을 닫는다.
     this.leaving = window.setTimeout(() => this.leave(), 1400)
   }

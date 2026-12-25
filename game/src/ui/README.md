@@ -27,6 +27,7 @@ layout.onClear((clear) => view.setInsets(clear))       // 패널에 안 가린 �
 | `createBubble()` | `say(글, { mood, at, seconds })`. `at`은 토리의 화면 좌표, 없으면 아래쪽 정해진 자리 |
 | `createWelcome({ start, fresh, back, motion })` | `showStart(...)`, `showBack(...)`. `motion`을 주면 컴퓨터 설정 때문에 움직임이 꺼진 사람에게 "움직임 켜기" 단추가 보임 |
 | `createSettings({ change, tryVolume, reset })` | `set(저장한 값)`, `open()`. 저장은 부르는 쪽이 함 |
+| `createTrace({ close, example })` | `ui/trace.ts`에서 바로 부름. `set({ title, code, examples, example, steps, end })`, `open()`. `steps`가 `null`이면 준비 중. 단계는 `src/trace.ts`의 `TraceRun`이 만듦 |
 | `createToasts()` | `show(글, { icon, kind, action })` |
 | `createSound()` | `play('harvest' \| 'plant' \| 'apply' \| 'buy' \| 'fail' \| 'goal' \| 'record' \| 'letter')`, `setVolume(0~1)` |
 
