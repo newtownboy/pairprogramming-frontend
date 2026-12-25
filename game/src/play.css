@@ -30,5 +30,7 @@ html, body { margin: 0; height: 100%; }
 .pier-goods :is(th, td) { padding: 3px 10px; border-bottom: 1px solid var(--line); text-align: right; } .pier-goods :is(th, td):nth-child(2) { text-align: left; } .pier-goods .is-on { background: #ffc72c66; font-weight: 600; }
 .pier summary { font-weight: 600; cursor: pointer; }
 .pier-guide { margin: 10px 0 0; } .pier-guide dd { margin: 2px 0 10px; }
-.pier-foot, .pier-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .pier-foot { padding: 0 16px 16px; }
+.pier-foot, .pier-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .pier-foot { padding: 0 16px 16px; background: var(--ink); } .pier-foot .exam-say { flex: 1 0 100%; padding: 12px 0 4px; }
+/* 휴대폰에서는 설명이 길어도 단추와 결과가 늘 아래에 보인다. */
+@media (max-width: 760px) and (min-height: 500px) { .pier .exam-code { display: contents; } .pier .exam-code .editor { height: 240px; } .pier-foot { position: sticky; bottom: 0; z-index: 2; padding-bottom: 12px; border-top: 1px solid var(--ink-3); } .pier-foot .exam-say { max-height: 100px; min-height: 0; overflow: auto; } }
 .pier-more .btn { display: inline-flex; align-items: center; gap: 6px; color: var(--paper); }
