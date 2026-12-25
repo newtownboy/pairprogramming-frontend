@@ -35,6 +35,8 @@ export type TraceValue = {
   example: number
   /** null이면 준비하는 중 */
   steps: Step[] | null
+  /** 아직 파이썬을 켜는 중인지 */
+  waking?: boolean
   end?: { tone: 'good' | 'bad' | 'cut'; say: string; line: number | null }
 }
 
@@ -114,7 +116,7 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
   }
 
   function draw() {
-    const { steps, end } = value!
+    const { steps, end, waking } = value!
     const step = steps?.[now], final = !!steps && now >= last()
     bar.max = String(Math.max(0, last()))
     bar.value = String(now)
@@ -134,7 +136,7 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
     if (final && end) { ending.className = `trace-end is-${end.tone}`; ending.replaceChildren(rich(`${end.line ? `${end.line}째 줄: ` : ''}${end.say}`)) }
     drawOut(steps?.slice(0, now + 1) ?? [])
     if (!step) {
-      news.replaceChildren(steps ? '' : '내 코드를 한 줄씩 돌려 보고 있어요.')
+      news.replaceChildren(steps ? '' : waking ? '파이썬을 켜고 있어요. 편지를 열고 처음 한 번만 기다리면 돼요.' : '내 코드를 한 줄씩 돌려 보고 있어요.')
       return values.replaceChildren()
     }
     // 같은 함수의 바로 앞 단계와 견준다. 사이에 다른 함수를 다녀왔을 수 있다.

@@ -12,57 +12,74 @@ const same = (a: unknown, b: unknown): boolean => Array.isArray(a) && Array.isAr
 /** 예시 단추에 붙일 글 */
 export const exampleTexts = ({ params, examples }: Pick<Problem, 'params' | 'examples'>) => examples.map(({ args }) => args.map((value, i) => `${params[i].name} = ${JSON.stringify(value)}`).join('\n'))
 
-/** 답안을 예시 하나로 돌려 단계를 모은다. 채점용 파이썬과 다른 Worker를 써서 채점은 느려지지 않는다. */
+type Job = { type: 'trace'; code: string; function: string; args: unknown[]; expected: unknown }
+
+/** 답안을 돌려 줄 파이썬. 하나 더 켜면 오래 걸리고 메모리도 들어서, 편지를 열 때 켜 둔 채점용 Worker를 함께 쓴다. */
+type Python = {
+  /** 아직 켜는 중이면 false를 돌려주고, 켜지면 ready()를 부른다. */
+  post(job: Job): boolean
+  /** 멈춘 Worker를 버리고 새로 켠다. */
+  restart(): void
+}
+
+/** 답안을 예시 하나로 돌려 단계를 모은다. */
 export class TraceRun {
   onDone: (value: Pick<TraceValue, 'steps' | 'end'>) => void = () => {}
-  private worker: Worker | null = null
-  private ready = false
-  private job: { code: string; function: string; args: unknown[]; expected: unknown } | null = null
+  /** 파이썬이 켜지기를 기다리다 돌기 시작했을 때 */
+  onStart = () => {}
+  private python: Python
+  /** 결과를 기다리는 답안과 지금 Worker에서 도는 답안. 창을 닫거나 예시를 바꾸면 서로 다를 수 있다. */
+  private job: Job | null = null
+  private running: Job | null = null
   private sent: string[] = []
-  private timer = 0
+  private timer: ReturnType<typeof setTimeout> | undefined
 
+  constructor(python: Python) { this.python = python }
+
+  /** 파이썬이 켜지기를 기다리는 중이면 true */
   run(code: string, problem: Pick<Problem, 'function' | 'examples'>, example: number) {
-    if (this.job) this.close()
     const { args, expected } = problem.examples[example]
-    this.job = { code, function: problem.function, args, expected }
-    this.sent = []
-    if (!this.worker) this.spawn()
-    else if (this.ready) this.send()
+    this.job = { type: 'trace', code, function: problem.function, args, expected }
+    return !this.running && !this.begin()
   }
 
-  /** 창을 닫을 때 부른다. 파이썬을 꺼서 메모리를 돌려준다. */
-  close() {
+  /** 창을 닫을 때 부른다. 돌던 것은 스스로 끝나게 두고 결과만 버린다. */
+  close() { this.job = null }
+
+  ready() { if (this.job && !this.running && this.begin()) this.onStart() }
+
+  /** Worker가 없어졌을 때. 기다리던 답안은 다시 켜지면 돌린다. */
+  gone() {
     clearTimeout(this.timer)
-    this.worker?.terminate()
-    this.worker = this.job = null
-    this.ready = false
+    this.running = null
   }
 
-  private spawn() {
-    const worker = (this.worker = new Worker(new URL('./trace.worker.ts', import.meta.url), { type: 'module' }))
-    worker.onmessage = ({ data }) => {
-      if (worker !== this.worker) return
-      if (data.type === 'ready') { this.ready = true; this.send() }
-      else if (data.type === 'step') this.sent.push(data.step)
-      else if (data.type === 'end') this.finish(data)
-      else this.fail()
-    }
-    worker.onerror = (event) => { event.preventDefault(); if (worker === this.worker) this.fail() }
+  /** 파이썬을 끝내 켜지 못했을 때 */
+  fail() { this.finish({ end: 'broken' }) }
+
+  /** Worker가 보낸 단계와 끝 */
+  hear(data: { type: 'step'; step: string } | ({ type: 'end' } & End)) {
+    if (data.type === 'step') { if (this.running === this.job) this.sent.push(data.step); return }
+    const mine = this.running === this.job
+    this.gone()
+    if (mine) this.finish(data)
+    else if (this.job) this.begin()
   }
 
-  private send() {
-    if (!this.job) return
-    this.worker!.postMessage(this.job)
-    this.timer = window.setTimeout(() => { this.finish({ end: 'stuck' }); this.close() }, WAIT)
-  }
-
-  private fail() {
-    this.finish({ end: 'broken' })
-    this.close()
+  private begin() {
+    this.sent = []
+    if (!this.python.post(this.job!)) return false
+    this.running = this.job
+    this.timer = setTimeout(() => {
+      const mine = this.running === this.job
+      this.gone()
+      if (mine) this.finish({ end: 'stuck' })
+      this.python.restart()
+    }, WAIT)
+    return true
   }
 
   private finish(end: End) {
-    clearTimeout(this.timer)
     const { job } = this
     this.job = null
     if (!job) return

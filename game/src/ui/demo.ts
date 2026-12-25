@@ -231,7 +231,25 @@ def solution(floor, t):
                     queue.append((ny, nx, far + 1))
     return answer`]
 }
-const tracing = new TraceRun()
+let python: Worker | null = null, awake = false
+function wake() {
+  python?.terminate()
+  awake = false
+  python = new Worker(new URL('../judge.worker.ts', import.meta.url), { type: 'module' })
+  python.onmessage = ({ data }) => {
+    if (data.type === 'ready') { awake = true; tracing.ready() }
+    else if (data.type === 'broken') tracing.fail()
+    else tracing.hear(data)
+  }
+}
+const tracing = new TraceRun({
+  post(job) {
+    if (!python) wake()
+    if (awake) python!.postMessage(job)
+    return awake
+  },
+  restart: wake
+})
 const trace = createTrace({ close: () => tracing.close(), example: (index) => void showTrace(traced, index) })
 document.body.append(trace.el)
 let traced = ''
@@ -239,10 +257,10 @@ async function showTrace(name: string, example = 0) {
   traced = name
   const [id, code] = answers[name], { problem } = await loadPaper(id, 'bottle')
   const value = { title: problem.title, code, examples: exampleTexts(problem), example }
-  trace.set({ ...value, steps: null })
-  trace.open()
+  tracing.onStart = () => trace.set({ ...value, steps: null })
   tracing.onDone = (made) => trace.set({ ...value, ...made })
-  tracing.run(code, problem, example)
+  trace.set({ ...value, steps: null, waking: tracing.run(code, problem, example) })
+  trace.open()
 }
 Object.keys(answers).forEach((name, i) => (shows[`trace${i + 1}`] = () => void showTrace(name)))
 
