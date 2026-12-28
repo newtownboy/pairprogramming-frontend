@@ -1,0 +1,13 @@
+{
+  "id": "blink-path",
+  "version": 1,
+  "title": "깜빡이는 징검다리",
+  "function": "solution",
+  "params": [{"name": "pond", "type": "string[]"}],
+  "returns": "int",
+  "solve_minutes": 30,
+  "examples": [
+    {"args": [["S1E"]], "expected": 3, "explain": "1초에는 가운데 돌판이 잠겨 있습니다. S에서 1초를 기다렸다가 2초에 가운데로, 3초에 E로 갑니다."},
+    {"args": [["S.2.1E"]], "expected": 6, "explain": "1초에 둘째 돌판으로 갑니다. 2초에는 셋째 돌판이 잠겨 있어 한 번 기다렸다가, 3초부터 1초에 한 칸씩 갑니다."}
+  ]
+}

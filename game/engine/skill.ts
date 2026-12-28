@@ -17,7 +17,8 @@ export const PROBLEMS: Record<string, [Kind, Purpose]> = {
   'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'],
   'kitchen-board': ['stack', 'day0'], 'market-tags': ['stack', 'day7'], 'roof-lights': ['stack', 'practice'], 'jam-jars': ['stack', 'practice'],
   'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice'],
-  'quiz-score': ['code', 'mock'], 'clay-balls': ['stack', 'mock'], 'hall-booking': ['dp', 'mock'], 'village-humming': ['hash', 'mock']
+  'quiz-score': ['code', 'mock'], 'clay-balls': ['stack', 'mock'], 'hall-booking': ['dp', 'mock'], 'village-humming': ['hash', 'mock'],
+  'class-photo': ['grid', 'mock'], 'blink-path': ['bfs', 'mock'], 'tea-time': ['greedy', 'mock'], 'bread-jam': ['search', 'mock']
 }
 
 /** 다른 문제로 바꾼 옛 문제. 새로 내지 않지만, 이미 푼 기록은 그대로 두고 센다. */
@@ -334,20 +335,23 @@ export function forecast(list: Sample[], exam: Exam): Forecast {
 
 export const MOCK = { problems: 4, minutes: 120 }
 
+/** 모의고사 한 벌씩. 벌마다 난이도와 걸리는 시간이 비슷하다. problems/의 hidden.json에 적은 set과 같다. */
+export const MOCK_SETS = [
+  ['quiz-score', 'village-humming', 'clay-balls', 'hall-booking'],
+  ['class-photo', 'blink-path', 'tea-time', 'bread-jam']
+]
+
 /**
- * 모의고사 문제를 고른다. 열어 본 적 없는 mock 문제만 쓰고, 유형이 겹치지 않게 비중대로 뽑는다.
- * 측정 문제(day0, day7)를 미리 보이면 늘었는지 견줄 수 없어 쓰지 않는다. 모자라면 null
+ * 한 문제도 열어 보지 않은 첫 벌을 통째로 낸다. 차례에서 난이도를 짐작하지 못하게 섞는다.
+ * 측정 문제(day0, day7)를 미리 보이면 늘었는지 견줄 수 없어 쓰지 않는다. 남은 벌이 없으면 null
  */
-export function mockExam(skill: Skill, seed: number, all = PROBLEMS): string[] | null {
-  const { next } = rolls(seed), picked: string[] = []
-  let left = Object.entries(all).filter(([id, [, purpose]]) => purpose === 'mock' && !skill[id])
-  while (picked.length < MOCK.problems && left.length) {
-    const kinds = [...new Set(left.map(([, [kind]]) => kind))].sort()
-    let roll = next() * kinds.reduce((sum, kind) => sum + ASSUME.weights[kind], 0)
-    const kind = kinds.find((each) => (roll -= ASSUME.weights[each]) < 0) ?? kinds.at(-1)!
-    const same = left.filter(([, [each]]) => each === kind).map(([id]) => id).sort()
-    picked.push(same[Math.floor(next() * same.length)])
-    left = left.filter(([, [each]]) => each !== kind)
-  }
-  return picked.length === MOCK.problems ? picked : null
+export function mockExam(skill: Skill, seed: number, sets = MOCK_SETS): string[] | null {
+  const fresh = sets.find((ids) => ids.every((id) => !skill[id]))
+  if (!fresh) return null
+  const { next } = rolls(seed)
+  return fresh.map((id) => ({ id, at: next() })).sort((a, b) => a.at - b.at).map(({ id }) => id)
 }
+
+/** 이미 본 모의고사에서 첫 제출로 맞히지 못한 유형 */
+export const missedInMocks = (skill: Skill): Kind[] =>
+  KINDS.filter((kind) => MOCK_SETS.flat().some((id) => PROBLEMS[id][0] === kind && skill[id] && skill[id].first !== true))

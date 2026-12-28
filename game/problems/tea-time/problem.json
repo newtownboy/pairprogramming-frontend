@@ -1,0 +1,13 @@
+{
+  "id": "tea-time",
+  "version": 1,
+  "title": "식어 가는 찻잔",
+  "function": "solution",
+  "params": [{"name": "cups", "type": "int[]"}, {"name": "guests", "type": "int[][]"}],
+  "returns": "int",
+  "solve_minutes": 30,
+  "examples": [
+    {"args": [[80, 90], [[10, 60, 80], [5, 70, 76]]], "expected": 2, "explain": "10분에 온 손님은 70도나 80도인 차를 마실 수 있고, 5분에 온 손님은 75도인 차만 마실 수 있습니다. 5분에 80도였던 잔을, 10분에 90도였던 잔을 줍니다."},
+    {"args": [[60, 65, 90], [[0, 60, 70], [20, 40, 45], [30, 61, 70]]], "expected": 2, "explain": "30분에는 가장 뜨거운 차도 60도라 마지막 손님은 돌아갑니다."}
+  ]
+}

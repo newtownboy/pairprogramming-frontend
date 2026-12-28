@@ -1,0 +1,13 @@
+{
+  "id": "bread-jam",
+  "version": 1,
+  "title": "빵과 잼 세트",
+  "function": "solution",
+  "params": [{"name": "breads", "type": "int[]"}, {"name": "jams", "type": "int[]"}, {"name": "line", "type": "int"}, {"name": "off", "type": "int"}, {"name": "k", "type": "int"}],
+  "returns": "int",
+  "solve_minutes": 40,
+  "examples": [
+    {"args": [[10, 40], [30, 5, 20], 50, 25, 4], "expected": 40, "explain": "더한 값은 40, 15, 30, 70, 45, 60입니다. 70과 60은 25를 깎아 45와 35가 됩니다. 싼 것부터 15, 30, 35, 40, 45, 45라 네 번째는 40입니다."},
+    {"args": [[7, 7], [3], 10, 0, 2], "expected": 10, "explain": "가격이 같은 빵도 따로 세어 10원짜리 세트가 두 가지입니다."}
+  ]
+}

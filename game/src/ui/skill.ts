@@ -1,4 +1,4 @@
-import { firstMeets, forecast, growth, KINDS, samples, type Exam, type Skill } from '../../engine/skill.ts'
+import { firstMeets, forecast, growth, KINDS, missedInMocks, samples, type Exam, type Skill } from '../../engine/skill.ts'
 import { fromMocks, HABITS, mended, openHabits, tally, unmended, type Habits } from '../../engine/habits.ts'
 import { HABIT_NAMES, HABIT_TEXTS, MISTAKES } from '../content/habits.ts'
 import { CHANGE_TEXTS, EXAM_TEXTS, forecastText, growthText, KIND_NAMES, MOCK_TEXTS, rangeText, SKILL_TEXTS } from '../content/skill.ts'
@@ -54,7 +54,7 @@ export function createSkill(on: { mock: (what: 'start' | 'go' | 'result') => voi
     const { fresh, left, seen } = mock
     const go = (what: 'start' | 'go' | 'result', name: string) => h('button', { class: `btn ${what === 'result' ? 'btn-quiet' : 'btn-dark'}`, type: 'button', onclick: () => (el.close(), on.mock(what)) }, name)
     return [
-      h('h3', {}, MOCK_TEXTS.title), h('p', {}, left !== null || fresh ? `${MOCK_TEXTS.text} ${MOCK_TEXTS.pause}` : MOCK_TEXTS.none),
+      h('h3', {}, MOCK_TEXTS.title), ...(left !== null || fresh ? [`${MOCK_TEXTS.text} ${MOCK_TEXTS.pause}`] : [MOCK_TEXTS.none, MOCK_TEXTS.after(missedInMocks(skill).map((kind) => KIND_NAMES[kind])), MOCK_TEXTS.letters]).map((text) => h('p', {}, text)),
       h('div', { class: 'backup-row' }, left !== null ? go('go', `이어서 풀기 (${left}분 남음)`) : fresh && go('start', '모의고사 시작하기'), seen && go('result', '지난 결과 보기'))
     ]
   }

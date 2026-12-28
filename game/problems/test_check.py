@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from cases import same_answer, time_limit  # noqa: E402
-from check import MOCK_COUNT, TYPES, check_problem, check_set, time_errors  # noqa: E402
+from check import MOCK_LEVELS, TYPES, check_problem, check_set, mock_errors, time_errors  # noqa: E402
 
 GOOD = "def solution(numbers):\n    return sum(numbers)\n"
 FILES = {
@@ -118,12 +118,17 @@ class CheckTest(unittest.TestCase):
                 for i, (p, m) in enumerate([("practice", 9), ("practice", 9), ("day0", 20), ("day7", 30)])]
         self.assertTrue(any("풀이 시간" in e for e in check_set(rows)))
 
-    def test_모의고사_유형이_겹치면_걸림(self):
-        rows = [{"id": kind + str(i), "type": kind, "purpose": "mock", "solve_minutes": 10}
-                for i, kind in enumerate(TYPES[:MOCK_COUNT - 1] + TYPES[:1])]
-        self.assertTrue(any("모의고사" in e for e in check_set(rows)))
-        rows[-1]["type"] = TYPES[MOCK_COUNT]
-        self.assertFalse(any("모의고사" in e for e in check_set(rows)))
+    def test_모의고사_한_벌이_고르지_않으면_걸림(self):
+        def mock(**changed):
+            rows = [{"type": kind, "purpose": "mock", "set": 1, "level": level, "solve_minutes": 30}
+                    for kind, level in zip(TYPES, MOCK_LEVELS)]
+            rows[0].update(changed)
+            return mock_errors(rows)
+
+        self.assertEqual(mock(), [])
+        for expected, changed in (("난이도", {"level": 3}), ("유형", {"type": TYPES[1]}),
+                                  ("분", {"solve_minutes": 31}), ("번호", {"set": 3})):
+            self.assertTrue(any(expected in e for e in mock(**changed)), expected)
 
     def test_빠른_기계에서는_배수로만_판정(self):
         # 좋은 풀이 5ms, 느린 풀이 0.6초(120배)
