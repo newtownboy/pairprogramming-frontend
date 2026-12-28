@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  ability, ASSUME, compare, estimate, firstMeets, forecast, freshStart, growth, IDLE_MS, judged, KINDS, LEAST, look, MOCK, mockExam, openProblem, openSkill,
+  ability, ASSUME, compare, estimate, firstMeets, forecast, freshStart, growth, IDLE_MS, judged, KINDS, LEAST, look, missedInMocks, MOCK, MOCK_SETS, mockExam, openProblem, openSkill,
   passChance, PROBLEMS, samples, type Kind, type Purpose, type Sample, type Skill
 } from '../engine/skill.ts'
 import { inside, live, mean, measure, sit, WORLDS } from '../scripts/check-skill.ts'
@@ -147,22 +147,43 @@ test('가짜 사람의 실제 합격 비율이 범위에 든다', () => {
 
 // --- 모의고사와 글 --------------------------------------------------------
 
-test('모의고사는 열어 본 적 없는 모의고사 문제로만, 유형이 겹치지 않게 낸다', () => {
-  const first = mockExam({}, 1)!
-  assert.equal(first.length, MOCK.problems)
-  const seen: Skill = {}
-  for (const id of Object.keys(PROBLEMS).filter((id) => PROBLEMS[id][1] === 'mock').slice(MOCK.problems - 1)) openProblem(seen, id, T)
-  assert.equal(mockExam(seen, 1), null, '안 열어 본 것이 한 벌보다 적으면 모자란다')
-  const all: typeof PROBLEMS = { ...PROBLEMS, ...Object.fromEntries(KINDS.flatMap((kind) => [1, 2].map((n) => [`${kind}-${n}`, [kind, 'mock']]))) }
-  for (let seed = 0; seed < 50; seed++) {
-    const skill: Skill = {}
-    openProblem(skill, 'code-1', T)
-    const exam = mockExam(skill, seed, all)!
-    assert.deepEqual(mockExam(skill, seed, all), exam)
-    assert.equal(new Set(exam.map((id) => all[id][0])).size, MOCK.problems)
-    assert.ok(exam.every((id) => all[id][1] === 'mock') && !exam.includes('code-1'))
+test('모의고사는 한 문제도 보지 않은 벌을 통째로 낸다', () => {
+  const root = new URL('../problems/', import.meta.url)
+  const real = Object.keys(PROBLEMS).filter((id) => PROBLEMS[id][1] === 'mock').map((id) => {
+    const of = (file: string) => JSON.parse(readFileSync(new URL(`${id}/${file}.json`, root), 'utf8'))
+    return { id, ...of('hidden') as { set: number; level: number }, minutes: of('problem').solve_minutes as number }
+  })
+  assert.equal(MOCK_SETS.flat().length, real.length, '모의고사 문제를 더했으면 MOCK_SETS에도 넣는다')
+  MOCK_SETS.forEach((ids, i) => {
+    const mine = real.filter((each) => each.set === i + 1)
+    assert.deepEqual([...ids].sort(), mine.map(({ id }) => id).sort())
+    assert.deepEqual(mine.map(({ level }) => level).sort(), [1, 2, 2, 3])
+    assert.equal(new Set(ids.map((id) => PROBLEMS[id][0])).size, MOCK.problems)
+    assert.ok(mine.reduce((sum, { minutes }) => sum + minutes, 0) <= MOCK.minutes)
+  })
+  const skill: Skill = {}
+  for (const ids of MOCK_SETS) {
+    const orders = new Set<string>()
+    for (let seed = 0; seed < 50; seed++) {
+      const exam = mockExam(skill, seed)!
+      assert.deepEqual(mockExam(skill, seed), exam)
+      assert.deepEqual([...exam].sort(), [...ids].sort())
+      orders.add(exam.join())
+    }
+    assert.ok(orders.size > 10, '차례가 늘 같으면 난이도를 짐작할 수 있다')
+    openProblem(skill, ids[2], T)
   }
-  assert.equal(mockExam({}, 1, { a: ['dp', 'mock'], b: ['dp', 'mock'], c: ['bfs', 'mock'], d: ['hash', 'mock'] }), null)
+  assert.equal(mockExam(skill, 1), null)
+})
+
+test('모의고사에서 맞히지 못한 유형만 다시 보라고 한다', () => {
+  const skill: Skill = {}
+  for (const id of ['quiz-score', 'clay-balls', 'bread-jam', 'room-heat']) openProblem(skill, id, T)
+  judged(skill, 'quiz-score', true, T + 1)
+  judged(skill, 'clay-balls', false, T + 1)
+  judged(skill, 'clay-balls', true, T + 2)
+  judged(skill, 'room-heat', false, T + 1)
+  assert.deepEqual(missedInMocks(skill), ['stack', 'search'])
 })
 
 test('화면 글은 확률을 범위로 말하고, 겁주거나 보장하지 않는다', () => {
@@ -176,7 +197,7 @@ test('화면 글은 확률을 범위로 말하고, 겁주거나 보장하지 않
   const said = plans.map((plan) => forecastText({ ready: true, count: 20, chance: { low: 0.3, high: 0.5 }, kinds: [], plan }).plan!)
   assert.equal(new Set(said).size, plans.length)
   assert.match(said[5], /20~60개 .*4~12주/)
-  const texts: string[] = [...said, ...shown.map((each) => each.note), ...(['up', 'mixed', 'unknown'] as const).map((verdict) => growthText({ verdict, more: 3 })), MOCK_TEXTS.done(2)]
+  const texts: string[] = [...said, ...shown.map((each) => each.note), ...(['up', 'mixed', 'unknown'] as const).map((verdict) => growthText({ verdict, more: 3 })), MOCK_TEXTS.done(2), MOCK_TEXTS.after([]), MOCK_TEXTS.after(Object.values(KIND_NAMES))]
   const walk = (value: unknown) => { if (typeof value === 'string') texts.push(value); else if (value && typeof value === 'object') Object.values(value).forEach(walk) }
   walk({ KIND_NAMES, EXAM_TEXTS, SKILL_TEXTS, CHANGE_TEXTS, MOCK_TEXTS })
   for (const text of texts) {

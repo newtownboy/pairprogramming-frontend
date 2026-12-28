@@ -16,8 +16,8 @@ export type Mock = {
   over: boolean
 }
 
-export function startMock(skill: Skill, seed: number, all = PROBLEMS): Mock | null {
-  const ids = mockExam(skill, seed, all)
+export function startMock(skill: Skill, seed: number): Mock | null {
+  const ids = mockExam(skill, seed)
   return ids && { ids, left: MOCK.minutes * 60000, at: 0, drafts: {}, sent: {}, found: {}, over: false }
 }
 
