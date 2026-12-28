@@ -1,7 +1,8 @@
 import problem from '../problems/coupon-use/problem.json'
 import statement from '../problems/coupon-use/statement.md?raw'
 import type { Reading, Verdict as Judged } from '../engine/habits.ts'
-import { HELP_TEXTS } from './content/help.ts'
+import { lookBack } from '../engine/help.ts'
+import { BACK_TEXTS, backText, HELP_TEXTS } from './content/help.ts'
 import { button, el } from './dom.ts'
 import { Editor } from './editor.ts'
 import { Judge, type Verdict } from './judge.ts'
@@ -44,6 +45,10 @@ export class Letter {
   private judge = new Judge()
   private passed = false
   private leaving = 0
+  /** 이번에 창을 열고 막힌 답의 이름표 */
+  private misses: Reading[] = []
+  /** 전에 이미 막힌 적이 있는지 */
+  private before = false
   private paper: Paper
   private watch: { stop: () => void; look: () => void } | null = null
 
@@ -54,9 +59,11 @@ export class Letter {
     this.text.setAttribute('role', 'status')
     this.helps.setAttribute('role', 'status')
     this.setAid(null)
+    const close = button('btn btn-quiet', '', () => this.leave())
+    close.append(el('span', 'if-wide', '섬으로 돌아가기'), el('span', 'if-narrow', '닫기'))
     this.el = el('section', 'exam',
-      el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
-      el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, this.helps, el('div', 'exam-foot', this.button, this.peek, this.help))))
+      el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), close),
+      el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), el('div', 'exam-told', this.text, this.helps), el('div', 'exam-foot', this.button, this.peek, this.help))))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })
     this.el.setAttribute('aria-label', label)
@@ -74,6 +81,8 @@ export class Letter {
 
   /** fresh: 아직 한 번도 내지 않은 문제인지 */
   open(fresh: boolean) {
+    this.before = !fresh
+    this.misses = []
     this.say(`못 풀어도 손해는 없어요. 섬은 계속 일해요. 여기서는 시험처럼 자동완성이 꺼져 있어요.${fresh ? ' 실력은 첫 제출로만 재니, 내기 전에 "한 단계씩 보기"로 예시를 돌려 보세요.' : ''}`)
     this.judge.open()
     this.watch = watch((ms, idle) => this.onLook(ms, idle))
@@ -85,6 +94,7 @@ export class Letter {
     this.watch?.look()
     this.watch?.stop()
     this.watch = null
+    if (this.showBack()) return
     this.trace.el.remove()
     this.button.disabled = this.peek.disabled = false
     this.el.remove()
@@ -93,6 +103,25 @@ export class Letter {
     clearTimeout(this.leaving)
     this.leaving = 0
     this.onPass()
+  }
+
+  /** 유리병 편지에서 한 실수를 창을 닫기 전에 한 번 보여 준다. 보여 줄 것이 있으면 true */
+  private showBack() {
+    const { id } = this.paper.problem, found = lookBack(id, this.misses, this.before, this.passed)
+    this.misses = []
+    if (!found.length) return false
+    // 다 읽고 스스로 닫을 때까지 기다린다.
+    clearTimeout(this.leaving)
+    const { title, text } = BACK_TEXTS[this.passed ? 'solved' : 'stuck']
+    const page = el('article', 'exam-text exam-back', el('h3', '', title), el('p', '', text),
+      ...found.map((each) => { const { title, why } = backText(id, each); return el('p', 'exam-why', el('strong', '', title), rich(why)) }),
+      button('btn btn-dark', '섬으로 돌아가기', () => this.leave()))
+    page.tabIndex = -1
+    this.el.querySelector('.exam-body')!.replaceChildren(page)
+    page.focus()
+    // 이 글을 보다가 탭을 닫아도 푼 것은 남긴다.
+    addEventListener('pagehide', () => { if (this.el.isConnected) this.leave() }, { once: true })
+    return true
   }
 
   private setAid(aid: Aid | null) {
@@ -107,7 +136,9 @@ export class Letter {
     const { steps, start, onOpen } = this.aid!, shown = this.helps.childElementCount
     const until = Math.min(shown ? shown + 1 : start, steps.length)
     this.helps.append(...steps.slice(shown, until).map((step) => { const text = el('p', ''); text.append(rich(step)); return text }))
-    this.helps.scrollTop = this.helps.scrollHeight
+    // 좁은 화면에서는 코드 칸을 먼저 맞추고, 그 안에서 방금 연 글까지 내린다.
+    this.helps.closest('.exam-code')!.scrollIntoView({ block: 'nearest' })
+    this.helps.lastElementChild!.scrollIntoView({ block: 'nearest' })
     this.help.textContent = HELP_TEXTS.more
     this.help.hidden = until === steps.length
     if (this.help.hidden) this.editor.focus()
@@ -156,7 +187,7 @@ export class Letter {
     this.setAid(this.onJudged(verdict === 'limit' ? 'slow' : verdict, reading, hidden))
     this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
-    if (verdict !== 'pass') return
+    if (verdict !== 'pass') return void this.misses.push(reading)
     this.passed = true
     this.button.disabled = this.peek.disabled = true
     // 보상과 깃발은 섬에서 봐야 하니 잠깐 뒤 창을 닫는다.

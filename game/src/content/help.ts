@@ -1,8 +1,8 @@
 // 편지에서 막혔을 때 하나씩 여는 도움말과, 편지를 권하는 까닭. 정답 코드는 적지 않는다.
 import type { Advice, Why } from '../../engine/help.ts'
-import type { Label } from '../../engine/habits.ts'
+import type { Found, Label } from '../../engine/habits.ts'
 import { MISTAKES } from './habits.ts'
-import { KNOWN } from './mistakes.ts'
+import { KNOWN, MEASURED } from './mistakes.ts'
 import type { Entry } from './types.ts'
 
 /** 첫 단계. 어디를 볼지만 묻는다. */
@@ -52,6 +52,14 @@ export function helpSteps(id: string, { verdict, hidden, label, line, wrong, pas
     : hidden && HIDDEN[verdict] || GENERAL[verdict]
   const concept = guide.map((each) => `\`${each.call}\`: ${each.text} ${each.when}`).join('\n')
   return [look, off, ...concept ? [`도감에서 함께 볼 글이에요.\n${concept}`] : []]
+}
+
+/** 유리병 편지에서 한 실수의 이름과 까닭 */
+export const backText = (id: string, { label, wrong }: Found) => ({ title: MISTAKES[label].title, why: (wrong && MEASURED[id]?.[wrong - 1])?.why ?? MISTAKES[label].why })
+
+export const BACK_TEXTS = {
+  solved: { title: '풀면서 한 실수', text: '다 풀었어요. 다음에 비슷한 문제를 만나면 떠올려 보세요.' },
+  stuck: { title: '마지막 답에서 한 실수', text: '실력은 첫 제출로 이미 재었어요. 이것을 보고 다시 풀어도 잰 값은 그대로예요.' }
 }
 
 export const HELP_TEXTS = { open: '도움 보기', more: '도움 더 보기' }

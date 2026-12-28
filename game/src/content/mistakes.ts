@@ -1,9 +1,12 @@
-// 연습 문제마다 흔한 실수 둘. 차례는 problems의 wrong_1.py, wrong_2.py와 같다. 고치는 코드는 적지 않는다.
+// 문제마다 흔한 실수 둘. 차례는 problems의 wrong_1.py, wrong_2.py와 같다. 고치는 코드는 적지 않는다.
 import type { Label } from '../../engine/habits.ts'
 
-/** look: 어떤 입력에서 무엇을 볼지 묻는 첫 도움, why: 무엇이 어긋났는지 */
-export type Known = { label: Label; look: string; why: string }
+/** why: 무엇이 어긋났는지 */
+export type Mistake = { label: Label; why: string }
+/** look: 어떤 입력에서 무엇을 볼지 묻는 첫 도움 */
+export type Known = Mistake & { look: string }
 
+/** 연습 문제. 푸는 동안 도움말로 보인다. */
 export const KNOWN: Record<string, [Known, Known]> = {
   'bundle-price': [
     { label: 'near-sighted', look: '한 자루 값이 가장 싼 묶음을 먼저 사면, 남은 자루를 딱 맞게 살 수 있나요?', why: '싼 묶음부터 채우면 나머지를 비싸게 사거나 아예 못 사는 때가 있어요.' },
@@ -68,5 +71,73 @@ export const KNOWN: Record<string, [Known, Known]> = {
   'time-sheet': [
     { label: 'edge-missed', look: '시작한 시각과 끝난 시각이 똑같으면 몇 시간을 일한 것인가요?', why: '시작과 끝이 같은 근무를 하루가 아니라 0분으로 셌어요.' },
     { label: 'once-only', look: '500분을 일하면 쉬는 시간은 몇 번 빼나요?', why: '쉬는 시간을 근무마다 한 번만 뺐어요.' }
+  ]
+}
+
+/** 실력을 재는 문제. 다 푼 뒤나, 여러 번 막혀 창을 닫을 때만 보인다. */
+export const MEASURED: Record<string, [Mistake, Mistake]> = {
+  'repeat-call': [
+    { label: 'edge-missed', why: '정확히 `t`분이 지난 전화를 재문의로 세지 않았어요.' },
+    { label: 'condition-missed', why: '바로 전 전화가 아니라, 재문의가 아니었던 마지막 전화와 견줬어요.' }
+  ],
+  'card-trade': [
+    { label: 'set-drops-twins', why: '같은 카드를 가지고 같은 카드를 원하는 사람이 여럿인데 한 명으로 봤어요.' },
+    { label: 'counts-twice', why: '카드를 이미 바꾼 사람을 기다리는 사람에서 빼지 않았어요.' }
+  ],
+  'room-heat': [
+    { label: 'cut-average', why: '평균의 소수점 아래를 버려서 크기를 견준 결과가 달라졌어요.' },
+    { label: 'edge-missed', why: '평균과 온도가 똑같은 방까지 셌어요.' }
+  ],
+  'strong-rival': [
+    { label: 'condition-missed', why: '다른 로봇과 견줘야 하는데 자기 자신까지 넣었어요.' },
+    { label: 'set-drops-twins', why: '힘이 자기와 똑같은 다른 로봇까지 함께 뺐어요.' }
+  ],
+  'exit-guide': [
+    { label: 'condition-missed', why: '벽을 돌아가야 하는데 줄과 칸의 차이만으로 거리를 구했어요.' },
+    { label: 'edge-missed', why: '정확히 `t`번 만에 도착하는 사람을 세지 않았어요.' }
+  ],
+  'meeting-spot': [
+    { label: 'condition-missed', why: '두 사람이 모두 가야 하는데, 더 가까운 사람의 거리만 구했어요.' },
+    { label: 'condition-missed', why: '두 사람이 같은 쉼터로 가야 하는데 서로 다른 쉼터로 가도 된다고 봤어요.' }
+  ],
+  'day-work': [
+    { label: 'near-sighted', why: '온 차례대로 가장 비싼 일감을 맡겨서, 다른 사람이 할 일감이 없어졌어요.' },
+    { label: 'near-sighted', why: '비싼 일감만 먼저 골라 두어서, 자격이 모자라 못 하는 일감이 자리를 차지했어요.' }
+  ],
+  'photo-order': [
+    { label: 'near-sighted', why: '그날 가장 비싼 것부터 해서, 날짜가 급한 주문을 놓쳤어요.' },
+    { label: 'near-sighted', why: '날짜가 급한 것부터만 해서, 싼 주문이 비싼 주문의 자리를 차지했어요.' }
+  ],
+  'drone-battery': [
+    { label: 'near-sighted', why: '배터리가 있으면 바로 찍어서, 뒤에 오는 더 좋은 날에 쓸 배터리가 없었어요.' },
+    { label: 'condition-missed', why: '배터리가 가득 찬 뒤에도 계속 쌓인다고 봤어요.' }
+  ],
+  'trip-dinner': [
+    { label: 'near-sighted', why: '날마다 가장 좋은 것만 골라서, 뒷날의 더 좋은 음식을 놓쳤어요.' },
+    { label: 'condition-missed', why: '하루도 거르면 안 되는데, 거르는 날이 있어도 되는 것으로 셌어요.' }
+  ],
+  'notice-board': [
+    { label: 'condition-missed', why: '긴 낱말의 마지막 조각 뒤에 더 적을 수 있는데 바로 줄을 바꿨어요.' },
+    { label: 'condition-missed', why: '낱말 사이의 빈칸을 빼고 세어서 줄이 한 글자 넘쳤어요.' }
+  ],
+  'parcel-strip': [
+    { label: 'condition-missed', why: '글자 수가 두 자리일 수 있는데 한 자리만 읽었어요.' },
+    { label: 'condition-missed', why: '끝이 찢어진 쪽지도 남은 글자만큼 담았어요.' }
+  ],
+  'kitchen-board': [
+    { label: 'condition-missed', why: '가져갈 주문이 없던 일도 되돌릴 일로 셌어요.' },
+    { label: 'condition-missed', why: '요리사가 가져간 일은 되돌리지 않고, 들어온 주문만 취소했어요.' }
+  ],
+  'market-tags': [
+    { label: 'condition-missed', why: '물건이 있는지만 보고, 바뀌기 전의 가격표로 팔았어요.' },
+    { label: 'one-side', why: '가격이 내려갈 때만 가격표를 바꾸고, 올라갈 때는 옛 가격을 썼어요.' }
+  ],
+  'stage-carpets': [
+    { label: 'edge-missed', why: '카펫의 오른쪽 끝에 있는 얼룩을 가리지 못한 것으로 셌어요.' },
+    { label: 'condition-missed', why: '얼룩이 있는 곳만 덮으면 되는데 무대를 똑같이 나누어 덮었어요.' }
+  ],
+  'lantern-oil': [
+    { label: 'condition-missed', why: '등불에 이미 든 기름은 옮길 수 없는데 모두 한데 모아 나눴어요.' },
+    { label: 'counts-twice', why: '창고의 기름은 나누어 써야 하는데, 등불마다 모두 받는다고 봤어요.' }
   ]
 }

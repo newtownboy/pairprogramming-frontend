@@ -5,15 +5,17 @@ import judge from '../engine/python/judge.py?raw'
 import tracer from '../engine/python/tracer.py?raw'
 import cases from '../problems/cases.py?raw'
 import { again } from './again.ts'
-import { KNOWN } from './content/mistakes.ts'
+import { KNOWN, MEASURED } from './content/mistakes.ts'
 import { startPython } from './python.ts'
 
 const post = self.postMessage.bind(self)
 const sources = import.meta.glob<string>(['../problems/*/generate.py', '../problems/*/solution.py', '../problems/*/wrong_?.py'], { query: '?raw', import: 'default' })
 
+const mistakesOf = (id: string) => KNOWN[id] ?? MEASURED[id]
+
 /** 채점에 쓰는 파일. 고른 문제 것만 읽는다. */
 async function filesOf(id: string) {
-  const names = ['generate.py', 'solution.py', ...KNOWN[id] ? ['wrong_1.py', 'wrong_2.py'] : []]
+  const names = ['generate.py', 'solution.py', ...mistakesOf(id) ? ['wrong_1.py', 'wrong_2.py'] : []]
   const found = await again(() => Promise.all(names.map(async (name) => [name, await sources[`../problems/${id}/${name}`]()])))
   return JSON.stringify({ 'cases.py': cases, ...Object.fromEntries(found) })
 }
@@ -36,11 +38,12 @@ startPython().then((python) => {
     const reading = (verdict: string) => { try { return JSON.parse(read(data.code, 'letter', verdict, data.statement)) } catch { return { labels: [], habits: [] } } }
     // 시간이 넘으면 이 Worker를 끝내므로, 느릴 때의 이름표를 먼저 알려 둔다.
     post({ type: 'reading', reading: reading('slow') })
-    // 연습 문제에서 맞지 않은 답은 흔한 오답과도 견준다.
+    // 맞지 않은 답은 흔한 오답과도 견준다. 모의고사 문제에는 아직 견줄 글이 없다.
     const compared = (verdict: string) => {
-      if (!KNOWN[data.id] || data.only || verdict !== 'wrong' && verdict !== 'error') return null
+      const both = mistakesOf(data.id)
+      if (!both || data.only || verdict !== 'wrong' && verdict !== 'error') return null
       begin(0, 0, 5)
-      try { return JSON.parse(compare(data.code, verdict, data.statement, data.function, JSON.stringify(data.examples), files, JSON.stringify(KNOWN[data.id].map((each) => each.label)))) } catch { return null }
+      try { return JSON.parse(compare(data.code, verdict, data.statement, data.function, JSON.stringify(data.examples), files, JSON.stringify(both.map((each) => each.label)))) } catch { return null }
     }
     const begin = (index: number, total: number, limit: number) => post({ type: 'case', index, total, limitMs: limit * 1000 })
     const result = JSON.parse(run(data.code, data.function, JSON.stringify(data.examples), files, begin, data.only))

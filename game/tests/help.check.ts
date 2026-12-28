@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { helped, LABELS, openHabits, submitted, type Label, type Reading } from '../engine/habits.ts'
-import { advise, helps, nextLetters } from '../engine/help.ts'
-import { PROBLEMS, type Attempt, type Skill } from '../engine/skill.ts'
+import { advise, helps, lookBack, nextLetters } from '../engine/help.ts'
+import { forecast, growth, judged, look, openProblem, PROBLEMS, samples, type Attempt, type Skill } from '../engine/skill.ts'
 import { helpSteps, KIND_NAMES, LETTERS, MISTAKES, TOWN_SYNTAX, WHY_TEXTS } from '../src/content/index.ts'
 import { POSTS } from '../src/mail.ts'
 
@@ -61,6 +61,43 @@ test('예시를 모두 맞힌 뒤에는 예시를 다시 보라고 하지 않는
     assert.match(hidden[0], /^예시/)
     assert.notDeepEqual(shown, hidden)
   }
+})
+
+// --- 돌아보기 ----------------------------------------------------------
+
+test('유리병 편지는 두 번 막혀 닫거나 다 푼 뒤에만 실수를 돌아본다', () => {
+  const edge = reading('edge-missed'), twice = reading('counts-twice'), unknown = reading()
+  const back = (...from: Parameters<typeof lookBack>) => lookBack(...from).map((each) => each.label)
+  assert.deepEqual(back('exit-guide', [], false, false), [])
+  assert.deepEqual(back('exit-guide', [edge], false, false), [], '한 번 막힌 뒤에는 아직')
+  assert.deepEqual(back('exit-guide', [twice, edge], false, false), ['edge-missed'], '마지막 답의 실수만')
+  assert.deepEqual(back('exit-guide', [edge], true, false), ['edge-missed'], '전에 막힌 적이 있으면 두 번째다')
+  assert.deepEqual(back('exit-guide', [], true, false), [], '이번에 내지 않았으면 보일 것이 없다')
+  assert.deepEqual(back('exit-guide', [edge, unknown], false, false), [], '모르면 비운다')
+  assert.deepEqual(back('exit-guide', [edge], false, true), ['edge-missed'])
+  assert.deepEqual(back('exit-guide', [edge, twice, edge, unknown], false, true), ['edge-missed', 'counts-twice'], '최근 것부터 한 번씩')
+  assert.deepEqual(back('exit-guide', [], false, true), [])
+  // 연습 편지에는 도움말이 따로 있고, 모의고사는 결과 화면에서 보인다.
+  for (const [id, [, purpose]] of Object.entries(PROBLEMS)) assert.equal(back(id, [edge, edge], false, true).length > 0, purpose === 'day0' || purpose === 'day7', id)
+})
+
+test('실수를 돌아본 뒤에 낸 답은 실력, 합격 어림, 늘었는지를 바꾸지 않는다', () => {
+  const skill: Skill = {}
+  const first = (id: string, right: boolean, at: number) => { openProblem(skill, id, at); look(skill, id, 5000, 0); judged(skill, id, right, at) }
+  first('exit-guide', false, T)
+  judged(skill, 'exit-guide', false, T + 1)
+  // 두 번 막혔으니 여기부터 실수를 볼 수 있다. 첫 제출은 이미 적혔다.
+  assert.ok(lookBack('exit-guide', [reading('edge-missed'), reading('edge-missed')], false, false).length)
+  const seen = () => structuredClone([samples(skill), forecast(samples(skill), 'normal'), growth(samples(skill))])
+  const before = seen()
+  look(skill, 'exit-guide', 5000, 0)
+  judged(skill, 'exit-guide', false, T + 2)
+  judged(skill, 'exit-guide', true, T + 3)
+  assert.deepEqual(seen(), before)
+  assert.deepEqual([skill['exit-guide'].first, skill['exit-guide'].solved], [false, T + 3])
+  // 7일 뒤 문제는 처음 보는 문제라 그 첫 제출로 새로 잰다.
+  first('meeting-spot', true, T + 7 * DAY)
+  assert.deepEqual(samples(skill).map(({ id, right }) => [id, right]), [['exit-guide', false], ['meeting-spot', true]])
 })
 
 // --- 다음 편지 ---------------------------------------------------------
