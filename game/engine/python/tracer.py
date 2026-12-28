@@ -253,6 +253,8 @@ class Code:
 
 
 class Tracer:
+    most = STEPS
+
     def __init__(self, code, printed, emit):
         self.code, self.printed, self.emit = code, printed, emit
         self.now = {}
@@ -298,7 +300,7 @@ class Tracer:
         more = {**(more or {}), **self.printed.take()}
         self.chars += len(more.get("out", ""))
         self.steps += 1
-        full = "steps" if self.steps >= STEPS else "size" if self.chars > CHARS else None
+        full = "steps" if self.steps >= self.most else "size" if self.chars > CHARS else None
         # 답안의 except가 Stop을 삼키면 끝났다는 말이 오지 않으므로, 마지막 단계에 까닭을 함께 적는다.
         if full:
             more["full"] = full
@@ -306,9 +308,12 @@ class Tracer:
         if full:
             self.halt(full)
 
+    def skips(self, code):
+        return code.co_name.startswith("<")
+
     def __call__(self, frame, event, arg):
         code = frame.f_code
-        if code.co_filename != FILE or code.co_name.startswith("<"):
+        if code.co_filename != FILE or self.skips(code):
             return None
         if event == "call":
             self.now[id(frame)] = None
