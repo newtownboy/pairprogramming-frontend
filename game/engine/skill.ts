@@ -9,12 +9,12 @@ export type Purpose = 'practice' | 'day0' | 'day7' | 'mock'
 
 /** 문제의 유형과 용도. problems/의 hidden.json과 같다. 유형은 힌트가 되므로 화면에는 그 문제를 푼 뒤에만 보인다. */
 export const PROBLEMS: Record<string, [Kind, Purpose]> = {
-  'coupon-use': ['hash', 'practice'], 'repeat-call': ['hash', 'day0'], 'card-trade': ['hash', 'day7'], 'stamp-rally': ['hash', 'practice'],
+  'coupon-use': ['hash', 'practice'], 'repeat-call': ['hash', 'day0'], 'card-trade': ['hash', 'day7'], 'stamp-rally': ['hash', 'practice'], 'lunch-tags': ['hash', 'practice'],
   'room-heat': ['grid', 'day0'], 'strong-rival': ['grid', 'day7'], 'office-seats': ['grid', 'practice'], 'sign-board': ['grid', 'practice'],
-  'exit-guide': ['bfs', 'day0'], 'meeting-spot': ['bfs', 'day7'], 'slope-walk': ['bfs', 'practice'], 'contact-chain': ['bfs', 'practice'],
+  'exit-guide': ['bfs', 'day0'], 'meeting-spot': ['bfs', 'day7'], 'slope-walk': ['bfs', 'practice'], 'contact-chain': ['bfs', 'practice'], 'chat-rooms': ['bfs', 'practice'],
   'day-work': ['greedy', 'day0'], 'photo-order': ['greedy', 'day7'], 'fridge-repair': ['greedy', 'practice'], 'gift-wrap': ['greedy', 'practice'],
   'drone-battery': ['dp', 'day0'], 'trip-dinner': ['dp', 'day7'], 'snow-slope': ['dp', 'practice'], 'bundle-price': ['dp', 'practice'],
-  'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'],
+  'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'], 'drying-ring': ['code', 'practice'],
   'kitchen-board': ['stack', 'day0'], 'market-tags': ['stack', 'day7'], 'roof-lights': ['stack', 'practice'], 'jam-jars': ['stack', 'practice'],
   'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice'],
   'quiz-score': ['code', 'mock'], 'clay-balls': ['stack', 'mock'], 'hall-booking': ['dp', 'mock'], 'village-humming': ['hash', 'mock'],

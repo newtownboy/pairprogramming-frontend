@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { DAY_MS, openMail, openPost, passGoals, POSTS, solvePost, tryPost, waiting, type Mail } from '../src/mail.ts'
+import { PROBLEMS } from '../engine/skill.ts'
 import { LETTERS } from '../src/content/letters.ts'
 
 const START = Date.parse('2026-12-25T21:00:00+09:00')
@@ -39,6 +40,19 @@ test('연습 편지의 남은 하나는 3일 뒤에 온다', () => {
   assert.deepEqual(ids(mail, START), ['room-heat', 'office-seats'])
   assert.deepEqual(ids(mail, START + 3 * DAY_MS - 1), ['room-heat', 'office-seats'])
   assert.deepEqual(ids(mail, START + 3 * DAY_MS), ['room-heat', 'office-seats', 'sign-board'])
+})
+
+test('이어지는 연습 편지는 앞 문제를 푼 다음 날에 온다', () => {
+  const after = POSTS.filter((each) => each.kind === 'order' && 'solved' in each.after)
+  assert.ok(after.length)
+  for (const { id, after: from } of after) {
+    const mail = openMail(null, START), before = (from as { solved: string }).solved
+    assert.equal(PROBLEMS[before][1], 'practice', id)
+    assert.equal(PROBLEMS[before][0], PROBLEMS[id][0], id)
+    solvePost(mail, before, START)
+    assert.ok(!ids(mail, START + DAY_MS - 1).includes(id), id)
+    assert.ok(ids(mail, START + DAY_MS).includes(id), id)
+  }
 })
 
 test('heapq는 선물 상자에서 먼저 배우고, 그 문제를 푼 뒤에 측정 문제가 온다', () => {

@@ -1,0 +1,13 @@
+{
+  "id": "drying-ring",
+  "version": 1,
+  "title": "빙글 도는 건조대",
+  "function": "solution",
+  "params": [{"name": "hooks", "type": "int"}, {"name": "dry", "type": "int"}, {"name": "orders", "type": "string[]"}],
+  "returns": "string[]",
+  "solve_minutes": 35,
+  "examples": [
+    {"args": [4, 5, ["HANG 1 sock", "TURN 3", "TAKE 0", "TURN 2", "TAKE 2", "TAKE 2"]], "expected": ["-", "sock", "-"], "explain": "1번 자리에 건 양말은 3칸 돌아 0번 자리로 갑니다. 아직 5칸이 안 되어 걷지 못합니다. 2칸 더 돌면 2번 자리에 있고 모두 5칸을 돌아서 걷습니다. 그 고리는 이제 비었습니다."},
+    {"args": [3, 1, ["HANG 0 hat", "TURN 4", "HANG 1 cap", "HANG 0 cap", "TAKE 1", "TAKE 0"]], "expected": ["hat", "-"], "explain": "4칸을 돌면 모자는 1번 자리에 있습니다. 거기에는 이미 모자가 걸려 있어 cap을 걸지 못하고, 빈 0번 자리에 겁니다. 그 뒤로 돌지 않았으니 cap은 덜 말랐습니다."}
+  ]
+}

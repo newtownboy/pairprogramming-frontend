@@ -12,6 +12,10 @@ export const KNOWN: Record<string, [Known, Known]> = {
     { label: 'near-sighted', look: '한 자루 값이 가장 싼 묶음을 먼저 사면, 남은 자루를 딱 맞게 살 수 있나요?', why: '싼 묶음부터 채우면 나머지를 비싸게 사거나 아예 못 사는 때가 있어요.' },
     { label: 'once-only', look: '묶음이 한 가지뿐이고 두 번 사야 할 때는 답이 얼마로 나오나요?', why: '같은 묶음을 여러 번 살 수 있는데 한 번씩만 샀어요.' }
   ],
+  'chat-rooms': [
+    { label: 'condition-missed', look: '오늘 소식을 들은 사람이 오늘 바로 다른 대화방에서 이야기를 꺼내나요?', why: '오늘 새로 알게 된 사람을 내일이 아니라 오늘부터 아는 사람으로 셌어요.' },
+    { label: 'condition-missed', look: '대화방에서 이야기가 나왔는데 모두 이미 알고 있었다면, 그날도 답에 들어가나요?', why: '새로 알게 된 사람이 없는 날까지 마지막 날로 셌어요.' }
+  ],
   'contact-chain': [
     { label: 'one-way', look: '`[1, 2]`가 있고 2번이 먼저 소식을 알면, 1번도 소식을 듣나요?', why: '서로 연락처를 아는 사이인데 한쪽으로만 소식을 전했어요.' },
     { label: 'counts-twice', look: '처음 아는 두 사람이 같은 친구에게 소식을 전하면, 그 친구를 몇 번 세나요?', why: '처음 아는 사람마다 따로 세어서 겹치는 사람을 여러 번 셌어요.' }
@@ -19,6 +23,10 @@ export const KNOWN: Record<string, [Known, Known]> = {
   'coupon-use': [
     { label: 'counts-twice', look: '같은 번호가 두 번 들어오면 두 번째에는 얼마를 할인하나요?', why: '이미 쓴 쿠폰을 다시 할인했어요.' },
     { label: 'condition-missed', look: '쿠폰 하나를 쓴 뒤에 번호와 금액이 아직 서로 짝이 맞나요?', why: '번호만 지우고 금액은 그대로 두어서, 뒤의 번호가 다른 금액과 짝이 됐어요.' }
+  ],
+  'drying-ring': [
+    { label: 'condition-missed', look: '건조대가 한 칸 돌면 0번 자리에는 어느 고리가 와 있나요? 고리 세 개로 그려 보세요.', why: '건조대가 도는 방향을 거꾸로 세어서 다른 고리를 봤어요.' },
+    { label: 'condition-missed', look: '이미 빨래가 걸린 고리에 또 걸라고 하면 어떻게 되나요?', why: '빨래가 걸려 있는 고리에 새 빨래를 걸어서, 앞의 빨래가 사라졌어요.' }
   ],
   'ferry-wait': [
     { label: 'edge-missed', look: '항구에 도착한 바로 그 시각에 배가 떠나면, 그 배를 타나요?', why: '도착한 시각과 같은 시각의 배를 놓친 것으로 봤어요.' },
@@ -39,6 +47,10 @@ export const KNOWN: Record<string, [Known, Known]> = {
   'light-sign': [
     { label: 'condition-missed', look: '"F"를 누른 뒤에 "L 1"을 누르면 글자는 어느 쪽으로 움직이나요? 짧은 글자로 그려 보세요.', why: '줄을 뒤집은 뒤에도 미는 방향을 처음처럼 셌어요.' },
     { label: 'condition-missed', look: '글자가 3개인데 "L 5"를 누르면 몇 칸을 민 것과 같나요?', why: '미는 칸이 글자 수보다 많을 때 한 바퀴를 돈다는 것을 빼먹었어요.' }
+  ],
+  'lunch-tags': [
+    { label: 'counts-twice', look: '한 사람이 다른 메뉴로 마음을 바꾸면 이름표는 모두 몇 개인가요?', why: '전에 붙인 이름표를 떼지 않아서, 한 사람을 여러 번 셌어요.' },
+    { label: 'condition-missed', look: '1등 메뉴에서 이름표 하나를 떼면, 가장 많은 이름표 수는 늘 그대로인가요?', why: '가장 많은 이름표 수가 늘어나는 때만 보고, 줄어드는 때를 빠뜨렸어요.' }
   ],
   'office-seats': [
     { label: 'condition-missed', look: '이미 사람이 앉아 있는 자리도 답에 들어가나요?', why: '빈자리만 세어야 하는데 사람이 앉은 자리까지 셌어요.' },

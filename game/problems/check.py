@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noqa: E402
 
 TYPES = ("grid", "hash", "bfs", "greedy", "dp", "code", "stack", "search")
-PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
+PURPOSES = {"practice": 2, "day0": 1, "day7": 1}  # 연습은 이보다 많아도 된다
 MOCK_LEVELS = [1, 2, 2, 3]  # 모의고사 한 벌의 난이도. 쉬움 하나, 보통 둘, 어려움 하나
 MOCK_MINUTES = 120  # 한 벌의 풀이 시간을 더한 값은 이만큼까지
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
@@ -185,7 +185,7 @@ def fails(solution, args, expected):
 
 
 def check_set(rows):
-    """유형마다 연습 2개, 첫날 측정 1개, 7일 뒤 측정 1개가, 모의고사는 벌마다 고르게 짜였는지 본다."""
+    """유형마다 연습 2개 이상, 첫날 측정 1개, 7일 뒤 측정 1개가, 모의고사는 벌마다 고르게 짜였는지 본다."""
     errors = []
     for kind in sorted({r["type"] for r in rows} - set(TYPES)):
         errors.append(f"모르는 유형: {kind}")
@@ -193,7 +193,7 @@ def check_set(rows):
         mine = [r for r in rows if r["type"] == kind]
         for purpose, count in PURPOSES.items():
             found = sum(r["purpose"] == purpose for r in mine)
-            if found != count:
+            if found < count or purpose != "practice" and found > count:
                 errors.append(f"{kind}의 {purpose} 문제가 {found}개(필요 {count}개)")
         if len({r["solve_minutes"] for r in mine if r["purpose"] in ("day0", "day7")}) > 1:
             errors.append(f"{kind}의 측정 문제끼리 풀이 시간이 다름")
