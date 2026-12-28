@@ -54,8 +54,10 @@ export class Letter {
     this.text.setAttribute('role', 'status')
     this.helps.setAttribute('role', 'status')
     this.setAid(null)
+    const close = button('btn btn-quiet', '', () => this.leave())
+    close.append(el('span', 'if-wide', '섬으로 돌아가기'), el('span', 'if-narrow', '닫기'))
     this.el = el('section', 'exam',
-      el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), button('btn btn-quiet', '섬으로 돌아가기', () => this.leave())),
+      el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), close),
       el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, this.helps, el('div', 'exam-foot', this.button, this.peek, this.help))))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })

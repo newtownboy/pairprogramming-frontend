@@ -4,7 +4,13 @@ html, body { margin: 0; height: 100%; }
 .exam { position: fixed; inset: 0; z-index: 20; margin: auto; width: min(1120px, calc(100% - 32px)); height: min(740px, calc(100% - 32px)); display: flex; flex-direction: column; background: var(--ink); color: var(--paper); font: 15px/1.6 var(--text); box-shadow: 0 0 0 100vmax rgb(4 30 40 / .62); }
 .exam-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; }
 .exam-top h2 { margin: 0; font: 400 22px/1.2 var(--title); }
-.exam-top .btn { color: var(--paper); }
+.exam-top .btn { color: var(--paper); flex: none; }
+/* 좁거나 낮은 화면에서는 머리를 한 줄로 줄인다. */
+.if-narrow { display: none; }
+@media (max-width: 760px), (max-height: 300px) {
+  .if-wide { display: none; } .if-narrow { display: inline; }
+  .exam:not(.pier) .exam-top { padding: 6px 12px 6px 16px; } .exam:not(.pier) .exam-top h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+}
 .exam-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
 .exam-text { overflow: auto; padding: 18px 22px; background: var(--paper); color: var(--ink); }
 .exam-text h3 { margin: 18px 0 6px; font-size: 16px; } .exam-text p { margin: 0 0 10px; } .exam-text :is(ul, ol) { margin: 0 0 10px; padding-left: 20px; }
