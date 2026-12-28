@@ -1,15 +1,19 @@
+import { ISLANDS } from '../engine/islands.ts'
+import { wanted } from '../engine/wanted.ts'
 import type { FarmStatus } from '../engine/world.ts'
 import type { Status } from './messages.ts'
 import type { IslandEvent } from './shared/island.ts'
 
 const MINUTE = 60000
 /** 첫 섬의 형편 */
-type Any = Pick<Status, 'time' | 'owned' | 'robots'>
+type Any = Pick<Status, 'time' | 'owned' | 'robots' | 'goal' | 'shop'>
 type Farm = Any & Pick<FarmStatus, 'prices' | 'fullPrices'>
 /** 새 코드가 제 할 일을 보여 줄 때까지 기다리는 시간 */
 const SETTLE = 40000
 /** 한 도움말을 치운 뒤 다음 도움말까지 */
 const REST = 60000
+/** 목표에 필요한 것을 살 수 있는데도 안 사면, 이만큼 뒤에 한 번 말한다. */
+const UNBOUGHT = 2 * MINUTE
 /** 같은 도움말을 다시 꺼내기까지 */
 const AGAIN = 6 * MINUTE
 
@@ -43,6 +47,8 @@ export class Coach {
   /** 갈림길 섬에서 마지막으로 소포를 건네거나 해류를 탄 때 */
   private earnedAt = 0
   private errors = { line: -1, times: 0 }
+  /** 지금 목표에 필요한 것을 살 수 있게 된 때. 목표마다 한 번만 말한다. */
+  private buyable = { goal: -1, at: 0, told: false }
 
   /** 새 코드를 넣었다. */
   applied(time: number, codes: (string | null | undefined)[] = []) {
@@ -90,27 +96,42 @@ export class Coach {
     }
     while (this.meets[0] < time - MINUTE) this.meets.shift()
     while (this.planted[0]?.at < time - MINUTE) this.planted.shift()
-    this.watch(events, status, () => this.look(status), () => this.weigh(status))
+    this.watch('farm', events, status, () => this.look(status), () => this.weigh(status))
   }
 
   /** 갈림길 섬에서 있었던 일 */
   hearTown(events: IslandEvent[], status: Any) {
     for (const { type, at, kind } of events) if (type === 'give' || kind === 'drift') this.earnedAt = at
-    this.watch(events, status, () => this.lookTown(status))
+    this.watch('town', events, status, () => this.lookTown(status))
   }
 
   /** 두 섬이 같은 부분. 최근 1분의 일을 모으고, 말을 걸 때가 됐으면 look에게 묻는다. */
-  private watch(events: IslandEvent[], { time, robots }: Any, look: () => string | undefined, weigh = () => {}) {
+  private watch(island: string, events: IslandEvent[], status: Any, look: () => string | undefined, weigh = () => {}) {
+    const { time, robots } = status
     this.events.push(...events)
     while (this.events[0]?.at < time - MINUTE) this.events.shift()
     weigh()
+    const unbought = this.unbought(island, status)
     robots.forEach(({ working }, i) => { this.doneSince[i] = working !== 'done' ? Infinity : this.doneSince[i] < Infinity ? this.doneSince[i] : time })
 
     if (this.tip || time < this.restUntil) return
+    if (unbought) {
+      this.told.delete('unbought')
+      this.tell('unbought', time)
+      this.buyable.told = true
+      return
+    }
     if (this.doneSince.some((at) => time - at > 20000)) return this.tell(this.misstep(2) ?? 'finished', time)
     if (time - this.since < SETTLE || !robots.some((each) => each.working === 'running')) return
     const found = look()
     if (found) this.tell(found, time)
+  }
+
+  private unbought(island: string, { time, goal, owned, shop }: Any) {
+    if (goal !== this.buyable.goal) this.buyable = { goal, at: time, told: false }
+    const ready = wanted(ISLANDS[island], owned, goal).some(({ item }) => shop.some(({ id, affordable }) => id === item.id && affordable))
+    if (!ready) this.buyable.at = time
+    return !this.buyable.told && time - this.buyable.at >= UNBOUGHT
   }
 
   private fails(kind: string) { return this.events.filter((each) => each.type === 'fail' && each.kind === kind).length }

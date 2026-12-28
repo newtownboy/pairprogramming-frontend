@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Town } from '../engine/town.ts'
+import { Town, town } from '../engine/town.ts'
 import { open } from '../scripts/node-engine.ts'
 import { CODES, RIDES } from '../scripts/play-town.ts'
 import { Coach } from '../src/coach.ts'
@@ -18,7 +18,7 @@ async function tips(code: string, buys: string[] = [], seconds = 150, friends = 
   coach.applied(0)
   for (let s = 0; s < seconds; s++) {
     await game.advance(1000)
-    coach.hearTown(town.takeEvents(), { time: town.time, owned: [...town.owned], robots: game.runners.map(({ working }) => ({ working })) } as never)
+    coach.hearTown(town.takeEvents(), { time: town.time, owned: [...town.owned], goal: town.goal, shop: town.shop(), robots: game.runners.map(({ working }) => ({ working })) } as never)
     if (coach.tip && !found.includes(coach.tip)) found.push(coach.tip)
   }
   return found
@@ -42,7 +42,7 @@ test('갈림길 섬에서 막힌 상황을 알아챈다', async () => {
 
 test('물에 잠긴 길로 자꾸 다니면 알아챈다', () => {
   const coach = new Coach()
-  const hear = (time: number, owned: string[]) => coach.hearTown([{ at: time, type: 'move', kind: 'swim', robot: 0, x: 0, y: 0 }, { at: time, type: 'give', robot: 0, x: 0, y: 0 }], { time, owned, robots: [{ working: 'running' }] } as never)
+  const hear = (time: number, owned: string[]) => coach.hearTown([{ at: time, type: 'move', kind: 'swim', robot: 0, x: 0, y: 0 }, { at: time, type: 'give', robot: 0, x: 0, y: 0 }], { time, owned, goal: 0, shop: [], robots: [{ working: 'running' }] } as never)
   for (let s = 0; s < 60; s += 4) hear(s * 1000, [])
   assert.equal(coach.tip, null)
   hear(60000, ['map'])
@@ -55,6 +55,17 @@ test('갈림길 섬에서 잘 도는 코드에는 말을 걸지 않는다', asyn
 })
 
 test('꺼낼 수 있는 도움말마다 갈림길 섬의 글이 있다', () => {
-  for (const id of ['finished', 'lost', 'rock', 'wrongHome', 'emptyHands', 'sameParcel', 'full', 'oldMap', 'wander', 'slower', 'sameError']) assert.ok(TOWN_SITUATIONS[id], id)
-  assert.equal(Object.keys(TOWN_SITUATIONS).length, 11)
+  for (const id of ['finished', 'lost', 'rock', 'wrongHome', 'emptyHands', 'sameParcel', 'full', 'oldMap', 'wander', 'slower', 'sameError', 'unbought']) assert.ok(TOWN_SITUATIONS[id], id)
+  assert.equal(Object.keys(TOWN_SITUATIONS).length, 12)
+})
+
+test('목표에 필요한 것을 살 수 있는데 안 사면 2분 뒤에 한 번만 말한다', () => {
+  const goal = town.goals.findIndex(({ id }) => id === 'full'), coach = new Coach(), said: number[] = []
+  for (let s = 0; s < 1200; s++) {
+    const shop = [{ id: 'bag', affordable: s >= 60 }], time = s * 1000
+    coach.hearTown([{ at: time, type: 'give', robot: 0, x: 0, y: 0 }], { time, owned: ['town2', 'map'], goal, shop, robots: [{ working: 'running' }] } as never)
+    if (coach.tip) { said.push(s); assert.equal(coach.tip, 'unbought'); coach.applied(time) }
+  }
+  assert.equal(said.length, 1)
+  assert.ok(said[0] >= 179 && said[0] <= 181, String(said))
 })

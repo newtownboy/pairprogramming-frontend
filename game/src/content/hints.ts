@@ -191,6 +191,14 @@ export const SITUATIONS: Record<string, Situation> = {
       example: 'colors = ["빨강", "노랑"]\nfor i in range(4):\n    print(colors[i % 2])'
     }
   },
+  unbought: {
+    when: '목표에 필요한 것을 살 수 있는데 2분 넘게 안 샀다. 목표마다 한 번만 말한다',
+    say: '목표에 필요한 것을 이제 살 수 있어요.',
+    hint: {
+      ask: '업그레이드에서 "목표" 깃발이 붙은 카드를 보셨나요?',
+      way: '그 카드를 누르면 바로 사요. 다른 것을 먼저 모으고 싶으면 그대로 두어도 괜찮아요.'
+    }
+  },
   crowded: {
     when: '밭이 5×5인데 산딸기 말고는 씨앗이 하나뿐이고, 가장 많이 판 작물의 시세가 제값의 60%보다 낮다',
     say: '밭은 넓어졌는데 한 가지만 파니 값이 떨어졌어요.',

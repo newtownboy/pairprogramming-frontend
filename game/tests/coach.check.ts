@@ -20,7 +20,7 @@ async function tips(code: string, buys: string[], seconds: number, codes: string
     if (s === 5) for (const id of late) assert.ok(await game.buy(id), id)
     await game.advance(1000)
     coach.hear(world.takeEvents(), {
-      time: world.time, owned: [...world.owned], prices: world.prices(), fullPrices: world.fullPrices(),
+      time: world.time, owned: [...world.owned], goal: world.goal, shop: world.shop(), prices: world.prices(), fullPrices: world.fullPrices(),
       robots: game.runners.map(({ working }) => ({ working }))
     } as never, world.width, world.height)
     if (coach.tip && !found.includes(coach.tip)) found.push(coach.tip)
@@ -65,7 +65,7 @@ test('밭을 넓힌 뒤 값이 떨어져 덜 벌면 코드가 아니라 값을 �
 
   const coach = new Coach(), wheat = (price: number, field: string[]) => {
     const events = [{ at: 1000, type: 'harvest', kind: 'wheat', robot: 0, x: 0, y: 0 }]
-    coach.hear(events as never, { time: 1000, owned: field, prices: { berry: 10, wheat: price }, fullPrices: { berry: 10, wheat: 30 }, robots: [{ working: 'running' }] } as never, 5, 5)
+    coach.hear(events as never, { time: 1000, owned: field, goal: 0, shop: [], prices: { berry: 10, wheat: price }, fullPrices: { berry: 10, wheat: 30 }, robots: [{ working: 'running' }] } as never, 5, 5)
     coach.tell('slower', 1000)
     const { tip } = coach
     coach.applied(1000)
