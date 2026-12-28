@@ -6,6 +6,7 @@ const LATER = '못 풀어도 잃는 것은 없어요. 편지는 우편함에서 
 
 export const LETTERS: Record<string, LetterText> = {
   'stamp-rally': { from: '체험관 관장', title: '기념품을 누구에게 줄까요', body: `방문 기록이 길어서 누가 기념품을 받을 차례인지 못 찾겠어요.\n\n${LATER}` },
+  'lunch-tags': { from: '점심 당번', title: '오늘 1등 메뉴는 몇 가지일까요', body: `다들 마음을 자꾸 바꿔서 이름표가 쉴 새 없이 옮겨 다녀요. 1등이 여럿이면 가위바위보를 해야 해요.\n\n기념품을 셀 때처럼 사람마다 기억할 것이 있어요.\n\n${LATER}` },
   'office-seats': { from: '새로 온 동료', title: '어디에 앉으면 좋을까요', body: `자리표를 보고 함께 앉기 좋은 자리를 세어 주세요.\n\n${LATER}` },
   'sign-board': { from: '간판 가게 주인', title: '간판에 불이 몇 개 켜졌나요', body: `스위치를 하도 많이 눌러서 지금 어떤 모양인지 모르겠어요.\n\n${LATER}` },
   'slope-walk': { from: '산책 모임', title: '숨차지 않은 길을 찾아요', body: `가파른 곳을 피해 가장 적게 걷는 길을 알고 싶어요.\n\n${LATER}` },

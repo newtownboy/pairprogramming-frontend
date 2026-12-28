@@ -48,6 +48,10 @@ export const KNOWN: Record<string, [Known, Known]> = {
     { label: 'condition-missed', look: '"F"를 누른 뒤에 "L 1"을 누르면 글자는 어느 쪽으로 움직이나요? 짧은 글자로 그려 보세요.', why: '줄을 뒤집은 뒤에도 미는 방향을 처음처럼 셌어요.' },
     { label: 'condition-missed', look: '글자가 3개인데 "L 5"를 누르면 몇 칸을 민 것과 같나요?', why: '미는 칸이 글자 수보다 많을 때 한 바퀴를 돈다는 것을 빼먹었어요.' }
   ],
+  'lunch-tags': [
+    { label: 'counts-twice', look: '한 사람이 다른 메뉴로 마음을 바꾸면 이름표는 모두 몇 개인가요?', why: '전에 붙인 이름표를 떼지 않아서, 한 사람을 여러 번 셌어요.' },
+    { label: 'condition-missed', look: '1등 메뉴에서 이름표 하나를 떼면, 가장 많은 이름표 수는 늘 그대로인가요?', why: '가장 많은 이름표 수가 늘어나는 때만 보고, 줄어드는 때를 빠뜨렸어요.' }
+  ],
   'office-seats': [
     { label: 'condition-missed', look: '이미 사람이 앉아 있는 자리도 답에 들어가나요?', why: '빈자리만 세어야 하는데 사람이 앉은 자리까지 셌어요.' },
     { label: 'square-only', look: '가로 2칸, 세로 3칸인 사무실에서는 반복이 몇 번씩 도나요?', why: '칸의 수 자리에 줄의 수를 써서, 가로와 세로가 다르면 어긋나요.' }
