@@ -58,7 +58,7 @@ export class Letter {
     close.append(el('span', 'if-wide', '섬으로 돌아가기'), el('span', 'if-narrow', '닫기'))
     this.el = el('section', 'exam',
       el('div', 'exam-top', el('h2', '', `${label}: ${problem.title}`), close),
-      el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), this.text, this.helps, el('div', 'exam-foot', this.button, this.peek, this.help))))
+      el('div', 'exam-body', paperText(paper), el('div', 'exam-code', editor, createKeys((key) => this.editor.type(key)), el('div', 'exam-told', this.text, this.helps), el('div', 'exam-foot', this.button, this.peek, this.help))))
     this.el.setAttribute('role', 'dialog')
     this.el.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.defaultPrevented) this.leave() })
     this.el.setAttribute('aria-label', label)
@@ -109,7 +109,9 @@ export class Letter {
     const { steps, start, onOpen } = this.aid!, shown = this.helps.childElementCount
     const until = Math.min(shown ? shown + 1 : start, steps.length)
     this.helps.append(...steps.slice(shown, until).map((step) => { const text = el('p', ''); text.append(rich(step)); return text }))
-    this.helps.scrollTop = this.helps.scrollHeight
+    // 좁은 화면에서는 코드 칸을 먼저 맞추고, 그 안에서 방금 연 글까지 내린다.
+    this.helps.closest('.exam-code')!.scrollIntoView({ block: 'nearest' })
+    this.helps.lastElementChild!.scrollIntoView({ block: 'nearest' })
     this.help.textContent = HELP_TEXTS.more
     this.help.hidden = until === steps.length
     if (this.help.hidden) this.editor.focus()
