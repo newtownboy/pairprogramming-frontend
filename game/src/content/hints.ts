@@ -191,6 +191,15 @@ export const SITUATIONS: Record<string, Situation> = {
       example: 'colors = ["빨강", "노랑"]\nfor i in range(4):\n    print(colors[i % 2])'
     }
   },
+  crowded: {
+    when: '밭이 5×5인데 산딸기 말고는 씨앗이 하나뿐이고, 가장 많이 판 작물의 시세가 제값의 60%보다 낮다',
+    say: '밭은 넓어졌는데 한 가지만 파니 값이 떨어졌어요.',
+    hint: {
+      ask: '위의 시세에서 많이 판 작물 옆에 ▼가 붙었나요? 많이 거둘수록 그 작물의 값은 더 빨리 떨어져요.',
+      way: '코드가 잘못된 것이 아니에요. 업그레이드에서 새 씨앗을 사서 줄마다 다르게 심으면 값이 덜 떨어져요.',
+      example: 'for y in range(4):\n    if y % 2 == 0:\n        print(y, "번 줄에는 다른 것을 심어요")'
+    }
+  },
   notBest: {
     when: '`prices()`를 쓰는 코드가 최근 1분에 심은 것의 절반 넘게, 그때 가장 비싼 값의 80%보다 싼 작물이었다',
     say: '더 비싼 작물이 있는데 다른 것을 심었어요.',
