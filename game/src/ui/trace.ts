@@ -1,5 +1,6 @@
+import type { Did, Scene } from '../../engine/rehearsal.ts'
 import { h, rich, say } from './dom.ts'
-import { icon } from './icons.ts'
+import { icon, toriFace } from './icons.ts'
 import './trace.css'
 
 /** 값을 그리는 모양. 모르는 것은 text로 온다. size는 다 못 그릴 때의 진짜 크기 */
@@ -25,6 +26,9 @@ export type Step = {
   outCut?: boolean
   kind?: 'call' | 'return'
   gives?: string
+  /** 섬 코드일 때만. 이 줄이 부른 명령과, 그 뒤의 섬 */
+  did?: Did[]
+  scene?: Scene
 }
 
 export type TraceValue = {
@@ -37,6 +41,8 @@ export type TraceValue = {
   steps: Step[] | null
   /** 아직 파이썬을 켜는 중인지 */
   waking?: boolean
+  /** 섬 코드일 때만. fails는 명령이 안 된 까닭의 글, alone은 친구가 이 하나뿐인지 */
+  island?: { friend: string; alone: boolean; money: string; fails: Record<string, string> }
   end?: { tone: 'good' | 'bad' | 'cut'; say: string; line: number | null }
 }
 
@@ -52,17 +58,18 @@ const TINY: Record<string, string> = { True: 'T', False: 'F', None: '–', inf: 
 type Marks = { was?: Shape; at: Set<string>; near: boolean; miss?: Step['miss'] }
 
 /** 답안이 도는 모습을 한 단계씩 보여 주는 창. 플레이어가 쓴 코드와 그 값만 보여 준다. */
-export function createTrace(acts: { close: () => void; example: (index: number) => void }) {
+export function createTrace(acts: { close: () => void; example?: (index: number) => void }) {
   const title = h('h2'), code = h('ol', { class: 'trace-code', tabindex: 0, 'aria-label': '내 코드' }), values = h('div', { class: 'trace-values', tabindex: 0, role: 'region', 'aria-label': '변수' })
   const examples = h('div', { class: 'trace-examples', role: 'group', 'aria-label': '예시 고르기' })
   const news = h('p', { class: 'trace-news', role: 'status' }), ending = h('p', { class: 'trace-end', hidden: true }), where = h('span', { class: 'trace-where' })
   const printed = h('pre', { class: 'trace-out', tabindex: 0, 'aria-label': 'print 출력', hidden: true })
+  const land = h('div', { class: 'trace-land', hidden: true }), note = h('p', { class: 'trace-note', hidden: true })
   const back = control('한 단계 뒤로', '‹', () => move(-1)), next = control('한 단계 앞으로', '›', () => move(1)), play = h('button', { type: 'button', class: 'btn btn-primary trace-play', onclick: () => run(!timer) })
   const speed = h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { pace = (pace + 1) % SPEEDS.length; paint(); if (timer) run(true) } })
   const bar = h('input', { type: 'range', min: 0, max: 0, value: 0, 'aria-label': '단계', oninput: () => { run(false); go(bar.valueAsNumber) } })
   const el = h('section', { class: 'trace', role: 'dialog', tabindex: -1, 'aria-modal': 'true', 'aria-label': '한 단계씩 보기', hidden: true, onkeydown: keys },
     h('div', { class: 'trace-top' }, title, examples, h('button', { type: 'button', class: 'btn btn-quiet', onclick: () => close() }, icon('close', 16), '닫기')),
-    h('div', { class: 'trace-body' }, code, h('div', { class: 'trace-side' }, news, ending, printed, values)),
+    h('div', { class: 'trace-body' }, code, h('div', { class: 'trace-side' }, note, news, ending, land, printed, values)),
     h('div', { class: 'trace-controls' }, back, play, next, bar, where, speed))
   let value: TraceValue | null = null, now = 0, pace = 1, timer = 0
 
@@ -135,8 +142,12 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
     ending.hidden = !final || !end
     if (final && end) { ending.className = `trace-end is-${end.tone}`; ending.replaceChildren(rich(`${end.line ? `${end.line}째 줄: ` : ''}${end.say}`)) }
     drawOut(steps?.slice(0, now + 1) ?? [])
+    note.hidden = !value!.island
+    if (value!.island) say(note, `섬을 복사해서 이 코드를 처음부터 돌려 본 모습이에요.${value!.island.alone ? '' : ' 다른 친구는 서 있어요.'} 진짜 섬은 그대로예요.`)
+    land.hidden = !step?.scene
+    if (step?.scene) land.replaceChildren(...scenery(step.scene, steps![now - 1]?.scene, value!.island!.friend))
     if (!step) {
-      news.replaceChildren(steps ? '' : waking ? '파이썬을 켜고 있어요. 편지를 열고 처음 한 번만 기다리면 돼요.' : '내 코드를 한 줄씩 돌려 보고 있어요.')
+      news.replaceChildren(steps ? '' : waking ? `파이썬을 켜고 있어요. ${value!.island ? '처음 볼 때만' : '편지를 열고 처음 한 번만'} 기다리면 돼요.` : '내 코드를 한 줄씩 돌려 보고 있어요.')
       return values.replaceChildren()
     }
     // 같은 함수의 바로 앞 단계와 견준다. 사이에 다른 함수를 다녀왔을 수 있다.
@@ -144,7 +155,7 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
     while (before >= 0 && steps[before].deep > step.deep) before--
     const old = new Map(step.kind !== 'call' && before >= 0 && steps[before].deep === step.deep ? steps[before].values.map((each) => [each.name, each.shape]) : [])
     const changed = step.kind === 'call' ? [] : step.values.filter(({ name, shape }) => old.get(name) !== shape)
-    news.replaceChildren(rich(tell(step, changed.map(({ name, shape }) => shape.as === 'text' ? `\`${name}\`=\`${shape.text}\`` : `\`${name}\``))))
+    news.replaceChildren(rich(tell(step, changed.map(({ name, shape }) => shape.as === 'text' ? `\`${name}\`=\`${shape.text}\`` : `\`${name}\``), value!.island)))
     const marks = ({ name, shape }: Step['values'][number]): Marks => {
       const from = touched(steps, now, name)
       return { was: step.kind === 'call' ? shape : old.get(name), at: new Set(steps[from]?.spots.filter((spot) => spot[0] === name).map((spot) => spot.slice(1).join(','))), near: from !== now, miss: step.miss?.name === name ? step.miss : undefined }
@@ -179,8 +190,10 @@ export function createTrace(acts: { close: () => void; example: (index: number) 
       now = 0
       say(title, next.title)
       if (fresh) code.replaceChildren(...next.code.replace(/\n+$/, '').split('\n').map((line) => h('li', {}, h('code', {}, line || ' '))))
-      examples.replaceChildren(...next.examples.map((text, i) => h('button', { type: 'button', class: 'btn btn-quiet small', title: text, 'aria-pressed': String(i === next.example), onclick: () => i !== next.example && acts.example(i) }, `예시 ${i + 1}`)))
+      examples.replaceChildren(...next.examples.map((text, i) => h('button', { type: 'button', class: 'btn btn-quiet small', title: text, 'aria-pressed': String(i === next.example), onclick: () => i !== next.example && acts.example?.(i) }, `예시 ${i + 1}`)))
       draw()
+      // 섬 코드는 열자마자 움직여서 무엇을 보는 창인지 알게 한다.
+      if (next.island && next.steps) run(true)
       // 누른 예시 단추를 새로 그려도 키보드로 이어서 넘길 수 있게 한다.
       if (focused && !el.contains(document.activeElement)) el.focus()
     },
@@ -203,12 +216,33 @@ function touched(steps: Step[], now: number, name: string) {
 }
 
 /** 이 단계에서 일어난 일 한 줄 */
-function tell({ line, name, deep, kind, gives, miss, out }: Step, changed: string[]) {
+function tell({ line, name, deep, kind, gives, miss, out, did }: Step, changed: string[], island?: TraceValue['island']) {
+  // 섬 코드는 함수 밖에서 시작하므로 한 겹 덜 센다.
+  if (island) deep = Math.max(0, deep - 1)
   const depth = deep ? ` (${deep + 1}겹째)` : ''
   if (kind === 'call') return `\`${name}\` 함수를 시작해요${depth}.`
   if (kind === 'return') return `${line}째 줄: \`${name}\`${depth} 끝. 돌려준 값은 \`${gives}\`.`
   if (miss) return `${line}째 줄${depth}: 없는 번호를 찾음`
+  if (did && island) return `${line}째 줄${depth}: ${did.slice(0, 3).map((each) => act(each, island)).join(' ')}${did.length > 3 ? ` 외 ${did.length - 3}번` : ''}${changed.length ? ` ${changed.join(', ')} 바뀜` : ''}`
   return `${line}째 줄${depth}: ${changed.length ? `${changed.join(', ')} 바뀜` : out ? '`print`로 출력' : '바뀐 값 없음'}`
+}
+
+/** 명령 하나가 한 일. 얼마나 걸렸는지도 적어 시간이 새는 곳이 보이게 한다. */
+function act({ name, args, gives, earned, ms, fail }: Did, { money, fails }: NonNullable<TraceValue['island']>) {
+  return `\`${name}(${args})\`${gives ? ` → \`${gives}\`` : ''}${earned ? `, +${Math.round(earned)}${money}` : ''}${ms ? ` (${(ms / 1000).toFixed(1)}초)` : ''}${fail && fails[fail] ? ` ${fails[fail]}` : '.'}`
+}
+
+/** 토리가 있는 자리. 첫 섬은 밭의 칸과 작물까지 그린다. */
+function scenery(scene: Scene, was: Scene | undefined, friend: string) {
+  const { x, y } = scene
+  if ('held' in scene) return [h('p', {}, `${friend}는 지금 (${x}, ${y}) 칸에 있어요. ${scene.held.length ? `든 소포: ${scene.held.join(', ')}` : '빈손이에요.'}`)]
+  const { width, crops } = scene, old = was && 'crops' in was ? was.crops : crops
+  const rows = Array.from({ length: crops.length / width }, (_, row) => crops.slice(row * width, (row + 1) * width))
+  return [h('table', { 'aria-label': `밭. 지금 (${x}, ${y}) 칸` }, h('tr', {}, h('th'), ...rows[0].map((_, i) => h('th', {}, i))),
+    ...rows.map((row, j) => h('tr', {}, h('th', {}, j), ...row.map(([kind, ripe], i) => {
+      const before = old[j * width + i], here = i === x && j === y
+      return h('td', { class: `${ripe ? 'is-ripe' : ''}${here ? ' is-here' : ''}${here && (before?.[0] !== kind || before?.[1] !== ripe) ? ' is-new' : ''}`, title: ripe ? '다 자랐어요' : '자라는 중' }, icon(kind as Parameters<typeof icon>[0], ripe ? 24 : 14), here && friend === '토리' ? toriFace('happy', 22) : '')
+    })))), h('p', { class: 'trace-key' }, h('i', { class: 'is-here' }), `${friend}가 있는 칸`, h('i', { class: 'is-new' }), '방금 바뀐 칸', h('span', {}, '· 작고 흐린 그림은 자라는 중'))]
 }
 
 /** 보이는 만큼만 굴려서, 넘길 때마다 화면이 튀지 않게 한다. */

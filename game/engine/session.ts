@@ -47,7 +47,7 @@ function* refuse(message: string): Command {
 /** 이보다 짧은 생각은 그림에 알리지 않는다(ms). */
 const LONG_THOUGHT = 300
 
-function answerText(value: unknown) {
+export function answerText(value: unknown) {
   if (value instanceof Refused) return JSON.stringify({ refused: value.message })
   if (value instanceof Tuples) return JSON.stringify({ tuples: value.list })
   return JSON.stringify({ value: value ?? null })

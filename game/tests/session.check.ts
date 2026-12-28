@@ -221,3 +221,16 @@ test('분당 3,000은 잠깐 많이 번 것으로는 넘지 않는다', () => {
   assert.ok(once.rate() >= 3000)
   assert.deepEqual([goal.done(once), goal.done(steady)], [false, true])
 })
+
+test('손님 배가 찾는 것은 두 배일 때 제값으로는 가장 비싸다', () => {
+  const world = rich()
+  for (const id of ['walk', 'field2', 'wheat', 'carrot', 'pumpkin', 'field3', 'grape', 'sunflower']) assert.ok(world.buy(id), id)
+  const kinds = new Set<string>()
+  for (world.time = 0; world.time < 40 * 60000; world.time += 5000) {
+    const feast = world.feast(), full = world.fullPrices()
+    if (!feast) continue
+    kinds.add(feast.kind)
+    assert.ok(full[feast.kind] * 2 >= Math.max(...Object.values(full)), feast.kind)
+  }
+  assert.ok(kinds.size >= 2)
+})

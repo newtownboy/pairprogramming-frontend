@@ -36,6 +36,8 @@ type Handlers = {
   jump?: (line: number) => void
   stop?: () => void
   revert?: () => void
+  /** 한 단계씩 보기 */
+  peek?: () => void
   guide?: () => void
   settings?: () => void
   pier?: () => void
@@ -58,6 +60,7 @@ export function createCodePanel(on: Handlers) {
   const word = h('span', {}, '적용')
   const apply = h('button', { class: 'btn apply', type: 'button', onclick: () => on.apply() }, word, h('kbd', {}, 'Ctrl Enter'))
   const revert = h('button', { class: 'tool with-word', type: 'button', title: '전 코드로', 'aria-label': '전 코드로', onclick: () => on.revert?.() }, icon('undo', 18), h('span', {}, '전 코드로'))
+  const peek = h('button', { class: 'tool with-word', type: 'button', title: '한 단계씩 보기', 'aria-label': '한 단계씩 보기', onclick: () => on.peek?.() }, icon('step', 18), h('span', {}, '한 단계씩'))
   const stop = tool('멈추기', 'stop', () => on.stop?.())
   const el = h(
     'section',
@@ -67,7 +70,7 @@ export function createCodePanel(on: Handlers) {
     createKeys((text) => on.key?.(text)),
     trouble,
     output,
-    h('div', { class: 'code-foot' }, apply, state, h('div', { class: 'foot-tools' }, revert, stop))
+    h('div', { class: 'code-foot' }, apply, state, h('div', { class: 'foot-tools' }, peek, revert, stop))
   )
   let drawn = ''
   let failed = ''

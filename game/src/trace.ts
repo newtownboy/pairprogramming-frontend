@@ -1,8 +1,10 @@
+import type { Saved } from '../engine/island.ts'
+import type { Did, Scene } from '../engine/rehearsal.ts'
 import type { Problem } from './papers.ts'
 import type { Shape, Step, TraceValue } from './ui/trace.ts'
 
-type Sent = { line: number; in: string; deep: number; fresh: Shape[]; values: [string, number][]; spots: Step['spots']; kind?: Step['kind']; gives?: string; miss?: Step['miss']; out?: string; outCut?: boolean; full?: string }
-type End = { end: string; line?: number | null; message?: string; gives?: string; value?: unknown }
+type Sent = { line: number; in: string; deep: number; fresh: Shape[]; values: [string, number][]; spots: Step['spots']; kind?: Step['kind']; gives?: string; miss?: Step['miss']; out?: string; outCut?: boolean; full?: string; did?: Did[]; scene?: Scene }
+type End = { end: string; line?: number | null; message?: string; gives?: string; value?: unknown; /** 섬 코드가 돌기 전의 모습 */ scene?: Scene }
 
 /** 파이썬 쪽 상한은 4초. 그 안에 스스로 못 끝내면 한 줄에 묶인 것이라 바깥에서 끝낸다. */
 const WAIT = 7000
@@ -12,7 +14,7 @@ const same = (a: unknown, b: unknown): boolean => Array.isArray(a) && Array.isAr
 /** 예시 단추에 붙일 글 */
 export const exampleTexts = ({ params, examples }: Pick<Problem, 'params' | 'examples'>) => examples.map(({ args }) => args.map((value, i) => `${params[i].name} = ${JSON.stringify(value)}`).join('\n'))
 
-type Job = { type: 'trace'; code: string; function: string; args: unknown[]; expected: unknown }
+type Job = { type: 'trace'; code: string; function: string; args: unknown[]; expected: unknown } | { type: 'trace-island'; code: string; saved: Saved | null; robot: number }
 
 /** 답안을 돌려 줄 파이썬. 하나 더 켜면 오래 걸리고 메모리도 들어서, 편지를 열 때 켜 둔 채점용 Worker를 함께 쓴다. */
 type Python = {
@@ -40,6 +42,12 @@ export class TraceRun {
   run(code: string, problem: Pick<Problem, 'function' | 'examples'>, example: number) {
     const { args, expected } = problem.examples[example]
     this.job = { type: 'trace', code, function: problem.function, args, expected }
+    return !this.running && !this.begin()
+  }
+
+  /** 섬의 코드를 복사한 섬에서 돌린다. 파이썬이 켜지기를 기다리는 중이면 true */
+  island(code: string, saved: Saved | null, robot: number) {
+    this.job = { type: 'trace-island', code, saved, robot }
     return !this.running && !this.begin()
   }
 
@@ -84,15 +92,23 @@ export class TraceRun {
     this.job = null
     if (!job) return
     const pool: Shape[] = []
-    let full: string | undefined
+    let full: string | undefined, scene = end.scene
     const steps = this.sent.map((text) => {
       const { fresh, values, in: name, full: cut, ...rest } = JSON.parse(text) as Sent
       full = cut
       pool.push(...fresh)
-      return { ...rest, name, values: values.map(([name, i]) => ({ name, shape: pool[i] })) }
+      scene = rest.scene ?? scene
+      return { ...rest, scene, name, values: values.map(([name, i]) => ({ name, shape: pool[i] })) }
     })
-    this.onDone({ steps, end: { ...ending({ ...end, end: full ?? end.end }, steps, job.expected), line: end.line ?? null } })
+    this.onDone({ steps, end: { ...(job.type === 'trace' ? ending : islandEnding)({ ...end, end: full ?? end.end }, steps, job.type === 'trace' ? job.expected : null), line: end.line ?? null } })
   }
+}
+
+/** 섬 코드는 끝나지 않는 것이 보통이라 다르게 말한다. */
+function islandEnding(end: End, steps: Step[]): ReturnType<typeof ending> {
+  if (end.end === 'steps') return { tone: 'cut', say: `여기까지 ${steps.length}단계예요. 코드는 이렇게 계속 이어져요.` }
+  if (end.end === 'done') return { tone: 'good', say: '코드를 끝까지 했어요. 더 시킬 일이 없으면 여기서 쉬어요.' }
+  return ending(end, steps, null)
 }
 
 /** 어디를 찾았는지까지 아는 번호 오류의 설명 */

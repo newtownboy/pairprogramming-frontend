@@ -295,8 +295,12 @@ export class World implements Island {
     const start = (n: number) => since + FEAST.first + n * FEAST.every + Math.floor(dice(n) * FEAST.jitter)
     const n = Math.floor((this.time - since - FEAST.first) / FEAST.every)
     if (n < 0 || this.time < start(n) || this.time >= start(n) + FEAST.lasts) return null
-    // 배가 떠난 뒤에 산 씨앗은 찾지 않는다. 가장 싼 산딸기도 찾지 않는다.
-    const known = (at: number) => (Object.keys(CROPS) as Kind[]).filter((kind) => (this.seedTimes[kind] ?? Infinity) <= at)
+    // 배가 떠난 뒤에 산 씨앗은 찾지 않는다. 두 배여도 가장 비싼 작물보다 싼 것도 찾지 않는다. 그때 비싼 것을 심는 코드가 손님 배를 지나치게 된다.
+    const known = (at: number) => {
+      const kinds = (Object.keys(CROPS) as Kind[]).filter((kind) => (this.seedTimes[kind] ?? Infinity) <= at)
+      const best = Math.max(...kinds.map((kind) => CROPS[kind].value))
+      return kinds.filter((kind) => CROPS[kind].value * FEAST.times >= best)
+    }
     const pick = (i: number): Kind => {
       const last = i ? pick(i - 1) : null
       const kinds = known(start(i))
