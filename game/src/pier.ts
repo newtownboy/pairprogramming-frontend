@@ -141,7 +141,7 @@ export class Pier {
     this.say('끝나지 않는 계산이 있는 것 같아 멈췄어요. 반복이 끝나는 때가 있는지, 너무 큰 수를 쓰는 곳이 있는지 봐 주세요.', 'bad')
   }
 
-  /** better는 지금까지의 기록을 넘었는지. 기록은 창이 닫혀 있어도 남게 main.ts가 적는다. */
+  /** better는 지금까지의 기록을 넘었는지. 기록은 창이 닫혀 있어도 남게 play/news.ts가 적는다. */
   hear({ of, day, number, result }: Tried, better: boolean) {
     this.busy = this.go.disabled = false
     if (of !== this.tab || (of === 'ship' ? number !== this.order.number : day !== this.river.day)) return this.draw()
