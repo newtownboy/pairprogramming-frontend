@@ -26,7 +26,7 @@ export const POSTS: Post[] = [
   order('time-sheet', 'three'), ...pair({ solved: 'time-sheet' }, 'notice-board', 'parcel-strip'), order('light-sign', 'three', 3), next('light-sign', 'drying-ring'),
   ...pair('memo', 'repeat-call', 'card-trade'), order('stamp-rally', 'memo'),
   ...pair('map', 'room-heat', 'strong-rival'), order('office-seats', 'map'), order('sign-board', 'map', 3),
-  ...pair('short', 'exit-guide', 'meeting-spot'), order('slope-walk', 'short'), order('contact-chain', 'short', 3),
+  ...pair('short', 'exit-guide', 'meeting-spot'), order('slope-walk', 'short'), order('contact-chain', 'short', 3), next('contact-chain', 'chat-rooms'),
   order('fridge-repair', 'choose'),
   // 이 유형의 측정 문제는 heapq를 쓴다. 선물 상자에서 처음 배우므로, 그 문제를 푼 뒤에 첫날 문제가 온다.
   order('gift-wrap', 'full'), ...pair({ solved: 'gift-wrap' }, 'day-work', 'photo-order'),

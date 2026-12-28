@@ -10,6 +10,7 @@ export const LETTERS: Record<string, LetterText> = {
   'sign-board': { from: '간판 가게 주인', title: '간판에 불이 몇 개 켜졌나요', body: `스위치를 하도 많이 눌러서 지금 어떤 모양인지 모르겠어요.\n\n${LATER}` },
   'slope-walk': { from: '산책 모임', title: '숨차지 않은 길을 찾아요', body: `가파른 곳을 피해 가장 적게 걷는 길을 알고 싶어요.\n\n${LATER}` },
   'contact-chain': { from: '동호회 총무', title: '소식이 어디까지 갔을까요', body: `소식을 전하기 시작한 지 며칠이 지났어요. 몇 명이 알게 됐는지 세어 주세요.\n\n${LATER}` },
+  'chat-rooms': { from: '마을 신문 기자', title: '소식이 며칠 만에 멈췄을까요', body: `이번에는 대화방을 타고 소식이 퍼졌어요. 아는 사람이 몇 명 모여야 이야기가 시작되는 방도 있어요.\n\n동호회 소식을 셀 때처럼 하루씩 따라가 보세요.\n\n${LATER}` },
   'fridge-repair': { from: '식당 거리 상인회', title: '냉장고가 모두 멈췄어요', body: `기사님은 한 분뿐이에요. 어느 냉장고부터 고쳐야 음식이 덜 상할까요?\n\n${LATER}` },
   'gift-wrap': { from: '선물 가게 주인', title: '상자를 싸게 고르고 싶어요', body: `크기도 값도 제각각인 상자가 쌓여 있어요. 돈을 가장 적게 쓰고 싶어요.\n\n물건을 넣어 두면 가장 작은 것부터 빠르게 꺼내 주는 도구가 있어요. 이름은 \`heapq\`예요. \`heappush\`로 넣고 \`heappop\`으로 꺼내요. 쓰는 법은 도감의 \`heapq\`에 있어요.\n\n${LATER}` },
   'snow-slope': { from: '눈 언덕 관리인', title: '가장 신나는 길은 어디일까요', body: `썰매 길마다 점수를 매겨 두었어요. 가장 높은 점수가 몇 점인지 알려 주세요.\n\n${LATER}` },

@@ -1,0 +1,13 @@
+{
+  "id": "chat-rooms",
+  "version": 1,
+  "title": "대화방을 타고 간 소식",
+  "function": "solution",
+  "params": [{"name": "n", "type": "int"}, {"name": "rooms", "type": "int[][]"}, {"name": "needs", "type": "int[]"}, {"name": "starts", "type": "int[]"}],
+  "returns": "int[]",
+  "solve_minutes": 35,
+  "examples": [
+    {"args": [5, [[1, 2, 3], [3, 4], [2, 4, 5]], [1, 1, 2], [1]], "expected": [5, 3], "explain": "1일째에 2번과 3번이, 2일째에 4번이 알게 됩니다. 마지막 대화방은 2번만 알 때는 조용하다가, 4번까지 알게 된 다음 날인 3일째에 5번에게 알립니다."},
+    {"args": [4, [[1, 2], [2, 3, 4]], [1, 2], [1]], "expected": [2, 1], "explain": "1일째에 2번이 알게 됩니다. 둘째 대화방에는 아는 사람이 2번 하나뿐이라 더 퍼지지 않습니다."}
+  ]
+}

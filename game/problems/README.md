@@ -58,6 +58,7 @@ CI 기계는 속도를 알 수 없습니다. 이 PC보다 빠르면 느린 풀�
 | `card-trade` | hash | 7일 뒤 측정 | 494배 | 669배 |
 | `slope-walk` | bfs | 연습 | 218배 | 469배 |
 | `contact-chain` | bfs | 연습 | 809배 | 354배 |
+| `chat-rooms` | bfs | 연습 | 1252배 | 769배 |
 | `exit-guide` | bfs | 첫날 측정 | 157배 | 196배 |
 | `meeting-spot` | bfs | 7일 뒤 측정 | 85배 | 159배 |
 | `fridge-repair` | greedy | 연습 | 1258배 | 1014배 |
