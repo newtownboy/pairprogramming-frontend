@@ -29,6 +29,7 @@ test('갈림길 섬에서 막힌 상황을 알아챈다', async () => {
   const cases: [id: string, code: string, buys?: string[], friends?: number][] = [
     ['finished', 'step(1, 0)'],
     ['lost', 'while True:\n    step(5, 5)'],
+    ['lost', 'step(1, 0)\nstep(1, 0)\nstep(1, 0)\ngive()'],
     ['rock', 'step(1, 0)\nwhile True:\n    step(1, 1)'],
     ['wrongHome', `while True:\n    for number, name, price, weight in orders():\n        if name != "A":\n            pick(number)\n            break\n    ${walk}\n    give()\n    ${home}`],
     ['emptyHands', `while True:\n    ${walk}\n    give()\n    ${home}`],
