@@ -179,7 +179,7 @@ export const TOWN_GOAL_TEXTS: Record<string, GoalText> = {
     hint: { ask: '부두에서 한 걸음에 갈 수 있는 칸, 두 걸음에 갈 수 있는 칸을 차례로 표시하면 무엇을 알 수 있을까요?', way: '먼저 넣은 칸을 먼저 꺼내며 옆 칸을 넣고, 어느 칸에서 왔는지 적어요. 집에서 거꾸로 따라오면 길이 돼요.', example: 'from collections import deque\nline = deque([(0, 0)])\nline.append((1, 0))\nprint(line.popleft())' }
   },
   ebb: {
-    title: '물때가 바뀌어도 다섯 번', text: '4분마다 물에 잠기는 길이 달라져요. 코드를 고치지 않고, 새 집에 마른 길 가운데 가장 짧은 길로 가요.',
+    title: '물때가 바뀌어도 다섯 번', text: '4분마다 물에 잠기는 길이 달라져요. 코드를 고치지 않고, 새 집에 마른 길 가운데 가장 짧은 길로 가요. 물때가 바뀐 뒤에 `town()`을 다시 읽고 간 배달만 세요.',
     hint: { ask: '코드가 지도를 언제 읽나요? 처음 한 번만 읽으면 물이 찬 뒤에는 어떻게 될까요?', way: '떠날 때마다 `town()`을 다시 읽고, `~`인 칸은 바위처럼 피해요.', example: 'rows = town()\nif rows[0][1] in "#~":\n    print("다른 길로 가요")' }
   },
   choose: {
@@ -233,6 +233,11 @@ export const TOWN_SITUATIONS: Record<string, Situation> = {
       way: '배달하고 부두로 돌아오는 줄을 모두 `while True:` 아래에 네 칸 들여 쓰세요.',
       example: 'while True:\n    print(len(orders()))'
     }
+  },
+  unbought: {
+    when: '목표에 필요한 것을 살 수 있는데 2분 넘게 안 샀다. 목표마다 한 번만 말한다',
+    say: '목표에 필요한 것을 이제 살 수 있어요.',
+    hint: { ask: '업그레이드에서 "목표" 깃발이 붙은 카드를 누르면 바로 사요. 다른 것을 먼저 모으고 싶으면 그대로 두어도 괜찮아요.' }
   },
   lost: {
     when: '최근 1분에 옆 칸이 아닌 곳으로 가려 한 일(fail far)이 5번 이상이다. 코드가 끝났으면 2번 이상이다',

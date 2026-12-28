@@ -3,7 +3,7 @@ import { Refused, Tuples, type Bot, type Command, type Island, type IslandKind, 
 import { GOALS } from './goals.ts'
 import { josa } from './josa.ts'
 import {
-  AWAY, COURIER, CROPS, DAY, DECOR_BONUS, FASTER, FEAST, FIELDS, FRESH, GROW_SPREAD, LOWEST_PRICE, LUCKY, MS, ORDER, RATE_WINDOW, RECOVER, ROBOTS,
+  AWAY, COURIER, CROPS, DAY, DECOR_BONUS, FASTER, FEAST, FIELDS, FRESH, GROW_SPREAD, LOWEST_PRICE, LUCKY, MS, ORDER, RATE_WINDOW, RECOVER, ROBOTS, STEADY_WINDOW,
   SEED, UPGRADES, type Kind
 } from './numbers.ts'
 
@@ -317,7 +317,7 @@ export class World implements Island {
     this.demand[kind] = { level: Math.max(LOWEST_PRICE, this.level(kind) * (1 - glut)), at: this.time }
     this.earn(amount)
     this.income.push([this.time, amount])
-    while (this.income[0][0] < this.time - RATE_WINDOW) this.income.shift()
+    while (this.income[0][0] < this.time - STEADY_WINDOW) this.income.shift()
     if (this.feast()?.kind === kind) this.extra.push([this.time, amount - amount / FEAST.times])
     while (this.extra[0]?.[0] < this.time - RATE_WINDOW) this.extra.shift()
     return amount
@@ -330,6 +330,12 @@ export class World implements Island {
 
   /** 분당 수확량. since 뒤만 본다. */
   rate(since = 0) { return this.perMinute(this.income, since) }
+
+  /** 최근 2분의 평균 분당 수확량 */
+  steadyRate() {
+    const total = this.income.reduce((sum, [at, amount]) => sum + (at >= this.time - STEADY_WINDOW ? amount : 0), 0)
+    return Math.round((total * 60000) / STEADY_WINDOW)
+  }
 
   /** 손님 배가 더 준 것을 뺀 분당 수확량. 코드끼리 견줄 때 쓴다. */
   ownRate(since = 0) { return this.rate(since) - this.perMinute(this.extra, since) }

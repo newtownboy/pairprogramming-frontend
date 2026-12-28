@@ -290,3 +290,14 @@ test('꾸미기를 사면 소포 값이 오른다', () => {
   assert.ok(after.every(({ id, price }, i) => id === before[i].id && price >= before[i].price))
   assert.ok(after.some(({ price }, i) => price > before[i].price))
 })
+
+test('물때 목표는 물때가 바뀐 뒤 지도를 다시 읽어야 지나간다', async () => {
+  const fresh = CODES['3 가장 짧은 길'], once = fresh.replace('while True:\n    look()', 'look()\nwhile True:')
+  assert.notEqual(once, fresh)
+  for (const [code, passes] of [[once, false], [fresh, true]] as const) {
+    const town = rich('town2', 'map')
+    await run(town, code, TIDE.every * 3)
+    assert.ok(town.counts.short >= 5)
+    assert.equal((town.counts.ebb ?? 0) >= 5, passes)
+  }
+})

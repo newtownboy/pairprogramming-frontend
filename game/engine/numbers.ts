@@ -91,7 +91,7 @@ export const ROBOTS = ['토리', '보리', '나리']
 
 /** 분당 수확량을 재는 구간(ms) */
 export const RATE_WINDOW = 60000
-/** 갈림길 섬에서 꾸준히 버는지 재는 시간. 1분으로 재면 비싼 소포 몇 개가 몰렸을 때 튄다. */
+/** 꾸준히 버는지 재는 시간. 1분으로 재면 비싼 것 몇 개가 몰렸을 때 튄다. */
 export const STEADY_WINDOW = 120000
 /** 새 코드를 전과 견주기 전에 지켜보는 시간(ms). 오래 자라는 작물이 있으면 심은 것을 거둘 때까지 더 본다. last: 견줄 때 보는 마지막 구간 */
 export const COMPARE = { berries: 30000, slowCrops: 80000, last: 45000 }

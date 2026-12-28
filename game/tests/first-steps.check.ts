@@ -29,7 +29,7 @@ async function planting(pick: string, minutes: number) {
   for (let s = 0; s < minutes * 60; s++) {
     await game.advance(1000)
     passed ||= passGoals(world, GOALS).includes('prices')
-    coach.hear(world.takeEvents(), { time: world.time, owned: [...world.owned], prices: world.prices(), fullPrices: world.fullPrices(), robots: game.runners.map(({ working }) => ({ working })) } as never, world.width, world.height)
+    coach.hear(world.takeEvents(), { time: world.time, owned: [...world.owned], goal: world.goal, shop: world.shop(), prices: world.prices(), fullPrices: world.fullPrices(), robots: game.runners.map(({ working }) => ({ working })) } as never, world.width, world.height)
     if (coach.tip) tips.add(coach.tip)
   }
   assert.equal(game.runners[0].problem, null, game.runners[0].problem?.message)

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { GOALS } from '../engine/goals.ts'
 import { josa } from '../engine/josa.ts'
 import { World } from '../engine/world.ts'
 import { open } from '../scripts/node-engine.ts'
@@ -211,4 +212,12 @@ test('코드끼리 견주는 수입에는 손님 배가 더 준 것이 들어가
     else if (!shipped) assert.equal(world.ownRate(), world.rate())
   }
   assert.ok(shipped > 0)
+})
+
+test('분당 3,000은 잠깐 많이 번 것으로는 넘지 않는다', () => {
+  const goal = GOALS.find(({ id }) => id === 'rich')!
+  const saved = rich().save(), burst = { ...saved, time: 300000, income: [[290000, 3500]] as [number, number][] }
+  const once = World.load(burst), steady = World.load({ ...burst, income: [[200000, 3000], [290000, 3500]] })
+  assert.ok(once.rate() >= 3000)
+  assert.deepEqual([goal.done(once), goal.done(steady)], [false, true])
 })

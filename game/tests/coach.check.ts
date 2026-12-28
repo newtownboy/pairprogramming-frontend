@@ -20,7 +20,7 @@ async function tips(code: string, buys: string[], seconds: number, codes: string
     if (s === 5) for (const id of late) assert.ok(await game.buy(id), id)
     await game.advance(1000)
     coach.hear(world.takeEvents(), {
-      time: world.time, owned: [...world.owned], prices: world.prices(), fullPrices: world.fullPrices(),
+      time: world.time, owned: [...world.owned], goal: world.goal, shop: world.shop(), prices: world.prices(), fullPrices: world.fullPrices(),
       robots: game.runners.map(({ working }) => ({ working }))
     } as never, world.width, world.height)
     if (coach.tip && !found.includes(coach.tip)) found.push(coach.tip)
@@ -28,6 +28,8 @@ async function tips(code: string, buys: string[], seconds: number, codes: string
   for (const id of found) assert.ok(SITUATIONS[id], id)
   return found
 }
+
+const grid = (seed: string) => `while True:\n    for y in range(height):\n        for x in range(width):\n            goto(x, y)\n            harvest()\n            plant(${seed})`
 
 test('막힌 상황을 알아챈다', async () => {
   const cases: [string, string[], string, string[]?, string[]?][] = [
@@ -43,8 +45,7 @@ test('막힌 상황을 알아챈다', async () => {
 })
 
 test('잘 도는 코드에는 말을 걸지 않는다', async () => {
-  const grid = 'while True:\n    for y in range(height):\n        for x in range(width):\n            goto(x, y)\n            harvest()\n            plant("wheat")'
-  assert.deepEqual(await tips(grid, ['walk', 'field2', 'wheat', 'field3', 'bench'], 200), [])
+  assert.deepEqual(await tips(grid('["wheat", "carrot", "pumpkin"][y % 3]'), ['walk', 'field2', 'wheat', 'field3', 'bench', 'carrot', 'pumpkin'], 200), [])
   assert.deepEqual(await tips('while True:\n    harvest()', [], 200), [])
 })
 
@@ -56,4 +57,19 @@ test('새 코드를 넣으면 도움말을 치우고, 같은 말은 한동안 �
   assert.equal(coach.tip, null)
   coach.tell('sameError', 60000)
   assert.equal(coach.tip, null)
+})
+
+test('밭을 넓힌 뒤 값이 떨어져 덜 벌면 코드가 아니라 값을 먼저 말한다', async () => {
+  assert.deepEqual(await tips(grid('"wheat"'), ['walk', 'field2', 'wheat', 'field3', 'bench'], 200), ['crowded'])
+  assert.deepEqual(await tips(grid('"wheat"'), ['walk', 'field2', 'hands1', 'legs1', 'wheat', 'carrot'], 200, [], ['field3']), ['cheap'])
+
+  const coach = new Coach(), wheat = (price: number, field: string[]) => {
+    const events = [{ at: 1000, type: 'harvest', kind: 'wheat', robot: 0, x: 0, y: 0 }]
+    coach.hear(events as never, { time: 1000, owned: field, goal: 0, shop: [], prices: { berry: 10, wheat: price }, fullPrices: { berry: 10, wheat: 30 }, robots: [{ working: 'running' }] } as never, 5, 5)
+    coach.tell('slower', 1000)
+    const { tip } = coach
+    coach.applied(1000)
+    return tip
+  }
+  assert.deepEqual([wheat(29, ['field3']), wheat(15, ['field3'])], ['slower', 'crowded'])
 })

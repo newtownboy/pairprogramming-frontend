@@ -27,7 +27,7 @@ export const GOALS: Goal<World>[] = [
   counted('prices', picks, 10),
   // 손님 배 목표는 그 목표가 나온 뒤에 판 것만 센다.
   { ...counted('feast', (world) => world.counts['sold-feast'] ?? 0, 5), begin: (world) => { world.counts['sold-feast'] = 0 } },
-  counted('rich', (world) => world.rate(), 3000),
+  counted('rich', (world) => world.steadyRate(), 3000),
   { id: 'team', count: (world) => world.robots.length < 3 ? [world.robots.length, 3] : [world.rate(), 6000], done: (world) => world.robots.length >= 3 && world.visited.every((each) => each.size >= 5) && world.rate() >= 6000 },
   { ...saving('lighthouse'), done: has('lighthouse') }
 ]
