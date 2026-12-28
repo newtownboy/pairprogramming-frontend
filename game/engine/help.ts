@@ -1,5 +1,5 @@
 // 막혔을 때 무엇부터 도울지와, 다음에 어느 편지를 권할지를 기록으로 정한다. AI를 부르지 않는다. 글은 src/content/help.ts에 있다.
-import { kindOf, type Habits, type Help, type Label, type Reading, type Verdict } from './habits.ts'
+import { kindOf, type Found, type Habits, type Help, type Label, type Reading, type Verdict } from './habits.ts'
 import { PROBLEMS, type Kind, type Skill } from './skill.ts'
 
 // --- 도움말 ------------------------------------------------------------
@@ -22,6 +22,9 @@ export type Advice = {
 /** 연습 편지에서만 돕는다. 실력을 재는 문제와 모의고사에서 도우면 잰 값이 달라진다. */
 export const helps = (source: string) => PROBLEMS[source]?.[1] === 'practice'
 
+/** 유리병 편지로 와서 실력을 재는 문제 */
+const measures = (source: string) => ['day0', 'day7'].includes(PROBLEMS[source]?.[1])
+
 /** 실수가 여럿이면 전에도 자주 한 것부터 말한다. */
 export function advise(record: Habits, source: string, verdict: Verdict, { labels }: Reading, hidden = false): Advice | null {
   if (!helps(source) || verdict === 'pass' || verdict === 'running') return null
@@ -30,6 +33,17 @@ export function advise(record: Habits, source: string, verdict: Verdict, { label
   if (!top) return { verdict, hidden, label: null, line: null, wrong: null, past: null, start: 1 }
   const mended = record.notes.filter((each) => each.label === top.label && each.fixed).sort((a, b) => b.at - a.at)
   return { verdict, hidden, label: top.label, line: top.line, wrong: top.wrong ?? null, past: mended.find((each) => each.source !== source)?.source ?? null, start: mended[0]?.help || 1 }
+}
+
+/**
+ * 유리병 편지에서 한 실수를 돌아본다. 실력은 첫 제출로만 재므로, 그 뒤에 알려 주면 잰 값이 달라지지 않는다.
+ * 다 풀었으면 푸는 동안 한 실수를 최근 것부터, 두 번 이상 막혀 창을 닫으면 마지막 답의 실수만 준다. 아는 실수가 없으면 비운다.
+ * misses: 이번에 창을 열고 막힌 답들, before: 전에 이미 막힌 적이 있는지
+ */
+export function lookBack(source: string, misses: Reading[], before: boolean, solved: boolean): Found[] {
+  if (!measures(source) || !solved && misses.length + Number(before) < 2) return []
+  const found = (solved ? [...misses].reverse() : misses.slice(-1)).flatMap((each) => each.labels.slice(0, 1))
+  return found.filter((each, i) => found.findIndex((other) => other.label === each.label && other.wrong === each.wrong) === i).slice(0, 3)
 }
 
 // --- 다음 편지 ---------------------------------------------------------

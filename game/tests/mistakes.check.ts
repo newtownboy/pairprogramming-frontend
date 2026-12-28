@@ -4,9 +4,10 @@ import { test } from 'node:test'
 import { loadPyodide } from 'pyodide'
 import type { Reading } from '../engine/habits.ts'
 import { PROBLEMS } from '../engine/skill.ts'
-import { helpSteps, MISTAKES } from '../src/content/index.ts'
-import { KNOWN } from '../src/content/mistakes.ts'
+import { backText, helpSteps, MISTAKES } from '../src/content/index.ts'
+import { KNOWN, MEASURED } from '../src/content/mistakes.ts'
 
+const ALL = { ...KNOWN, ...MEASURED }
 const file = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const python = await loadPyodide({ jsglobals: Object.create(null) as object })
 python.FS.writeFile('explain.py', file('../src/content/explain.py'))
@@ -18,7 +19,7 @@ const code = (id: string, name: string) => file(`../problems/${id}/${name}`)
 const problemOf = (id: string) => JSON.parse(code(id, 'problem.json'))
 const filesOf = (id: string) => JSON.stringify({ 'cases.py': file('../problems/cases.py'), ...Object.fromEntries(['generate.py', 'solution.py', 'wrong_1.py', 'wrong_2.py'].map((name) => [name, code(id, name)])) })
 const labels = (id: string, source: string, verdict = 'wrong') =>
-  (JSON.parse(compare(source, verdict, code(id, 'statement.md'), 'solution', JSON.stringify(problemOf(id).examples), filesOf(id), JSON.stringify(KNOWN[id].map((each) => each.label)))) as Reading).labels
+  (JSON.parse(compare(source, verdict, code(id, 'statement.md'), 'solution', JSON.stringify(problemOf(id).examples), filesOf(id), JSON.stringify(ALL[id].map((each) => each.label)))) as Reading).labels
 const judged = (id: string, source: string) => JSON.parse(run(source, 'solution', JSON.stringify(problemOf(id).examples), filesOf(id), () => {}))
 
 const SHEET = (compared: string, rest = 'worked // 240 * 30') => `def solution(records):
@@ -44,8 +45,18 @@ test('연습 문제마다 흔한 실수 둘의 글이 있고, 묻는 말로 시�
   }
 })
 
+test('재는 문제마다 돌아볼 실수 둘의 글이 있고, 고치는 코드를 말하지 않는다', () => {
+  assert.deepEqual(Object.keys(MEASURED).sort(), Object.keys(PROBLEMS).filter((id) => ['day0', 'day7'].includes(PROBLEMS[id][1])).sort())
+  for (const [id, both] of Object.entries(MEASURED)) for (const [i, { label, why }] of both.entries()) {
+    assert.ok(why.length <= 60, `${id} ${why}`)
+    assert.doesNotMatch(why, /<=|>=|abs\(|return |틀렸|잘못했|실패/)
+    assert.deepEqual(backText(id, { label, line: 3, wrong: i + 1 as 1 | 2 }), { title: MISTAKES[label].title, why })
+  }
+  assert.equal(backText('exit-guide', { label: 'edge-missed', line: 3 }).why, MISTAKES['edge-missed'].why)
+})
+
 test('흔한 오답은 저마다 자기 이름표로 알아보고, 맞는 풀이에는 아무것도 붙이지 않는다', () => {
-  for (const [id, both] of Object.entries(KNOWN)) {
+  for (const [id, both] of Object.entries(ALL)) {
     both.forEach(({ label }, i) => assert.deepEqual(labels(id, code(id, `wrong_${i + 1}.py`)).map((each) => [each.label, each.wrong]), [[label, i + 1]], id))
     for (const name of ['solution.py', 'slow.py']) assert.deepEqual(labels(id, code(id, name)), [], `${id} ${name}`)
   }

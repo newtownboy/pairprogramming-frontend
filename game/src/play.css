@@ -44,6 +44,7 @@ html, body { margin: 0; height: 100%; }
   .exam-told { display: block; position: absolute; left: 0; bottom: 0; width: 50%; max-height: 100px; overflow: auto; background: var(--ink); } .exam-help { max-height: none; } .exam-help p { margin: 0 12px 6px; }
   .exam-told .exam-say { max-height: none; } .exam-body:has(.exam-told > :is(.good, .bad)) .exam-text { padding-bottom: 110px; }
 }
+.exam-back { grid-column: 1 / -1; box-sizing: border-box; min-height: 100%; outline: none; } .exam-back > * { max-width: 560px; } .exam-text .exam-why { padding-left: 12px; border-left: 3px solid var(--accent); } .exam-why strong { display: block; }
 
 /* 부두 창. 문제를 푸는 창(.exam)과 같은 틀이다. */
 .pier .exam-text { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; } .pier .exam-text > * { margin: 0; flex: none; } .pier .exam-text h3 { margin-top: 6px; }
