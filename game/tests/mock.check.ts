@@ -7,7 +7,7 @@ import { LONGEST_LOOK, MOCK, MOCK_SETS, mockExam, openProblem, openSkill, PROBLE
 
 const T = Date.UTC(2026, 11, 25), begin = (skill: Skill = {}) => startMock(skill, 1)!
 
-const SHARED: Reading = { labels: [{ label: 'shared-rows', line: 3 }], habits: ['dict'] }
+const SHARED: Reading = { labels: [{ label: 'shared-rows', line: 3, wrong: 2 }], habits: ['dict'] }
 
 test('보고 있던 시간만 줄고, 0 밑으로 내려가지 않는다', () => {
   const mock = begin()

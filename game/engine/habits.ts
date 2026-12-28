@@ -125,7 +125,7 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 export function openReading(saved: unknown): Reading {
   const { labels, habits } = (saved ?? {}) as Record<string, unknown>
   const found = list(labels).filter((each): each is Found => LABELS.includes((each as Found)?.label))
-  return { labels: found.map(({ label, line }) => ({ label, line: Number.isInteger(line) ? line : null })), habits: HABITS.filter((each) => list(habits).includes(each)) }
+  return { labels: found.map(({ label, line, wrong }) => ({ label, line: Number.isInteger(line) ? line : null, wrong: wrong === 1 || wrong === 2 ? wrong : null })), habits: HABITS.filter((each) => list(habits).includes(each)) }
 }
 
 /** 저장을 읽는다. 모르는 이름표와 모양이 틀린 것은 버린다. */

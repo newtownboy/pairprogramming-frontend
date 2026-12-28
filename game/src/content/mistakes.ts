@@ -74,7 +74,7 @@ export const KNOWN: Record<string, [Known, Known]> = {
   ]
 }
 
-/** 실력을 재는 문제. 다 푼 뒤나, 여러 번 막혀 창을 닫을 때만 보인다. */
+/** 실력을 재는 문제. 유리병 편지는 다 푼 뒤나 여러 번 막혀 창을 닫을 때, 모의고사는 끝난 뒤에만 보인다. */
 export const MEASURED: Record<string, [Mistake, Mistake]> = {
   'repeat-call': [
     { label: 'edge-missed', why: '정확히 `t`분이 지난 전화를 재문의로 세지 않았어요.' },
@@ -139,5 +139,38 @@ export const MEASURED: Record<string, [Mistake, Mistake]> = {
   'lantern-oil': [
     { label: 'condition-missed', why: '등불에 이미 든 기름은 옮길 수 없는데 모두 한데 모아 나눴어요.' },
     { label: 'counts-twice', why: '창고의 기름은 나누어 써야 하는데, 등불마다 모두 받는다고 봤어요.' }
+  ],
+  // 모의고사
+  'quiz-score': [
+    { label: 'condition-missed', why: '점수가 7점보다 적을 때 틀리면 0점이 되어야 하는데 0점 아래로 내려갔어요.' },
+    { label: 'condition-missed', why: '다른 팀이 사이에 답하면 이어 맞힌 횟수가 끊긴다고 봤어요.' }
+  ],
+  'clay-balls': [
+    { label: 'once-only', why: '한 번만 붙이고, 새로 생긴 공이 또 붙는지는 보지 않았어요.' },
+    { label: 'order-missed', why: '공을 놓을 때마다가 아니라 모두 놓은 뒤에 한꺼번에 붙였어요.' }
+  ],
+  'hall-booking': [
+    { label: 'condition-missed', why: '같은 모임의 신청 사이에는 치우지 않아도 되는데 시간을 비웠어요.' },
+    { label: 'near-sighted', why: '돈을 보지 않고 가장 먼저 끝나는 신청부터 받았어요.' }
+  ],
+  'village-humming': [
+    { label: 'condition-missed', why: '가락마다 마지막 노래만 적어 두어서, 그 앞에 다른 사람이 부른 노래를 놓쳤어요.' },
+    { label: 'condition-missed', why: '음을 똑같은 만큼 올리거나 내린 노래도 같은 가락인데, 음이 똑같을 때만 찾았어요.' }
+  ],
+  'blink-path': [
+    { label: 'condition-missed', why: '같은 돌판도 도착한 시각이 다르면 다시 가 봐야 하는데 한 번만 갔어요.' },
+    { label: 'condition-missed', why: '지금 돌판에 그대로 서서 기다리는 것을 빼먹었어요.' }
+  ],
+  'bread-jam': [
+    { label: 'order-missed', why: '깎으면 싼 차례가 바뀌는데, 깎기 전의 차례로 `k`번째를 찾았어요.' },
+    { label: 'edge-missed', why: '더한 값이 꼭 `line`원인 세트를 깎아 주지 않았어요.' }
+  ],
+  'class-photo': [
+    { label: 'condition-missed', why: '이미 바뀐 줄을 또 바꿀 때, 지금 줄이 아니라 처음 줄을 바꿨어요.' },
+    { label: 'condition-missed', why: '번호표는 1번부터인데 0번부터로 셈해서, 줄의 마지막 학생이 다음 줄로 갔어요.' }
+  ],
+  'tea-time': [
+    { label: 'near-sighted', why: '먼저 마실 수 있게 된 손님부터 주어서, 오래 기다릴 수 없는 손님을 놓쳤어요.' },
+    { label: 'condition-missed', why: '차가 이미 알맞지 않게 된 손님도 마신 것으로 셌어요.' }
   ]
 }

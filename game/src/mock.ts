@@ -1,7 +1,7 @@
 import type { Habits, Reading } from '../engine/habits.ts'
 import { answer, finishMock, passTime, review, type Mock } from '../engine/mock.ts'
 import { judged, look, openProblem, PROBLEMS, type Skill } from '../engine/skill.ts'
-import { KIND_NAMES, MISTAKES, MOCK_TEXTS } from './content/index.ts'
+import { backText, KIND_NAMES, MOCK_TEXTS } from './content/index.ts'
 import { Editor } from './editor.ts'
 import { Judge } from './judge.ts'
 import type { Paper } from './papers.ts'
@@ -180,7 +180,7 @@ export class MockExam {
       const spent = this.skill[id]?.spent
       return h('div', {}, h('dt', {}, `${i + 1}. ${this.papers[i].problem.title}`),
         h('dd', { class: sent[id] ? 'is-right' : '' }, `${sent[id] === undefined ? '내지 않았어요' : sent[id] ? '맞았어요' : '틀렸어요'} · ${KIND_NAMES[PROBLEMS[id][0]]}${spent == null ? '' : ` · ${Math.max(1, Math.round(spent / 60000))}분`}`,
-          ...sent[id] ? [] : (found[id]?.labels ?? []).map(({ label }) => h('p', {}, rich(`${MISTAKES[label].title}: ${MISTAKES[label].why}`)))))
+          ...sent[id] ? [] : (found[id]?.labels ?? []).map((each) => { const { title, why } = backText(id, each); return h('p', { class: 'exam-why' }, h('strong', {}, title), rich(why)) })))
     })
     this.body.replaceChildren(h('article', { class: 'exam-text mock-result', tabindex: -1 },
       h('p', {}, MOCK_TEXTS.done(ids.filter((id) => sent[id]).length)),
