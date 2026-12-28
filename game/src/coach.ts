@@ -24,6 +24,7 @@ const AGAIN = 6 * MINUTE
 export class Coach {
   /** 지금 꺼낸 도움말 */
   tip: string | null = null
+  private tipAt = 0
   private events: IslandEvent[] = []
   private since = 0
   private restUntil = 0
@@ -74,6 +75,7 @@ export class Coach {
     if (id === 'slower' && this.drop) id = this.drop
     if (this.tip || time < (this.told.get(id) ?? -AGAIN) + AGAIN) return
     this.tip = id
+    this.tipAt = time
     this.told.set(id, time)
   }
 
@@ -114,8 +116,11 @@ export class Coach {
     const unbought = this.unbought(island, status)
     robots.forEach(({ working }, i) => { this.doneSince[i] = working !== 'done' ? Infinity : this.doneSince[i] < Infinity ? this.doneSince[i] : time })
 
-    if (this.tip || time < this.restUntil) return
+    if (this.tip === 'unbought' && this.buyable.at === time) this.tip = null
+    // 오래 떠 있는 도움말은 이미 읽었을 테니 자리를 내준다.
+    if (time < this.restUntil || (this.tip && !(unbought && time - this.tipAt >= MINUTE))) return
     if (unbought) {
+      this.tip = null
       this.told.delete('unbought')
       this.tell('unbought', time)
       this.buyable.told = true

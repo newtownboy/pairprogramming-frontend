@@ -67,5 +67,15 @@ test('목표에 필요한 것을 살 수 있는데 안 사면 2분 뒤에 한 �
     if (coach.tip) { said.push(s); assert.equal(coach.tip, 'unbought'); coach.applied(time) }
   }
   assert.equal(said.length, 1)
+  // 떠 있던 도움말의 자리를 이어받고, 사면 사라진다.
+  const busy = new Coach(), hear = (s: number, owned: string[]) => busy.hearTown([], { time: s * 1000, owned: ['town2', 'map', ...owned], goal, shop: owned.includes('bag') ? [] : [{ id: 'bag', affordable: true }], robots: [{ working: 'running' }] } as never)
+  hear(0, [])
+  busy.tell('slower', 1000)
+  hear(119, [])
+  assert.equal(busy.tip, 'slower')
+  hear(120, [])
+  assert.equal(busy.tip, 'unbought')
+  hear(121, ['bag'])
+  assert.equal(busy.tip, null)
   assert.ok(said[0] >= 179 && said[0] <= 181, String(said))
 })
