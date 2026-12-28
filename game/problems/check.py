@@ -21,12 +21,14 @@ from cases import LIMIT_RATIO, build_cases, call, same_answer, time_limit  # noq
 
 TYPES = ("grid", "hash", "bfs", "greedy", "dp", "code", "stack", "search")
 PURPOSES = {"practice": 2, "day0": 1, "day7": 1}
-MOCK_COUNT = 4  # 모의고사 한 벌. 여러 벌이어도 유형이 모두 달라야 어떤 네 개를 뽑아도 한 벌이 된다
+MOCK_LEVELS = [1, 2, 2, 3]  # 모의고사 한 벌의 난이도. 쉬움 하나, 보통 둘, 어려움 하나
+MOCK_MINUTES = 120  # 한 벌의 풀이 시간을 더한 값은 이만큼까지
 WRONG_FILES = ("wrong_1.py", "wrong_2.py")
 CODE_FILES = ("solution.py", "slow.py") + WRONG_FILES
 FILES = CODE_FILES + ("statement.md", "problem.json", "hidden.json", "generate.py")
 PUBLIC_KEYS = {"id", "version", "title", "function", "params", "returns", "solve_minutes", "examples"}
 HIDDEN_KEYS = {"type", "purpose", "hints", "mistakes"}
+MOCK_KEYS = {"set", "level"}  # 모의고사 문제에만 있다. 몇째 벌인지와 난이도
 # "밝힙니다"의 "힙"은 봐준다
 SPOILERS = re.compile(r"해시|딕셔너리|BFS|DFS|너비 우선|깊이 우선|2차원 배열|누적 합|힌트|시간 복잡도|정렬|탐욕|그리디|우선순위 큐|동적 계획|메모이제이션|점화식|스택|힙(?!니)|이분 탐색|이진 탐색|투 포인터|두 포인터", re.I)
 CHILD_TIMEOUT_SEC = 60
@@ -52,7 +54,8 @@ def timed(solution, args):
 
 def check_files(folder, public, hidden):
     errors = []
-    for name, data, keys in (("problem.json", public, PUBLIC_KEYS), ("hidden.json", hidden, HIDDEN_KEYS)):
+    hidden_keys = HIDDEN_KEYS | (MOCK_KEYS if hidden.get("purpose") == "mock" else set())
+    for name, data, keys in (("problem.json", public, PUBLIC_KEYS), ("hidden.json", hidden, hidden_keys)):
         if data.keys() - keys:
             errors.append(f"{name}에 모르는 항목: {sorted(data.keys() - keys)}")
         if keys - data.keys():
@@ -100,7 +103,8 @@ def check_problem(folder, ci=False):
         hidden = json.loads((folder / "hidden.json").read_text(encoding="utf-8"))
         report["errors"] = check_files(folder, public, hidden)
         if not report["errors"]:
-            report.update(type=hidden["type"], purpose=hidden["purpose"], solve_minutes=public["solve_minutes"])
+            report.update(type=hidden["type"], purpose=hidden["purpose"], solve_minutes=public["solve_minutes"],
+                          set=hidden.get("set"), level=hidden.get("level"))
             run_checks(folder, public, report, ci)
     except Exception as error:  # 문제 파일의 어떤 오류든 이 문제의 실패로 남긴다
         report["errors"].append(f"검사 중 오류: {type(error).__name__}: {error}")
@@ -181,7 +185,7 @@ def fails(solution, args, expected):
 
 
 def check_set(rows):
-    """유형마다 연습 2개, 첫날 측정 1개, 7일 뒤 측정 1개가, 모의고사용은 유형이 서로 다른 것이 한 벌 넘게 있는지 본다."""
+    """유형마다 연습 2개, 첫날 측정 1개, 7일 뒤 측정 1개가, 모의고사는 벌마다 고르게 짜였는지 본다."""
     errors = []
     for kind in sorted({r["type"] for r in rows} - set(TYPES)):
         errors.append(f"모르는 유형: {kind}")
@@ -195,9 +199,23 @@ def check_set(rows):
             errors.append(f"{kind}의 측정 문제끼리 풀이 시간이 다름")
     for purpose in sorted({r["purpose"] for r in rows} - set(PURPOSES) - {"mock"}):
         errors.append(f"모르는 용도: {purpose}")
-    mock = [r["type"] for r in rows if r["purpose"] == "mock"]
-    if len(mock) < MOCK_COUNT or len(set(mock)) != len(mock):
-        errors.append(f"모의고사 문제가 {MOCK_COUNT}개보다 적거나 유형이 겹침: {sorted(mock)}")
+    return errors + mock_errors([r for r in rows if r["purpose"] == "mock"])
+
+
+def mock_errors(rows):
+    errors = []
+    numbers = sorted({r["set"] for r in rows})
+    if numbers != list(range(1, len(numbers) + 1)):
+        errors.append(f"모의고사 벌의 번호가 1부터 이어지지 않음: {numbers}")
+    for number in numbers:
+        mine = [r for r in rows if r["set"] == number]
+        if sorted(r["level"] for r in mine) != MOCK_LEVELS:
+            errors.append(f"모의고사 {number}벌의 난이도가 {MOCK_LEVELS}이 아님")
+        if len({r["type"] for r in mine}) != len(mine):
+            errors.append(f"모의고사 {number}벌의 유형이 겹침")
+        minutes = sum(r["solve_minutes"] for r in mine)
+        if minutes > MOCK_MINUTES:
+            errors.append(f"모의고사 {number}벌의 풀이 시간이 {minutes}분({MOCK_MINUTES}분까지)")
     return errors
 
 
