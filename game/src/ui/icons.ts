@@ -70,6 +70,7 @@ const drawings = {
   settings: line('M3 6h9M18 6h3M3 12h2M11 12h10M3 18h10M19 18h2') + face('currentColor', 'M12.5 3h4v6h-4z', 'M6 9h4v6H6z', 'M14 15h4v6h-4z'),
   sound: face('currentColor', 'M2 9h5l6-6v18l-6-6H2z') + line('M16 8l2 4-2 4M19 5l3 7-3 7'),
   mute: face('currentColor', 'M2 9h5l6-6v18l-6-6H2z') + line('M16 9l6 6M22 9l-6 6'),
+  step: line('M4 5v14') + face('currentColor', 'M9 5l11 7-11 7z'),
   stop: face('currentColor', 'M5 5h14v14H5z'),
   undo: line('M9 3L4 8l5 5M4 8h11l5 5v2l-5 5H8'),
   close: line('M5 5l14 14M19 5L5 19'),

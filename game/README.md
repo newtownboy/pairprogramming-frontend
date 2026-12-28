@@ -45,6 +45,7 @@ http://127.0.0.1:5288 을 엽니다. 최신 크롬이나 엣지를 권합니다(
 | `keep.ts`, `money.ts` | 저장하기, 섬마다 다른 돈 |
 | `pier.ts`, `ride.ts` | 부두(오늘의 물길, 교역 배), 해류를 타는 동안의 작은 물길 |
 | `top.ts`, `shop.ts`, `goal.ts`, `guide.ts`, `code.ts` | 왼쪽 위 숫자, 공방, 목표와 도움말, 명령 도감, 코드 칸 |
+| `peek.ts` | 섬 코드를 한 단계씩 보기. 채점용 파이썬에서 섬을 복사해(`engine/rehearsal.ts`) 돌리므로 섬은 멈추지 않습니다 |
 | `letters.ts`, `exam.ts` | 편지, 내 실력과 모의고사. 여는 창은 `src/letter.ts`와 `src/mock.ts` |
 | `talk.ts`, `notice.ts` | 토리의 말, 섬에서 일어난 일을 소리와 알림으로 전하기 |
 | `files.ts`, `travel.ts`, `welcome.ts` | 파일로 내보내고 가져오기, 섬 건너가기, 첫 화면 |

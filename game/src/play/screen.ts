@@ -8,7 +8,7 @@ import { lost, store, engine } from './game.ts'
 
 /** 화면의 단추가 부르는 일. 화면을 만드는 쪽이 하는 일을 몰라도 되게, main.ts가 한꺼번에 채운다. */
 export const act = {} as {
-  apply(): void; stop(): void; revert(): void; show(robot: number): void
+  apply(): void; stop(): void; revert(): void; peek(): void; show(robot: number): void
   hint(): void; tip(): void; travel(): void; pier(): void
   letter(): void; later(): void; skill(): void; exam(what: 'start' | 'go' | 'result'): void
   enter(): void; startOver(): void; keep(): void; forget(): void
@@ -20,7 +20,7 @@ export const sound = createSound(store.settings.volume)
 export const hud = createHud({ revert: () => act.revert() })
 export const goalBox = createGoal({ hint: () => act.hint(), tip: () => act.tip() })
 export const shop = createShop({ buy: (id) => engine.tell({ type: 'buy', id }), travel: () => act.travel() })
-export const panel = createCodePanel({ apply: () => act.apply(), stop: () => act.stop(), revert: () => act.revert(), tab: (id) => act.show(Number(id)), jump: () => editor.focus(), guide: () => guide.open(), settings: () => settings.open(), pier: () => act.pier(), key: (text) => editor.type(text) })
+export const panel = createCodePanel({ apply: () => act.apply(), stop: () => act.stop(), revert: () => act.revert(), peek: () => act.peek(), tab: (id) => act.show(Number(id)), jump: () => editor.focus(), guide: () => guide.open(), settings: () => settings.open(), pier: () => act.pier(), key: (text) => editor.type(text) })
 export const guide = createGuide({ insert(code) { editor.value = code; guide.close(); editor.focus() } })
 export const envelope = createLetter({ accept: () => act.letter(), later: () => act.later() })
 export const bubble = createBubble()

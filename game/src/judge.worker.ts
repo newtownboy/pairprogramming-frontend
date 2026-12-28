@@ -3,6 +3,9 @@ import habits from '../engine/python/habits.py?raw'
 import mistakes from '../engine/python/mistakes.py?raw'
 import judge from '../engine/python/judge.py?raw'
 import tracer from '../engine/python/tracer.py?raw'
+import player from '../engine/python/player.py?raw'
+import rehearse from '../engine/python/rehearse.py?raw'
+import { Rehearsal } from '../engine/rehearsal.ts'
 import cases from '../problems/cases.py?raw'
 import { again } from './again.ts'
 import { KNOWN, MEASURED } from './content/mistakes.ts'
@@ -27,11 +30,17 @@ startPython().then((python) => {
   python.FS.writeFile('/engine/habits.py', habits)
   python.FS.writeFile('/engine/tracer.py', tracer)
   python.FS.writeFile('/engine/mistakes.py', mistakes)
+  python.FS.writeFile('/engine/player.py', player)
+  python.FS.writeFile('/engine/rehearse.py', rehearse)
   python.runPython('import sys; sys.path.insert(0, "/engine")')
   const run = python.pyimport('judge').judge, read = python.pyimport('habits').read, compare = python.pyimport('mistakes').read
   onmessage = async ({ data }) => {
     // 한 단계씩 보기도 여기서 돈다. 한 줄에서 멈춰 버려도 거기까지는 보이도록 단계마다 보낸다.
     if (data.type === 'trace') return post({ type: 'end', ...JSON.parse(python.pyimport('tracer').trace(data.code, data.function, JSON.stringify(data.args), (step: string) => post({ type: 'step', step }))) })
+    if (data.type === 'trace-island') {
+      const island = new Rehearsal(data.saved, data.robot), scene = JSON.parse(island.first())
+      return post({ type: 'end', scene, ...JSON.parse(python.pyimport('rehearse').rehearse(data.code, island, (step: string) => post({ type: 'step', step }))) })
+    }
     const files = await filesOf(data.id).catch(() => null)
     if (!files) return post({ type: 'broken', message: '채점 파일을 읽지 못함' })
     // 이름표를 못 뽑아도 채점은 한다.

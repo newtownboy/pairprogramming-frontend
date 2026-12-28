@@ -80,3 +80,14 @@
   .trace-where { order: -1; }
   .trace-controls .btn { flex: 1; }
 }
+
+/* 섬 코드 */
+.trace .trace-note { padding: 10px 18px 0; font-size: 13px; color: var(--soft); }
+.trace-land { flex: none; padding: 4px 18px; overflow-x: auto; }
+.trace .trace-land td { position: relative; min-width: 44px; height: 44px; padding: 0; line-height: 0; }
+.trace-land td svg:nth-child(2) { position: absolute; right: 1px; bottom: 1px; opacity: 1; }
+.trace-land .trace-key { margin-top: 6px; }
+.trace-land td svg { display: inline-block; vertical-align: middle; opacity: .4; }
+.trace-land .is-ripe svg { opacity: 1; }
+.trace .trace-land :is(td, i).is-here { box-shadow: inset 0 0 0 3px var(--coral); }
+@media (max-width: 760px) { .trace .trace-land td { min-width: 28px; height: 28px; } .trace .trace-land svg { max-width: 18px; } .trace-land { padding: 0 12px; } .trace .trace-note { padding: 6px 12px 0; font-size: 12px; } }

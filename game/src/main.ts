@@ -9,6 +9,7 @@ import { coin, drawMoney } from './play/money.ts'
 import { openPier, lostTry } from './play/pier.ts'
 import { landCoin } from './play/top.ts'
 import { show, apply, stop, revert, typed } from './play/code.ts'
+import { peek } from './play/peek.ts'
 import { drawGoal, nextTip, hint } from './play/goal.ts'
 import { drawGuide } from './play/guide.ts'
 import { letter, putOff, openNews } from './play/letters.ts'
@@ -20,7 +21,7 @@ import { hear, changed, stuck, broken } from './play/news.ts'
 import './play.css'
 
 Object.assign(act, {
-  apply, stop, revert, show, hint, tip: nextTip, travel, pier: () => openPier(), letter: openNews, later: putOff, skill: openSkillView, exam: (what) => void openMockExam(what),
+  apply, stop, revert, peek, show, hint, tip: nextTip, travel, pier: () => openPier(), letter: openNews, later: putOff, skill: openSkillView, exam: (what) => void openMockExam(what),
   enter, startOver, keep, forget, saveFile, saveLost, lookFile, useFile
 } satisfies typeof act)
 
