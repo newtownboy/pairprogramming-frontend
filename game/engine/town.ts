@@ -84,6 +84,8 @@ export class Town implements Island {
   private trips: Trip[] = []
   /** 친구마다 지금 코드를 시작한 때 */
   private since: number[] = []
+  /** 친구마다 지도를 마지막으로 읽은 때. 저장하지 않는다. */
+  private mapRead: number[] = []
   /** 집마다 누가 맡고 있는지. 둘이 같은 집에 가면 처음부터 다시 센다. */
   private shares = new Map<string, number>()
   readonly commands = ['orders', 'pick', 'give', 'step', 'paths', 'sign', 'town', 'river', 'drift']
@@ -160,7 +162,7 @@ export class Town implements Island {
       case 'paths': return this.look(robot, () => new Tuples(near(robot.x, robot.y).filter(([x, y]) => this.map.open.has(key(x, y)))))
       case 'sign': return this.look(robot, () => this.homeAt(robot)?.name ?? null)
     }
-    return this.look(robot, () => this.picture())
+    return this.look(robot, () => { this.mapRead[id] = this.time; return this.picture() })
   }
 
   private *step(robot: Bot, args: unknown[]): Command {
@@ -308,7 +310,11 @@ export class Town implements Island {
       const short = trip.seen.size - 1 <= (distances(this.map, wet, trip.from).get(key(home.x, home.y)) ?? Infinity)
       if (!trip.again && this.counts[`gave-${home.name}`]) this.count('direct')
       if (!trip.again && short) this.count('short')
-      if (!trip.again && short && !trip.swam && this.tide() && this.since[robot.id] < this.tideFrom! + this.tide() * TIDE.every) this.count('ebb')
+      if (!trip.again && short && !trip.swam && this.tide()) {
+        const turned = this.tideFrom! + this.tide() * TIDE.every
+        // 물때가 바뀌기 전에 넣은 코드가, 바뀐 뒤에 지도를 다시 읽고 간 것만 센다. 적어 둔 길은 운 좋게 말라 있어도 세지 않는다.
+        if (this.since[robot.id] < turned && this.mapRead[robot.id] >= turned) this.count('ebb')
+      }
     }
     const before = trip.parcels
     this.trips[robot.id] = { ...newTrip(robot.x, robot.y), parcels: before + parcels }

@@ -179,7 +179,7 @@ export const TOWN_GOAL_TEXTS: Record<string, GoalText> = {
     hint: { ask: '부두에서 한 걸음에 갈 수 있는 칸, 두 걸음에 갈 수 있는 칸을 차례로 표시하면 무엇을 알 수 있을까요?', way: '먼저 넣은 칸을 먼저 꺼내며 옆 칸을 넣고, 어느 칸에서 왔는지 적어요. 집에서 거꾸로 따라오면 길이 돼요.', example: 'from collections import deque\nline = deque([(0, 0)])\nline.append((1, 0))\nprint(line.popleft())' }
   },
   ebb: {
-    title: '물때가 바뀌어도 다섯 번', text: '4분마다 물에 잠기는 길이 달라져요. 코드를 고치지 않고, 새 집에 마른 길 가운데 가장 짧은 길로 가요.',
+    title: '물때가 바뀌어도 다섯 번', text: '4분마다 물에 잠기는 길이 달라져요. 코드를 고치지 않고, 새 집에 마른 길 가운데 가장 짧은 길로 가요. 물때가 바뀐 뒤에 `town()`을 다시 읽고 간 배달만 세요.',
     hint: { ask: '코드가 지도를 언제 읽나요? 처음 한 번만 읽으면 물이 찬 뒤에는 어떻게 될까요?', way: '떠날 때마다 `town()`을 다시 읽고, `~`인 칸은 바위처럼 피해요.', example: 'rows = town()\nif rows[0][1] in "#~":\n    print("다른 길로 가요")' }
   },
   choose: {
