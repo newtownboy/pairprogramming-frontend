@@ -2,9 +2,9 @@ import { NO_READING, type Reading } from '../engine/habits.ts'
 import type { Paper, Problem } from './papers.ts'
 import { TraceRun } from './trace.ts'
 
-export type Verdict = { verdict: 'pass' | 'wrong' | 'slow' | 'error' | 'limit'; line: number | null; message: string; /** 코드에서 뽑은 실수 이름표와 버릇 */ reading: Reading }
+export type Verdict = { verdict: 'pass' | 'wrong' | 'slow' | 'error' | 'limit'; line: number | null; message: string; /** 예시는 모두 맞고 다른 입력에서 막혔는지 */ hidden: boolean; /** 코드에서 뽑은 실수 이름표와 버릇 */ reading: Reading }
 
-const LIMIT: Omit<Verdict, 'reading'> = { verdict: 'limit', line: null, message: '시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.' }
+const LIMIT: Omit<Verdict, 'reading'> = { verdict: 'limit', line: null, hidden: true, message: '시간이 넘어서 멈췄어요. 끝나지 않는 반복이나, 같은 것을 여러 번 찾는 곳이 있는지 보세요.' }
 
 /** 채점용 파이썬. 문제 창을 연 동안에만 켜서 섬을 멈추지 않고 메모리도 아낀다. */
 export class Judge {
@@ -97,10 +97,10 @@ export class Judge {
     }, ms)
   }
 
-  private finish({ verdict, line, message, reading }: Verdict) {
+  private finish({ verdict, line, message, hidden, reading }: Verdict) {
     clearTimeout(this.timer)
     this.job = null
-    this.onResult({ verdict, line, message, reading })
+    this.onResult({ verdict, line, message, hidden, reading })
   }
 
   private stop() {

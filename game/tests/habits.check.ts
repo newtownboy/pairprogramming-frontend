@@ -14,6 +14,8 @@ const reader = python.runPython('import sys; sys.path.insert(0, "."); import hab
 const read = (code: string, place: string, verdict: string, statement = ''): Reading => JSON.parse(reader.read(code, place, verdict, statement))
 const labels = (...from: Parameters<typeof read>) => read(...from).labels.map(({ label, line }) => [label, line])
 
+/** 코드의 모양이 아니라 흔한 오답과 견주어 붙이는 이름표 */
+const COMPARED: Label[] = ['near-sighted', 'once-only', 'counts-twice', 'order-missed', 'condition-missed']
 const DAY = 86400000, T = Date.UTC(2026, 11, 25)
 const reading = (label: Label[], habits: Habit[] = []): Reading => ({ labels: label.map((each) => ({ label: each, line: 1 })), habits })
 
@@ -39,7 +41,7 @@ test('실수마다 이름표와 줄이 맞고, 고친 코드에는 붙지 않는
     ['late-mark', 8, 'letter', 'slow', '', 'seen = set()\nline = deque([1])\nwhile line:\n    now = line.popleft()\n    seen.add(now)\n    for to in near[now]:\n        if to not in seen:\n            line.append(to)', 'seen = {1}\nline = deque([1])\nwhile line:\n    now = line.popleft()\n    for to in near[now]:\n        if to not in seen:\n            seen.add(to)\n            line.append(to)'],
     ['search-again', 4, 'letter', 'slow', '', 'def solution(a):\n    old = []\n    for x in a:\n        if x not in old:\n            old.append(x)', 'def solution(a):\n    old = set()\n    for x in a:\n        if x not in old:\n            old.add(x)']
   ]
-  assert.deepEqual(cases.map(([label]) => label).sort(), [...LABELS].sort())
+  assert.deepEqual(cases.map(([label]) => label).sort(), LABELS.filter((each) => !COMPARED.includes(each)).sort())
   for (const [label, line, place, verdict, statement, wrong, fixed] of cases) {
     assert.deepEqual(labels(wrong, place, verdict, statement), [[label, line]], label)
     assert.deepEqual(labels(fixed, place, verdict, statement), [], `${label} 고친 것`)
@@ -149,20 +151,24 @@ test('닮은 기록: 같은 실수, 같은 유형, 최근 차례로 3개까지. 
   assert.equal(found('slope-walk', 'late-mark')[0], 'slope-walk')
 })
 
-test('도감 글은 실수를 알면 그 글만, 모르면 유형의 글을 2개까지, 지금 도감에 있는 것만 준다', () => {
-  const all = () => true
-  assert.deepEqual(articles('exit-guide', ['set-drops-twins'], SHELF, all), ['dict', 'set'])
-  assert.deepEqual(articles('exit-guide', ['edge-missed'], SHELF, all), ['if'])
-  assert.deepEqual(articles('exit-guide', [], SHELF, all), ['deque', 'set'])
-  assert.deepEqual(articles('exit-guide', [], SHELF, (name) => name !== 'deque'), ['set'])
-  assert.deepEqual(articles('wheat', [], SHELF, all), [])
+test('도감 글은 막힌 까닭에 맞는 것만, 지금 도감에 있는 것만 준다', () => {
+  const pick = (id: string, label: Label | null, verdict: 'wrong' | 'slow' | 'error', used: Habit[] = [], hidden = '') => articles(id, label, verdict, used, SHELF, (name) => name !== hidden)
+  assert.deepEqual(pick('coupon-use', 'search-again', 'slow'), ['dict', 'set'])
+  assert.deepEqual(pick('coupon-use', 'search-again', 'slow', [], 'dict'), ['set'])
+  assert.deepEqual(pick('time-sheet', 'edge-missed', 'wrong'), [])
+  // 실수를 모르면 아직 쓰지 않은 유형의 도구만
+  assert.deepEqual(pick('slope-walk', null, 'wrong'), ['deque'])
+  assert.deepEqual(pick('slope-walk', null, 'wrong', ['queue']), [])
+  assert.deepEqual(pick('gift-wrap', null, 'wrong', ['sort']), [])
+  assert.deepEqual(pick('slope-walk', null, 'error'), [])
+  for (const id of ['time-sheet', 'ferry-wait', 'office-seats', 'wheat']) assert.deepEqual(pick(id, null, 'wrong'), [])
 })
 
 test('이름표마다 글이 있고, 적힌 도감 글이 정말 있고, 고치는 코드를 말하지 않는다', () => {
   assert.deepEqual(Object.keys(MISTAKES).sort(), [...LABELS].sort())
   assert.deepEqual(Object.keys(HABIT_NAMES).sort(), [...HABITS].sort())
   const names = new Set([...GUIDE, ...SYNTAX, ...TOWN_GUIDE, ...TOWN_SYNTAX].map((each) => each.name))
-  for (const name of [...Object.values(SHELF.labels), ...Object.values(SHELF.kinds)].flat()) assert.ok(names.has(name), name)
+  for (const name of [...Object.values(SHELF.labels), ...Object.values(SHELF.kinds).map((tools) => tools.map((each) => each.name))].flat()) assert.ok(names.has(name), name)
   for (const { title, why } of Object.values(MISTAKES)) {
     assert.ok(title.length <= 20 && why.length <= 60, title)
     assert.equal(why.split('`').length % 2, 1)
@@ -172,5 +178,5 @@ test('이름표마다 글이 있고, 적힌 도감 글이 정말 있고, 고치�
 
 test('이름표를 붙이는 규칙이 아는 이름은 여기와 같다', () => {
   const rules = [...file('../engine/python/habits.py').matchAll(/^    \("([\w-]+)", /gm)].map((each) => each[1])
-  assert.deepEqual([...new Set(rules)].sort(), [...LABELS, ...HABITS].sort())
+  assert.deepEqual([...new Set(rules)].sort(), [...LABELS.filter((each) => !COMPARED.includes(each)), ...HABITS].sort())
 })

@@ -21,7 +21,7 @@ export const GOALS: Goal<Town>[] = [
   saving('map'),
   fresh('short', 'short', 10),
   fresh('ebb', 'ebb', 5),
-  counted('choose', (town) => town.rate(), 280),
+  counted('choose', (town) => town.steadyRate(), 280),
   fresh('full', 'full', 3),
   { ...fresh('split', 'split', 10), begin: (town) => town.forgetShares() },
   counted('drift', (town) => Math.max(...town.rafts.map((raft) => raft.good)), 3),

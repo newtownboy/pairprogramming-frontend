@@ -25,7 +25,7 @@ export class Letter {
   /** 제출할 때마다 */
   onTry = () => {}
   /** 채점이 끝났을 때만. 채점기를 못 켠 것은 알리지 않는다. */
-  onJudged: (verdict: Judged, reading: Reading) => Aid | null = () => null
+  onJudged: (verdict: Judged, reading: Reading, hidden: boolean) => Aid | null = () => null
   /** 창이 보이는 동안 몇 초마다. ms: 앞서 알린 뒤 지난 시간, idle: 마지막으로 누르거나 움직인 뒤 지난 시간 */
   onLook: (ms: number, idle: number) => void = () => {}
   onDraft: (code: string) => void = () => {}
@@ -151,9 +151,9 @@ export class Letter {
     this.judge.run(this.editor.value, this.paper)
   }
 
-  private finish({ verdict, line, message, reading }: Verdict) {
+  private finish({ verdict, line, message, hidden, reading }: Verdict) {
     this.button.disabled = this.peek.disabled = false
-    this.setAid(this.onJudged(verdict === 'limit' ? 'slow' : verdict, reading))
+    this.setAid(this.onJudged(verdict === 'limit' ? 'slow' : verdict, reading, hidden))
     this.say(`${line ? `${line}째 줄: ` : ''}${message}`, verdict === 'pass' ? 'good' : 'bad')
     this.editor.showProblem(verdict === 'pass' ? null : { line, message })
     if (verdict !== 'pass') return

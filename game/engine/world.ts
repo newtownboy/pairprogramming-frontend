@@ -73,6 +73,8 @@ export class World implements Island {
   private asked = new Set<number>()
   private demand: FarmSaved['demand'] = {}
   private income: [number, number][] = []
+  /** 최근 1분에 손님 배가 와 있어서 더 번 것. 저장하지 않는다. */
+  private extra: [number, number][] = []
   private random: number
 
   constructor(seed = SEED) {
@@ -316,6 +318,8 @@ export class World implements Island {
     this.earn(amount)
     this.income.push([this.time, amount])
     while (this.income[0][0] < this.time - RATE_WINDOW) this.income.shift()
+    if (this.feast()?.kind === kind) this.extra.push([this.time, amount - amount / FEAST.times])
+    while (this.extra[0]?.[0] < this.time - RATE_WINDOW) this.extra.shift()
     return amount
   }
 
@@ -325,9 +329,14 @@ export class World implements Island {
   }
 
   /** 분당 수확량. since 뒤만 본다. */
-  rate(since = 0) {
+  rate(since = 0) { return this.perMinute(this.income, since) }
+
+  /** 손님 배가 더 준 것을 뺀 분당 수확량. 코드끼리 견줄 때 쓴다. */
+  ownRate(since = 0) { return this.rate(since) - this.perMinute(this.extra, since) }
+
+  private perMinute(sales: [number, number][], since: number) {
     const from = Math.max(since, this.time - RATE_WINDOW, 0)
-    const total = this.income.reduce((sum, [at, amount]) => sum + (at >= from ? amount : 0), 0)
+    const total = sales.reduce((sum, [at, amount]) => sum + (at >= from ? amount : 0), 0)
     return Math.round((total * 60000) / Math.max(20000, this.time - from))
   }
 
