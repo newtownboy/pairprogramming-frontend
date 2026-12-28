@@ -14,7 +14,7 @@ export const PROBLEMS: Record<string, [Kind, Purpose]> = {
   'exit-guide': ['bfs', 'day0'], 'meeting-spot': ['bfs', 'day7'], 'slope-walk': ['bfs', 'practice'], 'contact-chain': ['bfs', 'practice'],
   'day-work': ['greedy', 'day0'], 'photo-order': ['greedy', 'day7'], 'fridge-repair': ['greedy', 'practice'], 'gift-wrap': ['greedy', 'practice'],
   'drone-battery': ['dp', 'day0'], 'trip-dinner': ['dp', 'day7'], 'snow-slope': ['dp', 'practice'], 'bundle-price': ['dp', 'practice'],
-  'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'],
+  'notice-board': ['code', 'day0'], 'parcel-strip': ['code', 'day7'], 'time-sheet': ['code', 'practice'], 'light-sign': ['code', 'practice'], 'drying-ring': ['code', 'practice'],
   'kitchen-board': ['stack', 'day0'], 'market-tags': ['stack', 'day7'], 'roof-lights': ['stack', 'practice'], 'jam-jars': ['stack', 'practice'],
   'stage-carpets': ['search', 'day0'], 'lantern-oil': ['search', 'day7'], 'ferry-wait': ['search', 'practice'], 'radio-songs': ['search', 'practice'],
   'quiz-score': ['code', 'mock'], 'clay-balls': ['stack', 'mock'], 'hall-booking': ['dp', 'mock'], 'village-humming': ['hash', 'mock'],

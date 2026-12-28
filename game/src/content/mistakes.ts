@@ -20,6 +20,10 @@ export const KNOWN: Record<string, [Known, Known]> = {
     { label: 'counts-twice', look: '같은 번호가 두 번 들어오면 두 번째에는 얼마를 할인하나요?', why: '이미 쓴 쿠폰을 다시 할인했어요.' },
     { label: 'condition-missed', look: '쿠폰 하나를 쓴 뒤에 번호와 금액이 아직 서로 짝이 맞나요?', why: '번호만 지우고 금액은 그대로 두어서, 뒤의 번호가 다른 금액과 짝이 됐어요.' }
   ],
+  'drying-ring': [
+    { label: 'condition-missed', look: '건조대가 한 칸 돌면 0번 자리에는 어느 고리가 와 있나요? 고리 세 개로 그려 보세요.', why: '건조대가 도는 방향을 거꾸로 세어서 다른 고리를 봤어요.' },
+    { label: 'condition-missed', look: '이미 빨래가 걸린 고리에 또 걸라고 하면 어떻게 되나요?', why: '빨래가 걸려 있는 고리에 새 빨래를 걸어서, 앞의 빨래가 사라졌어요.' }
+  ],
   'ferry-wait': [
     { label: 'edge-missed', look: '항구에 도착한 바로 그 시각에 배가 떠나면, 그 배를 타나요?', why: '도착한 시각과 같은 시각의 배를 놓친 것으로 봤어요.' },
     { label: 'condition-missed', look: '배를 고를 때 견준 시각은 집에서 나온 때인가요, 항구에 도착한 때인가요?', why: '항구까지 걸리는 시간을 더하지 않고 배를 골랐어요.' }

@@ -12,6 +12,8 @@ export type Post = {
 }
 
 const order = (id: string, goal: string, days = 0): Post => ({ id, kind: 'order', after: { goal }, days })
+/** 앞의 연습 문제를 푼 다음 날에 오는 연습 문제. 앞에서 배운 것에 새 생각 하나를 더한다. */
+const next = (solved: string, id: string): Post => ({ id, kind: 'order', after: { solved }, days: 1 })
 /** 목표를 끝낸 날(또는 앞 문제를 푼 날) 첫날 문제, 그 문제를 푼 7일 뒤 다음 문제 */
 const pair = (after: string | { solved: string }, first: string, later: string): Post[] => [
   { id: first, kind: 'bottle', after: typeof after === 'string' ? { goal: after } : after, days: 0 },
@@ -21,7 +23,7 @@ const pair = (after: string | { solved: string }, first: string, later: string):
 /** 갈림길 섬의 편지. 첫 섬의 쿠폰 주문은 배와 함께 오므로 여기에 없다. */
 export const POSTS: Post[] = [
   // 새로 더한 세 유형은 섬에서 배우지 않은 도구를 쓴다. 연습 편지에서 도구를 알려 주고, 그 문제를 푼 뒤에 첫날 문제가 온다.
-  order('time-sheet', 'three'), ...pair({ solved: 'time-sheet' }, 'notice-board', 'parcel-strip'), order('light-sign', 'three', 3),
+  order('time-sheet', 'three'), ...pair({ solved: 'time-sheet' }, 'notice-board', 'parcel-strip'), order('light-sign', 'three', 3), next('light-sign', 'drying-ring'),
   ...pair('memo', 'repeat-call', 'card-trade'), order('stamp-rally', 'memo'),
   ...pair('map', 'room-heat', 'strong-rival'), order('office-seats', 'map'), order('sign-board', 'map', 3),
   ...pair('short', 'exit-guide', 'meeting-spot'), order('slope-walk', 'short'), order('contact-chain', 'short', 3),
