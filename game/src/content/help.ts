@@ -54,7 +54,7 @@ export function helpSteps(id: string, { verdict, hidden, label, line, wrong, pas
   return [look, off, ...concept ? [`도감에서 함께 볼 글이에요.\n${concept}`] : []]
 }
 
-/** 유리병 편지에서 한 실수의 이름과 까닭 */
+/** 유리병 편지나 모의고사에서 한 실수의 이름과 까닭 */
 export const backText = (id: string, { label, wrong }: Found) => ({ title: MISTAKES[label].title, why: (wrong && MEASURED[id]?.[wrong - 1])?.why ?? MISTAKES[label].why })
 
 export const BACK_TEXTS = {

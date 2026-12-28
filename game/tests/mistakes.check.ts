@@ -46,7 +46,7 @@ test('연습 문제마다 흔한 실수 둘의 글이 있고, 묻는 말로 시�
 })
 
 test('재는 문제마다 돌아볼 실수 둘의 글이 있고, 고치는 코드를 말하지 않는다', () => {
-  assert.deepEqual(Object.keys(MEASURED).sort(), Object.keys(PROBLEMS).filter((id) => ['day0', 'day7'].includes(PROBLEMS[id][1])).sort())
+  assert.deepEqual(Object.keys(MEASURED).sort(), Object.keys(PROBLEMS).filter((id) => PROBLEMS[id][1] !== 'practice').sort())
   for (const [id, both] of Object.entries(MEASURED)) for (const [i, { label, why }] of both.entries()) {
     assert.ok(why.length <= 60, `${id} ${why}`)
     assert.doesNotMatch(why, /<=|>=|abs\(|return |틀렸|잘못했|실패/)

@@ -38,7 +38,7 @@ startPython().then((python) => {
     const reading = (verdict: string) => { try { return JSON.parse(read(data.code, 'letter', verdict, data.statement)) } catch { return { labels: [], habits: [] } } }
     // 시간이 넘으면 이 Worker를 끝내므로, 느릴 때의 이름표를 먼저 알려 둔다.
     post({ type: 'reading', reading: reading('slow') })
-    // 맞지 않은 답은 흔한 오답과도 견준다. 모의고사 문제에는 아직 견줄 글이 없다.
+    // 맞지 않은 답은 흔한 오답과도 견준다.
     const compared = (verdict: string) => {
       const both = mistakesOf(data.id)
       if (!both || data.only || verdict !== 'wrong' && verdict !== 'error') return null
